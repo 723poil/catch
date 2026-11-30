@@ -123,7 +123,7 @@ def run_menubar(env: Mapping[str, str]) -> None:
     )
     notification_app = MacNotificationApp(
         application_directory() / "NotificationAgent.app",
-        f"{current_profile().identifier}.notifications",
+        current_profile().notification_identifier,
     )
     notification_queue = LocalNotificationQueue(environment.api_url, environment.api_token)
     notifications = NotificationWorker(

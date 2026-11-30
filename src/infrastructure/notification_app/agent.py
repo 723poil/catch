@@ -145,7 +145,7 @@ def main() -> None:
         application = NSApplication.sharedApplication()
         application.setActivationPolicy_(NSApplicationActivationPolicyAccessory)
         if NSBundle.mainBundle().bundleIdentifier() not in {
-            "local.maeng-mate.notifications",
+            "local.catch.notifications",
             "local.maeng-mate.dev.notifications",
         }:
             raise ValueError
