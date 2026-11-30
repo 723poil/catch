@@ -66,7 +66,7 @@ def check_bundle() -> None:
                 helper_info = plistlib.load(stream)
             if (
                 info.get("CFBundleIdentifier") != profile.identifier
-                or helper_info.get("CFBundleIdentifier") != f"{profile.identifier}.notifications"
+                or helper_info.get("CFBundleIdentifier") != profile.notification_identifier
             ):
                 raise RuntimeError("앱과 알림의 번들 식별자가 실행 환경과 다릅니다.")
             executable = helper / "MacOS/NotificationAgent"

@@ -12,12 +12,15 @@ class BuildProfile:
     """번들·로그인 서비스·Keychain이 공유하는 실행본 식별 정보다."""
 
     identifier: str
+    notification_identifier: str
     support_folder: str
     port: int
 
 
-RELEASE = BuildProfile("local.maeng-mate", "MaengMate", 43127)
-DEVELOPMENT = BuildProfile("local.maeng-mate.dev", "MaengMateDev", 43128)
+RELEASE = BuildProfile("local.maeng-mate", "local.catch.notifications", "MaengMate", 43127)
+DEVELOPMENT = BuildProfile(
+    "local.maeng-mate.dev", "local.maeng-mate.dev.notifications", "MaengMateDev", 43128
+)
 
 
 @cache
