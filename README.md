@@ -2,9 +2,9 @@
 
 # Catch
 
-Mac 메뉴바에서 직접 연결한 Notion 표에서 보고 싶은 항목을 확인하고 출퇴근을 기록하는 앱입니다. 여러 표에 흩어진 마감일과 회의를 달력 하나에 모아 보고, 항목을 누르면 Notion 원본으로 이동합니다.
+Catch는 Mac 메뉴바에서 Notion 목록을 확인하고 출퇴근을 기록하는 앱입니다. 여러 표에 흩어진 마감일과 회의를 달력 하나에 모아 보고, 항목을 누르면 Notion 원본으로 이동합니다.
 
-[공식 사이트](https://maeng-mate.lucidalpaca32.chatgpt.site) · [최신 버전 다운로드](https://github.com/723poil/maeng-mate/releases/latest) · [사용 가이드](docs/usage.md) · [릴리스 노트](https://github.com/723poil/maeng-mate/releases)
+[공식 사이트](https://maeng-mate.lucidalpaca32.chatgpt.site) | [최신 버전 다운로드](https://github.com/723poil/maeng-mate/releases/latest) | [사용 가이드](docs/usage.md) | [릴리스 노트](https://github.com/723poil/maeng-mate/releases)
 
 ## 주요 기능
 
@@ -28,16 +28,16 @@ Mac 메뉴바에서 직접 연결한 Notion 표에서 보고 싶은 항목을 �
 ## 처음 Notion 연결하기
 
 1. 메뉴바에서 **Notion 연결…**을 누릅니다. 브라우저에 Notion 토큰 페이지가 열리면 새 토큰을 만들고 **Copy**를 누릅니다. Catch가 복사한 토큰을 확인해 키체인에 저장하고, 내 Notion 계정을 지정한 뒤 다시 시작합니다.
-2. 메뉴바의 **표 연결…**을 누릅니다. **카테고리**에서 ‘업무’·‘회의’처럼 메뉴바에 보일 카드를 만들고, **수집 소스**에서 Notion 표를 고른 뒤 카테고리를 지정하고 저장합니다.
-3. **다시 시작**하면 첫 수집 뒤 메뉴바에 항목이 나타납니다.
+2. 메뉴바의 **표 연결…**을 누릅니다. **카테고리**에서 ‘업무’나 ‘회의’처럼 메뉴바에 보일 카드를 만들고, **수집 소스**에서 Notion 표를 고른 뒤 카테고리를 지정하고 저장합니다.
+3. **다시 시작**을 누릅니다. 첫 수집이 끝나면 메뉴바에 항목이 나타납니다.
 
 회사 워크스페이스에서 개인 토큰을 만들 수 없으면 버튼 옆 메뉴의 **통합 연결로 만들기…**를 쓰고, 연결할 표를 Notion에서 그 통합에 공유합니다.
 
-수집한 업무와 출퇴근 기록은 Mac의 SQLite에 저장하고, Notion·Slack 토큰은 macOS 키체인에 보관합니다. Slack DM과 AI 조회는 필요할 때 각각 연결할 수 있습니다. [알림과 Slack 설정](docs/usage.md#설정) · [MCP 연결](docs/usage.md#mcp)
+수집한 업무와 출퇴근 기록은 Mac의 SQLite에 저장하고, Notion과 Slack 토큰은 macOS 키체인에 보관합니다. Slack DM과 AI 조회는 필요할 때 각각 연결할 수 있습니다. [알림과 Slack 설정](docs/usage.md#설정) | [MCP 연결](docs/usage.md#mcp)
 
 ## 개발 환경
 
-지원되는 Mac에서 저장소를 복제한 뒤, 프로젝트 루트에서 실행하세요. mise가 저장소에 고정된 Python 3.12와 uv를 설치합니다.
+Mac에서 다음 명령을 실행하세요. mise가 저장소에 고정된 Python 3.12와 uv를 설치합니다.
 
 ```sh
 git clone https://github.com/723poil/maeng-mate.git
@@ -48,22 +48,22 @@ mise exec -- uv sync --locked --extra menubar
 mise run check
 ```
 
-개발용과 배포용 메뉴바를 같은 Mac에서 함께 실행할 수 있습니다. 개발용은 전용 DB와 키체인을 쓰므로 배포용의 기록과 연동에 영향을 주지 않습니다. 기존 설치와 호환되도록 저장소·명령·번들 식별자는 `maeng-mate` 이름을 유지합니다.
+개발용과 배포용 메뉴바를 같은 Mac에서 함께 실행할 수 있습니다. 개발용은 전용 DB와 키체인을 쓰므로 배포용의 기록과 연동에 영향을 주지 않습니다. 기존 설치와 호환되도록 저장소 이름, 명령 이름, 번들 식별자에는 `maeng-mate` 이름을 유지합니다.
 
 | 작업 | 프로젝트 루트에서 실행할 명령 |
 | --- | --- |
 | 로컬 DB 준비 | `mise exec -- uv run maeng-mate migrate` |
-| 메뉴바 앱과 백그라운드 서비스 설치·갱신 | `mise exec -- uv run maeng-mate service install` |
+| 메뉴바 앱과 백그라운드 서비스 설치 또는 갱신 | `mise exec -- uv run maeng-mate service install` |
 | 서비스 상태 확인 | `mise exec -- uv run maeng-mate service status` |
 | 앱과 설치 파일 빌드 | `mise run package` |
 
-`mise run check`는 Ruff·포맷·mypy를 검사합니다. 패키지 빌드는 앱, DMG, SHA-256 파일을 `dist/`에 만듭니다. `CODESIGN_IDENTITY`에 Developer ID 인증서 이름을, `NOTARY_PROFILE`에 `notarytool` 자격 프로필 이름을 주면 서명과 Apple 공증까지 진행합니다.
+`mise run check`는 Ruff로 코드와 서식을 검사하고 mypy로 타입을 확인합니다. 패키지 빌드는 앱, DMG, SHA-256 파일을 `dist/`에 만듭니다. `CODESIGN_IDENTITY`에 Developer ID 인증서 이름을, `NOTARY_PROFILE`에 `notarytool` 자격 프로필 이름을 주면 서명과 Apple 공증까지 진행합니다.
 
 ## 프로젝트 문서
 
-- [사용 및 운영 가이드](docs/usage.md) — 메뉴바·캘린더 설정, 알림, 서비스 명령, MCP 도구
+- [사용 및 운영 가이드](docs/usage.md) — 메뉴바와 캘린더 설정, 알림, 서비스 명령, MCP 도구
 - [아키텍처 결정 기록](docs/adr/README.md) — Notion 수집, 로컬 저장소, API와 메뉴바 앱의 역할
-- [개발 작업 지침](AGENTS.md) · [릴리스 절차](docs/adr/0010-macos-distribution.md#릴리스-브랜치와-github-actions)
+- [개발 작업 지침](AGENTS.md) 및 [릴리스 절차](docs/adr/0010-macos-distribution.md#릴리스-브랜치와-github-actions)
 
 ## 라이선스
 

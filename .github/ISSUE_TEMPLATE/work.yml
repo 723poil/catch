@@ -15,14 +15,14 @@ body:
     id: evidence
     attributes:
       label: 확인 근거
-      description: 재현 절차, 관찰한 결과 또는 관련 코드·ADR을 적어 주세요. 제안이라면 현재 제약을 설명해 주세요.
+      description: 재현 절차, 관찰한 결과 또는 관련 코드나 ADR을 적어 주세요. 제안이라면 현재 제약을 설명해 주세요.
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
       label: 완료 기준
-      description: 수정 뒤 확인할 동작과 보존해야 할 기존 동작을 적어 주세요.
+      description: 수정 뒤 확인할 동작과 그대로 유지해야 할 동작을 적어 주세요.
     validations:
       required: true
   - type: textarea
