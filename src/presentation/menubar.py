@@ -419,8 +419,6 @@ class MenuBarApp:
             self._open_url,
             panel=True,
         )
-        self.panel_inbox.empty_icon.setImage_(mark)
-        self.panel_inbox.empty_icon.setContentTintColor_(NSColor.secondaryLabelColor())
         self._panel_height = 0.0
         self._layout_panel()
         self.arrival.setEnabled_(False)
@@ -710,6 +708,7 @@ class MenuBarApp:
             confirmed = self._preferences_controller.confirmed
             if confirmed is not None:
                 self._preferences = confirmed
+                self.panel_inbox.set_inbox_fields(confirmed.inbox_fields)
                 self._render()
         if self._identity_controller is not None:
             self._identity_controller.tick()

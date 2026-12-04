@@ -2,7 +2,15 @@
 
 from collections.abc import Callable
 
-from AppKit import NSPopUpButton, NSScrollView, NSSwitch, NSView
+from AppKit import (
+    NSButton,
+    NSColor,
+    NSPopUpButton,
+    NSScrollView,
+    NSSwitch,
+    NSTextField,
+    NSView,
+)
 from Foundation import NSObject
 
 from src.application.notifications import NotificationChannel
@@ -20,6 +28,7 @@ from src.presentation.native_views import (
     form_dividers,
     form_row_y,
     frame,
+    icon_button,
     label,
     place_label,
 )
@@ -60,8 +69,120 @@ class DepartureActions(NSObject):
         self.owner.departure_changed()
 
 
+class InboxDisplayActions(NSObject):
+    """표시 여부와 위아래 이동을 선택한 항목에 적용한다."""
+
+    owner: "InboxDisplaySettings"
+
+    def toggle_(self, sender: NSButton) -> None:
+        """선택한 항목의 표시 여부를 바꾼다."""
+        self.owner.toggle(sender.tag())
+
+    def up_(self, sender: NSButton) -> None:
+        """보이는 항목을 한 자리 위로 이동한다."""
+        self.owner.move(sender.tag(), -1)
+
+    def down_(self, sender: NSButton) -> None:
+        """보이는 항목을 한 자리 아래로 이동한다."""
+        self.owner.move(sender.tag(), 1)
+
+
+class InboxDisplaySettings:
+    """알림 한 건의 표시 순서와 같은 순서의 예시를 한 카드 안에서 편집한다."""
+
+    names = {"title": "제목", "body": "본문", "time": "시간"}
+    examples = {"title": "문서 검토", "body": "변경된 내용을 확인해 주세요.", "time": "오전 10:30"}
+
+    def __init__(self, parent: NSView, changed: Callable[[tuple[str, ...]], None]) -> None:
+        """왼쪽 편집 목록과 오른쪽 미리보기를 한 번 구성한다."""
+        self.changed = changed
+        self.fields: tuple[str, ...] = ()
+        self.actions = InboxDisplayActions.alloc().init()
+        self.actions.owner = self
+        height = card_height(3)
+        self.view = NSView.alloc().initWithFrame_(frame(CARD_PADDING, 0, CARD_WIDTH, height))
+        parent.addSubview_(self.view)
+        card(self.view, 0, 0, CARD_WIDTH, height)
+        label(self.view, "알림함 표시 항목", CARD_PADDING, height - 36, 210, size=13, bold=True)
+        label(self.view, "미리보기", 267, height - 36, 220, size=12, secondary=True)
+        card(self.view, 253, 12, CARD_WIDTH - 269, height - 57)
+        self.checks: dict[str, NSButton] = {}
+        self.up: dict[str, NSButton] = {}
+        self.down: dict[str, NSButton] = {}
+        self.preview: dict[str, NSTextField] = {}
+        for index, (key, name) in enumerate(self.names.items()):
+            check = NSButton.checkboxWithTitle_target_action_(name, self.actions, "toggle:")
+            check.setContentTintColor_(NSColor.labelColor())
+            check.setTag_(index)
+            self.view.addSubview_(check)
+            self.checks[key] = check
+            self.up[key] = icon_button(
+                self.view, "chevron.up", name + " 위로 이동", 0, 0, self.actions, "up:"
+            )
+            self.down[key] = icon_button(
+                self.view, "chevron.down", name + " 아래로 이동", 0, 0, self.actions, "down:"
+            )
+            self.up[key].setTag_(index)
+            self.down[key].setTag_(index)
+            self.preview[key] = label(
+                self.view,
+                self.examples[key],
+                267,
+                0,
+                245,
+                size=13 if key == "title" else 12,
+                bold=key == "title",
+                secondary=key == "time",
+            )
+        self.render((), editable=False)
+
+    def render(self, fields: tuple[str, ...], *, editable: bool) -> None:
+        """보이는 항목을 먼저 놓고 숨긴 항목도 다시 선택할 수 있게 남긴다."""
+        self.fields = fields
+        ordered = (*fields, *(key for key in self.names if key not in fields))
+        height = self.view.frame()[1][1]
+        for index, key in enumerate(ordered):
+            visible = key in fields
+            y = form_control_y(form_row_y(height, index), 26)
+            check = self.checks[key]
+            check.setFrame_(frame(CARD_PADDING, y, 100, 26))
+            check.setState_(int(visible))
+            # 최소 한 항목은 표시해야 하므로 마지막 체크만 해제할 수 없게 한다.
+            check.setEnabled_(editable and (not visible or len(fields) > 1))
+            self.up[key].setFrame_(frame(163, y, 30, 26))
+            self.down[key].setFrame_(frame(198, y, 30, 26))
+            self.up[key].setEnabled_(editable and visible and index > 0)
+            self.down[key].setEnabled_(editable and visible and index < len(fields) - 1)
+            self.preview[key].setHidden_(not visible)
+            if visible:
+                place_label(self.preview[key], 267, height - 82 - index * 26, 247, 22)
+
+    def toggle(self, tag: int) -> None:
+        """숨긴 항목은 현재 목록의 끝에 추가하고 다른 선택의 순서는 유지한다."""
+        key = tuple(self.names)[tag]
+        fields = (
+            tuple(item for item in self.fields if item != key)
+            if key in self.fields
+            else (*self.fields, key)
+        )
+        if fields:
+            self.changed(fields)
+
+    def move(self, tag: int, offset: int) -> None:
+        """보이는 두 항목의 자리만 맞바꾼다."""
+        key = tuple(self.names)[tag]
+        if key not in self.fields:
+            return
+        values = list(self.fields)
+        index = values.index(key)
+        target = index + offset
+        if 0 <= target < len(values):
+            values[index], values[target] = values[target], values[index]
+            self.changed(tuple(values))
+
+
 class NotificationPreferences:
-    """알림 사용·권한, 전달 채널, 퇴근 알림, 카테고리 규칙을 카드로 쌓는다."""
+    """알림함 표시 설정과 전달 채널, 퇴근 알림 설정을 카드로 배치한다."""
 
     def __init__(
         self,
@@ -70,10 +191,11 @@ class NotificationPreferences:
         channels: tuple[NotificationChannel, ...],
         actions: NSObject,
         departure_changed: Callable[[], None],
+        inbox_changed: Callable[[tuple[str, ...]], None],
         *,
         permission: bool = False,
     ) -> None:
-        """고정 카드는 한 번 만들고 카테고리 카드만 바뀔 때 다시 그린다."""
+        """고정 카드를 한 번 만들고 설정 변경은 기존 컨트롤에 반영한다."""
         self._actions = actions
         self._departure_changed = departure_changed
         self._departure_actions = DepartureActions.alloc().init()
@@ -122,7 +244,8 @@ class NotificationPreferences:
         self._shown_offsets: tuple[int, ...] | None = None
         self.show_offsets(())
 
-        fixed = (self._general, self._channels_card, self._departure)
+        self.inbox_display = InboxDisplaySettings(self.document, inbox_changed)
+        fixed = (self.inbox_display.view, self._general, self._channels_card, self._departure)
         height = max(viewport, PAGE_TOP + sum(view.frame()[1][1] + CARD_GAP for view in fixed))
         self.document.setFrameSize_((584, height))
         top = height - PAGE_TOP

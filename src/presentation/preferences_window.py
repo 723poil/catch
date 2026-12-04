@@ -384,6 +384,7 @@ class PreferencesWindow:
             channels,
             self._actions,
             self.apply_departure_offsets,
+            self.change_inbox_fields,
             permission=self._identity_controller is not None,
         )
         if self._identity_controller is not None and controls.permission_row is not None:
@@ -449,6 +450,13 @@ class PreferencesWindow:
             return
         self.controller.change(replace(value, departure_display=DEPARTURE_DISPLAYS[index]))
         self.render()
+
+    def change_inbox_fields(self, fields: tuple[str, ...]) -> None:
+        """화면 표시 설정만 바꿔 기존 자동 저장 경로로 보낸다."""
+        value = self.controller.value
+        if value is not None:
+            self.controller.change(replace(value, inbox_fields=fields))
+            self.render()
 
     def apply_departure_offsets(self) -> None:
         """설정된 다른 구독을 보존하고 퇴근 시각만 바꾼다."""
@@ -761,6 +769,9 @@ class PreferencesWindow:
             self._departure_display.selectItemAtIndex_(
                 DEPARTURE_DISPLAYS.index(value.departure_display)
             )
+        self._notification_view.inbox_display.render(
+            value.inbox_fields if value else (), editable=editable
+        )
         self._enabled.setEnabled_(editable)
         for control in (
             *self._channels.values(),

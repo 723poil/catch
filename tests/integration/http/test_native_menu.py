@@ -81,6 +81,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         while (
             app._controller.busy
             or app._preferences_controller.busy
+            or app._preferences_controller.dirty
             or app._dirty
             or app.panel_inbox.future is not None
             or (
@@ -181,6 +182,25 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         app.open_settings()
         settle()
         assert app._settings_window is settings and settings._selected_page == SettingsPage.WATCH
+        settings._sidebar.select(SettingsPage.NOTIFICATIONS)
+        display = settings._notification_view.inbox_display
+        assert not SQLitePreferences(db).read().notifications_enabled
+        assert display.fields == ("title", "body", "time") and display.checks["body"].isEnabled()
+        display.checks["body"].performClick_(None)
+        display.checks["time"].performClick_(None)
+        assert display.fields == ("title",)
+        assert not display.checks["title"].isEnabled()
+        assert display.preview["body"].isHidden() and display.preview["time"].isHidden()
+        display.checks["time"].performClick_(None)
+        display.up["time"].performClick_(None)
+        assert display.fields == ("time", "title")
+        assert display.preview["time"].frame()[0][1] > display.preview["title"].frame()[0][1]
+        settle()
+        saved = SQLitePreferences(db).read()
+        assert saved.inbox_fields == ("time", "title") and not saved.notifications_enabled
+        settings.controller.reload()
+        settle()
+        assert display.fields == saved.inbox_fields and display.preview["body"].isHidden()
         settings._sidebar.select(SettingsPage.SCREEN)
         assert pages.root.isHidden()
         window.next_refresh = 0

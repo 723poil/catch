@@ -77,7 +77,14 @@ class SQLitePreferences:
                 conflict = True
             else:
                 write_preferences(connection, saved)
-                revoke_muted_deliveries(connection, saved, self._notification_groups)
+                # 표시 항목·순서 저장은 전달 실행권과 기존 알림에 영향을 주지 않는다.
+                if (
+                    current.notifications_enabled != saved.notifications_enabled
+                    or current.channels != saved.channels
+                    or current.notification_types != saved.notification_types
+                    or current.muted_source_notifications != saved.muted_source_notifications
+                ):
+                    revoke_muted_deliveries(connection, saved, self._notification_groups)
                 if current.departure_offsets != saved.departure_offsets:
                     reschedule_today_departure(connection, self._departure_policy)
         if conflict:

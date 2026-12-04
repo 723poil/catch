@@ -57,3 +57,53 @@ async def test_watch_inbox_survives_page_removal(tmp_path: Path) -> None:
         ]
         assert archived["read"] is True and archived["archived"] is True
         assert (await client.get("/v1/today")).status_code == 404
+
+
+async def test_inbox_fields_preserve_saved_notifications(tmp_path: Path) -> None:
+    """구버전 설정의 표시 순서를 이어받고 화면 편집이 알림·실행권을 바꾸지 않는지 확인한다."""
+    token = "fake-display-test-" * 4
+    db = Database(str(tmp_path / "display.db"))
+    await migrate(db)
+    app = build_api(AppEnvironment(token, database=str(db.path)))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://local",
+        headers={"Authorization": f"Bearer {token}"},
+    ) as client:
+        route = "/v1/preferences"
+        prefs = (await client.get(route)).json()
+        assert prefs.pop("inboxFields") == ["title", "body", "time"]
+        prefs.update(notificationsEnabled=True, channels=["macos"])
+        prefs = (await client.put(route, json=prefs)).json()
+        # 이전 DB에 새 속성이 없어도 읽기만으로 원문을 바꾸지 않는다.
+        with db.transaction() as connection:
+            connection.execute(
+                "UPDATE app_preferences SET payload=json_remove(payload,'$.inboxFields')"
+            )
+        assert (await client.get(route)).json()["inboxFields"] == ["title", "body", "time"]
+        store = SQLiteWatchStore(db)
+        page = "e" * 32
+        url = f"https://app.notion.com/p/{page}"
+        store.add(url)
+        store.record(page, store.checkpoint(page, "fixture"), {}, "fixture")
+        event = WatchEvent("1", "가상 제목", "가상 본문", url, "2026-11-01T00:00:00Z")
+        store.record(page, store.checkpoint(page, "fixture"), {"mention": event}, "fixture")
+        for invalid in ([], ["title", "title"], ["unknown"], [False], "title"):
+            assert (
+                await client.put(route, json={**prefs, "inboxFields": invalid})
+            ).status_code == 422
+        tables = (
+            "notion_watch_pages",
+            "notion_watch_versions",
+            "notion_watch_inbox",
+            "notification_jobs",
+            "notification_deliveries",
+        )
+        before = [await db.fetch(f"SELECT * FROM {table}") for table in tables]
+        assert all(before)
+        saved = (await client.put(route, json={**prefs, "inboxFields": ["time", "body"]})).json()
+        assert saved["inboxFields"] == ["time", "body"]
+        del saved["inboxFields"]
+        assert (await client.put(route, json=saved)).json()["inboxFields"] == ["time", "body"]
+        assert (await client.get(route)).json()["inboxFields"] == ["time", "body"]
+        assert before == [await db.fetch(f"SELECT * FROM {table}") for table in tables]

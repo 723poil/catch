@@ -16,6 +16,7 @@ from AppKit import (
     NSFont,
     NSNoBorder,
     NSScrollView,
+    NSTextAlignmentCenter,
     NSTextField,
     NSView,
 )
@@ -37,11 +38,13 @@ type Tab = Literal["inbox", "pages"]
 type Rows = tuple[PageRow | InboxRow, ...]
 
 
-def _wrapped(value: str, width: float) -> NSTextField:
+def _wrapped(
+    value: str, width: float, *, size: float, bold: bool = False, secondary: bool = False
+) -> NSTextField:
     """실제 표시 폭에서 줄바꿈한 높이를 올림해 마지막 줄까지 확보한다."""
     field = NSTextField.wrappingLabelWithString_(value)
-    field.setFont_(NSFont.systemFontOfSize_(12))
-    field.setTextColor_(NSColor.labelColor())
+    field.setFont_(NSFont.boldSystemFontOfSize_(size) if bold else NSFont.systemFontOfSize_(size))
+    field.setTextColor_(NSColor.secondaryLabelColor() if secondary else NSColor.labelColor())
     height = ceil(field.cell().cellSizeForBounds_(frame(0, 0, width, 10000))[1])
     field.setFrame_(frame(0, 0, width, height))
     return field
@@ -97,6 +100,7 @@ class WatchSettingsView:
         self.client, self.open_url = client, open_url
         self.height = viewport + 42
         self.content_height = 0.0
+        self.inbox_fields: tuple[str, ...] = ("title", "body", "time")
         self.panel = panel
         self.width = parent.frame()[1][0] - 32 if panel else 584.0
         self.scroll_width = self.width if panel else self.width - 32
@@ -142,9 +146,10 @@ class WatchSettingsView:
             self.actions,
             "older:",
         )
-        self.empty_icon = symbol(self.root, "tray", 272, self.height / 2)
-        self.empty_icon.setFrame_(frame(self.width / 2 - 20, self.height / 2, 40, 40))
-        self.empty_icon.setHidden_(True)
+        self.pages_empty_icon = None if panel else symbol(self.root, "tray", 272, self.height / 2)
+        if self.pages_empty_icon is not None:
+            self.pages_empty_icon.setFrame_(frame(self.width / 2 - 20, self.height / 2, 40, 40))
+            self.pages_empty_icon.setHidden_(True)
         self.cursors: tuple[str | None, ...] = (None,)
         self.requested_cursors: tuple[str | None, ...] = self.cursors
         self.next_cursor: str | None = None
@@ -195,11 +200,16 @@ class WatchSettingsView:
         self.scroll.setFrame_(
             frame(0, self.footer_height, self.width, max(1, height - self.footer_height))
         )
-        self.empty_icon.setFrame_(frame(14, height / 2 - 9, 18, 18))
-        if not self.empty_icon.isHidden():
-            self.status.setAlignment_(0)
-            self.status.setFrame_(frame(42, height / 2 - 10, self.width - 58, 20))
+        if self.status.stringValue() == "알림이 없습니다.":
+            self._center_empty_message()
         self.draw()
+
+    def _center_empty_message(self) -> None:
+        """표시 문장과 레이블을 모두 목록 영역의 중앙에 맞춘다."""
+        (x, y), (width, height) = self.scroll.frame()
+        line_height = self.status.fittingSize()[1]
+        self.status.setAlignment_(NSTextAlignmentCenter)
+        self.status.setFrame_(frame(x, y + (height - line_height) / 2, width, line_height))
 
     def older(self) -> None:
         """서버가 준 커서가 있을 때만 한 페이지 더 읽는다."""
@@ -216,6 +226,7 @@ class WatchSettingsView:
         mutation: Callable[[], None] | None = None,
         *,
         cursors: tuple[str | None, ...] | None = None,
+        background: bool = False,
     ) -> None:
         """쓰기와 그 뒤의 조회를 같은 작업자에서 순서대로 실행한다."""
         if self.future is not None:
@@ -235,21 +246,24 @@ class WatchSettingsView:
             return page.items, page.next_cursor
 
         self.future = self.executor.submit(fetch)
-        self.status.setStringValue_("저장 중…" if mutation else "불러오는 중…")
+        if not background:
+            self.status.setStringValue_("저장 중…" if mutation else "불러오는 중…")
         self.older_button.setEnabled_(False)
         self.newer_button.setEnabled_(False)
         self.reload_button.setEnabled_(False)
         self.add_button.setEnabled_(False)
         self.input.setEnabled_(False)
-        self.empty_icon.setHidden_(True)
-        self.status.setAlignment_(0)
-        self.status.setFrame_(frame(20, 14, 238, 20))
+        if self.pages_empty_icon is not None:
+            self.pages_empty_icon.setHidden_(True)
+        if not background:
+            self.status.setAlignment_(0)
+            self.status.setFrame_(frame(20, 14, 238, 20))
 
     def tick(self, visible: bool) -> None:
         """완료 결과를 메인 스레드에 반영하고 열린 알림함만 다시 조회한다."""
         if self.future is None:
             if visible and self.tab != "pages" and time.monotonic() >= self.next_refresh:
-                self.load()
+                self.load(background=True)
             return
         if not self.future.done():
             return
@@ -285,13 +299,12 @@ class WatchSettingsView:
             "알림이 없습니다.",
             "연결한 페이지가 없습니다.",
         }:
-            self.empty_icon.setHidden_(False)
-            self.status.setAlignment_(1)
-            self.status.setFrame_(frame(0, self.height / 2 - 27, self.width, 23))
-            if self.panel:
-                self.empty_icon.setFrame_(frame(14, self.height / 2 - 9, 18, 18))
-                self.status.setAlignment_(0)
-                self.status.setFrame_(frame(42, self.height / 2 - 10, self.width - 58, 20))
+            if self.pages_empty_icon is None:
+                self._center_empty_message()
+            else:
+                self.pages_empty_icon.setHidden_(False)
+                self.status.setAlignment_(NSTextAlignmentCenter)
+                self.status.setFrame_(frame(0, self.height / 2 - 27, self.width, 23))
         if self.loaded_tab != self.tab:
             self.rows = ()
             if visible:
@@ -299,17 +312,43 @@ class WatchSettingsView:
         if previous != self.rows:
             self.draw()
 
+    def set_inbox_fields(self, fields: tuple[str, ...]) -> None:
+        """저장된 표시 순서가 바뀌면 이미 받은 자료로 화면만 다시 그린다."""
+        if self.inbox_fields != fields:
+            self.inbox_fields = fields
+            self.draw()
+
+    def _inbox_lines(self, row: InboxRow) -> list[NSTextField]:
+        """선택한 항목만 순서대로 만들고 첫 줄 양옆의 조작 공간을 비운다."""
+        lines: list[NSTextField] = []
+        for key in self.inbox_fields:
+            width = self.list_width - (88 if not lines else 56)
+            if key == "title" and row.title:
+                field = _wrapped(row.title, width, size=13, bold=not row.read)
+            elif key == "body" and row.body:
+                field = _wrapped(row.body, width, size=12)
+            elif key == "time":
+                stamp = datetime.fromisoformat(row.occurred_at).astimezone(SEOUL)
+                pattern = "%H:%M" if stamp.date() == datetime.now(SEOUL).date() else "%m.%d %H:%M"
+                field = _wrapped(stamp.strftime(pattern), width, size=11, secondary=True)
+                field.setToolTip_(stamp.strftime("%Y.%m.%d %H:%M"))
+            else:
+                continue
+            lines.append(field)
+        return lines
+
     def draw(self) -> None:
         """알림 원본과 상태 변경 버튼을 각 행의 실제 식별자에 연결한다."""
         width = self.list_width
-        layout: list[tuple[PageRow | InboxRow, NSTextField | None, float]] = []
+        layout: list[tuple[PageRow | InboxRow, list[NSTextField], float]] = []
         for row in self.rows:
             if isinstance(row, InboxRow):
-                detail = _wrapped(row.body, width - 56) if row.body else None
-                # 원문 열기와 읽음 전환을 제목 줄에 모아 본문 길이만 높이에 반영한다.
-                layout.append((row, detail, 34 + (detail.frame()[1][1] + 5 if detail else 0)))
+                lines = self._inbox_lines(row)
+                content = sum(line.frame()[1][1] for line in lines) + 4 * max(0, len(lines) - 1)
+                # 표시 항목을 모두 숨겨도 원본 열기와 읽음 전환은 계속 제공한다.
+                layout.append((row, lines, max(34, 16 + content)))
             else:
-                layout.append((row, None, 46))
+                layout.append((row, [], 46))
         self.content_height = sum(item[2] for item in layout)
         height = max(self.scroll.frame()[1][1], self.content_height)
         doc = NSView.alloc().initWithFrame_(frame(0, 0, width, height))
@@ -336,40 +375,28 @@ class WatchSettingsView:
                     divider = NSBox.alloc().initWithFrame_(frame(16, top - 1, width - 32, 1))
                     divider.setBoxType_(NSBoxSeparator)
                     doc.addSubview_(divider)
-                stamp = datetime.fromisoformat(row.occurred_at).astimezone(SEOUL)
-                date_format = (
-                    "%H:%M" if stamp.date() == datetime.now(SEOUL).date() else "%m.%d %H:%M"
-                )
-                clock = label(
-                    doc,
-                    stamp.strftime(date_format),
-                    width - 126,
-                    top - 28,
-                    80,
-                    size=11,
-                    secondary=True,
-                )
-                clock.setAlignment_(2)
-                clock.setToolTip_(stamp.strftime("%Y.%m.%d %H:%M"))
-                label(
-                    doc, row.title, 40, top - 28, width - 176, size=13, bold=not row.read
-                ).setToolTip_(row.title)
                 image = symbol(doc, "bell", 14, top - 27)
-                image.setToolTip_(row.title)
                 image.setContentTintColor_(
                     NSColor.secondaryLabelColor() if row.read else NSColor.labelColor()
                 )
-                if contents is not None:
-                    fw, fh = contents.frame()[1]
-                    contents.setFrame_(frame(40, top - 31 - fh, fw, fh))
-                    doc.addSubview_(contents)
+                cursor = top - 8
+                for field in contents:
+                    fw, fh = field.frame()[1]
+                    field.setFrame_(frame(40, cursor - fh, fw, fh))
+                    doc.addSubview_(field)
+                    cursor -= fh + 4
                 # 알림마다 같은 경로로 원문을 열고 읽음 상태를 변경한다.
                 link = button(doc, "", 0, bottom, width, self.actions, "open:", bordered=False)
                 link.setFrame_(frame(0, bottom, width, row_height))
                 link.setTransparent_(True)
                 link.setTag_(index)
-                link.setAccessibilityLabel_(f"{row.title} 원본 열기")
-                link.setToolTip_(row.body)
+                open_label = (
+                    f"{row.title} 원본 열기"
+                    if "title" in self.inbox_fields and row.title
+                    else "알림 원본 열기"
+                )
+                link.setAccessibilityLabel_(open_label)
+                link.setToolTip_(open_label)
                 icon_button(
                     doc,
                     "envelope" if row.read else "envelope.open",
