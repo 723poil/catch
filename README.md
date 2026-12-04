@@ -4,7 +4,7 @@
 
 Catch는 Mac 메뉴바에서 Notion의 내 멘션과 관련 페이지 변경을 확인하고 출퇴근을 기록하는 앱입니다. 알림을 누르면 Notion 원문으로 이동합니다.
 
-[공식 사이트](https://maeng-mate.lucidalpaca32.chatgpt.site) | [최신 버전 다운로드](https://github.com/723poil/maeng-mate/releases/latest) | [사용 가이드](docs/usage.md) | [릴리스 노트](https://github.com/723poil/maeng-mate/releases)
+[공식 사이트](https://maeng-mate.lucidalpaca32.chatgpt.site) | [최신 버전 다운로드](https://github.com/723poil/catch/releases/latest) | [사용 가이드](docs/usage.md) | [릴리스 노트](https://github.com/723poil/catch/releases)
 
 ## 주요 기능
 
@@ -17,7 +17,7 @@ Catch는 Mac 메뉴바에서 Notion의 내 멘션과 관련 페이지 변경을 
 
 **Apple Silicon Mac과 macOS 26 이상**이 필요합니다. 배포 앱에 Python과 의존성이 포함되어 있습니다.
 
-1. [최신 릴리스](https://github.com/723poil/maeng-mate/releases/latest)의 **Assets**에서 `.dmg` 파일을 내려받아 엽니다.
+1. [최신 릴리스](https://github.com/723poil/catch/releases/latest)의 **Assets**에서 `.dmg` 파일을 내려받아 엽니다.
 2. **Catch.app**을 **응용 프로그램(Applications)** 폴더로 옮긴 뒤 실행합니다. 이전 이름의 **Maeng Mate.app**이 있으면 지웁니다. 기록과 설정은 그대로 이어집니다.
 3. 메뉴바에서 Catch 아이콘을 누릅니다. 첫 실행 때 다음 로그인부터 자동으로 시작하도록 등록됩니다.
 
@@ -38,8 +38,8 @@ Catch는 Mac 메뉴바에서 Notion의 내 멘션과 관련 페이지 변경을 
 Mac에서 다음 명령을 실행하세요. mise가 저장소에 고정된 Python 3.12와 uv를 설치합니다.
 
 ```sh
-git clone https://github.com/723poil/maeng-mate.git
-cd maeng-mate
+git clone https://github.com/723poil/catch.git
+cd catch
 mise trust
 mise install
 mise exec -- uv sync --locked --extra menubar

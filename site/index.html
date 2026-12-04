@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Mac 메뉴바에서 Notion 업무와 회의를 확인하고 출퇴근을 기록하세요. Apple Silicon Mac용 다운로드와 설치 안내.">
-  <title>Catch — Mac용 Notion 업무 앱</title>
+  <meta name="description" content="Mac 메뉴바에서 내 Notion 멘션과 담당 페이지의 변경을 확인하고 출퇴근을 기록하세요. Apple Silicon Mac용 다운로드와 설치 안내.">
+  <title>Catch — Mac 메뉴바의 Notion 알림함</title>
   <link rel="icon" href="assets/app-icon.svg">
   <link rel="preload" href="assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
@@ -26,7 +26,7 @@
       <nav aria-label="주 메뉴">
         <a class="section-link" href="#features">사용 화면</a>
         <a class="section-link" href="#install">설치 안내</a>
-        <a class="button" data-release-download href="https://github.com/723poil/maeng-mate/releases/latest">Mac용 다운로드</a>
+        <a class="button" data-release-download href="https://github.com/723poil/catch/releases/download/v1.0.0/Catch-1.0.0-macOS-arm64.dmg">Mac용 다운로드</a>
         <button class="menu-toggle" popovertarget="mobile-menu" aria-label="탐색 메뉴"><span></span><span></span></button>
       </nav>
     </div>
@@ -37,20 +37,20 @@
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <h1 id="hero-title">내가 고른 업무를<br>Mac에서 한눈에</h1>
-        <p>메뉴바에서 퇴근까지 남은 시간을 확인하고,<br>Dock에서 홈을 열어 내 카테고리와 일정을 살펴보세요.</p>
-        <a class="button" data-release-download href="https://github.com/723poil/maeng-mate/releases/latest"><svg aria-hidden="true"><use href="#download"/></svg> Mac용 다운로드</a>
+        <h1 id="hero-title">나와 관련된 Notion 소식,<br>Mac 메뉴바에서</h1>
+        <p>나를 멘션한 댓글과 담당 페이지의 변경을<br>메뉴바 알림함에서 확인하세요. 출퇴근도 같은 패널에서 기록할 수 있어요.</p>
+        <a class="button" data-release-download href="https://github.com/723poil/catch/releases/download/v1.0.0/Catch-1.0.0-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#download"/></svg> Mac용 다운로드</a>
         <small>Apple Silicon, macOS 26 이상</small>
       </div>
       <div class="hero-preview"><div class="desktop">
           <div class="menubar"><strong>Finder</strong><span>파일</span><span>편집</span><span>보기</span><i></i><svg aria-hidden="true"><use href="#wifi"/></svg><svg aria-hidden="true"><use href="#battery"/></svg><b>목 오후 2:30</b></div>
           <div class="settings-preview" aria-label="Catch 설정의 앱 정보 예시">
             <div class="settings-sidebar"><span class="traffic" aria-hidden="true"></span><strong>설정</strong><span>앱 정보</span></div>
-            <div class="settings-info"><img src="assets/app-icon.svg" width="88" height="88" alt=""><strong>Catch</strong><small>버전 0.13.1</small><span>업데이트 확인…</span></div>
+            <div class="settings-info"><img src="assets/app-icon.svg" width="88" height="88" alt=""><strong>Catch</strong><small>버전 1.0.0</small><span>업데이트 확인…</span></div>
           </div>
           <details class="demo" open>
             <summary aria-label="메뉴바 패널 열기 또는 닫기"><img src="assets/menu-mark.svg" width="21" height="18" alt=""></summary>
-            <button class="window menu-window" popovertarget="zoom-menu" aria-label="메뉴바 실제 화면 확대"><img class="glass-window" src="assets/menu-ui.webp" width="520" height="760" alt="수집 주기, 출근 시각과 퇴근 예정 시각, 업무, QA, 회의 목록을 보여 주는 메뉴바 패널"></button>
+            <button class="window menu-window" popovertarget="zoom-menu" aria-label="메뉴바 실제 화면 확대"><img class="glass-window" src="assets/inbox.webp" width="960" height="824" alt="출근·퇴근 예정 시각 아래에 댓글 멘션과 페이지 변경 알림 두 건이 있는 Catch 메뉴바"></button>
           </details>
           <span class="screen-caption">예시 화면</span>
         </div></div>
@@ -58,18 +58,23 @@
 
     <section class="features wrap" id="features" aria-labelledby="features-title">
       <p class="eyebrow">사용 화면</p>
-      <h2 id="features-title">일정과 근무 기록을<br>날짜별로 살펴보세요.</h2>
+      <h2 id="features-title">Notion 알림부터<br>출퇴근 기록까지</h2>
       <fieldset class="showcase">
         <legend class="sr-only">미리 볼 화면 선택</legend>
-        <input type="radio" name="preview" id="show-calendar" checked>
+        <input type="radio" name="preview" id="show-inbox" checked>
         <input type="radio" name="preview" id="show-attendance">
-        <div class="selector"><label for="show-calendar">업무 달력</label><label for="show-attendance">출퇴근 기록</label></div>
-        <figure class="calendar-pane">
-          <button class="screen" popovertarget="zoom-calendar" aria-label="업무 달력 확대">
-            <img class="glass-window" src="assets/calendar-ui.webp" width="1080" height="700" loading="lazy" alt="선택한 날짜의 회의와 업무 목록이 있는 월간 달력">
-            <span class="zoom-icon"><svg aria-hidden="true"><use href="#zoom"/></svg></span>
-          </button>
-          <figcaption>마감일이나 회의를 누르면 Notion 원본이 열립니다.</figcaption>
+        <div class="selector"><label for="show-inbox">알림 예시</label><label for="show-attendance">출퇴근 기록</label></div>
+        <figure class="inbox-pane">
+          <div class="example-stage">
+            <div class="example-inbox">
+              <h3><img src="assets/menu-mark.svg" width="21" height="18" alt="">알림함</h3>
+              <ul>
+                <li><strong>댓글에서 나를 멘션했습니다</strong><span>겨울 독서 모임</span><p>@나 다음 모임에서 함께 읽을 책을 골라 주세요.</p></li>
+                <li><strong>내가 연결된 페이지가 업데이트되었습니다</strong><span>동네 산책 지도</span><p>만나는 장소가 공원 입구로 바뀌었습니다.</p></li>
+              </ul>
+            </div>
+          </div>
+          <figcaption>Catch에서 알림을 누르면 해당 Notion 페이지나 댓글로 이동합니다.</figcaption>
         </figure>
         <figure class="attendance-pane">
           <button class="screen" popovertarget="zoom-attendance" aria-label="출퇴근 기록 확대">
@@ -83,26 +88,25 @@
 
     <div class="dark-band">
       <section class="connections wrap" aria-labelledby="connections-title">
-        <h2 id="connections-title">내가 쓰는 도구에서<br>업무를 확인하세요.</h2>
+        <h2 id="connections-title">메뉴바 밖에서도<br>필요한 정보를 확인하세요.</h2>
         <div class="tiles">
-          <article><svg aria-hidden="true"><use href="#bell"/></svg><h3>Mac 알림과 Slack DM</h3><p>카테고리마다 언제 어디로 알림을 받을지 정하세요.</p></article>
-          <article><svg aria-hidden="true"><use href="#chat"/></svg><h3>Codex와 Claude Code</h3><p>읽기 전용 MCP로 내 업무와 회의 일정을 조회하세요.</p></article>
+          <article><svg aria-hidden="true"><use href="#bell"/></svg><h3>Mac 알림과 Slack DM</h3><p>Notion 변경을 받을 채널을 선택하고, 퇴근 알림은 몇 분 전에 받을지 정하세요.</p></article>
+          <article><svg aria-hidden="true"><use href="#chat"/></svg><h3>Codex와 Claude Code</h3><p>읽기 전용 MCP로 오늘의 출근 시각이나 퇴근 예정 시각을 물어보세요.</p></article>
         </div>
       </section>
       <section class="install wrap" id="install" aria-labelledby="install-title">
-        <div class="section-heading"><h2 id="install-title">설치 안내</h2><a href="https://github.com/723poil/maeng-mate/blob/main/docs/usage.md">사용 가이드 보기</a></div>
+        <div class="section-heading"><h2 id="install-title">설치 안내</h2><a href="https://github.com/723poil/catch/blob/main/docs/usage.md">사용 가이드 보기</a></div>
         <details name="install-steps" open><summary>어떤 Mac에 설치할 수 있나요?</summary><p>Apple Silicon 칩이 있는 Mac에 macOS 26 이상이 설치되어 있어야 합니다.</p></details>
-        <details name="install-steps"><summary>앱을 어떻게 설치하나요?</summary><p>DMG를 열고 <strong>Catch.app</strong>을 응용 프로그램 폴더로 옮기세요. 앱을 실행하고 메뉴바의 고양이 아이콘을 누르면 패널이 열립니다. Dock에서 Catch를 누르면 홈이 열립니다.</p></details>
-        <details name="install-steps"><summary>내 Notion 표는 어떻게 연결하나요?</summary><p><strong>설정 → 연동 → Notion</strong>에서 Notion 토큰을 복사해 연결을 확인하고 사용자를 이름으로 선택하세요. ‘카테고리’에서 카드를 만든 뒤 ‘수집 소스’에서 ‘찾기…’를 눌러 공유된 표와 표시할 열을 고르세요.</p></details>
+        <details name="install-steps"><summary>앱을 어떻게 설치하나요?</summary><p>DMG를 열고 <strong>Catch.app</strong>을 응용 프로그램 폴더로 옮기세요. 앱을 실행하고 메뉴바의 고양이 아이콘을 누르면 패널이 열립니다. 알림을 누르면 Notion 원문이 열립니다.</p></details>
+        <details name="install-steps"><summary>Notion 페이지는 어떻게 연결하나요?</summary><p><strong>설정 → 연동 → Notion</strong>에서 토큰을 등록하고 내 계정을 선택하세요. 그런 다음 <strong>설정 → 알림 → 노션 연결</strong>에 페이지 주소를 추가하세요. 통합 토큰을 쓴다면 Notion에서 해당 페이지를 통합에 공유하세요.</p></details>
       </section>
     </div>
   </main>
   <footer>
-    <div class="footer-cta"><h2>Mac에 설치하기</h2><a class="button" data-release-download href="https://github.com/723poil/maeng-mate/releases/latest"><svg aria-hidden="true"><use href="#download"/></svg> <span data-release-label>DMG 다운로드</span></a></div>
-    <div class="footer-links wrap"><a class="brand" href="#top"><img src="assets/app-icon.svg" width="36" height="36" alt="">Catch</a><nav aria-label="관련 링크"><a href="https://github.com/723poil/maeng-mate/blob/main/docs/usage.md">사용 가이드</a><a data-release-notes href="https://github.com/723poil/maeng-mate/releases/latest">최신 릴리스</a><a href="https://github.com/723poil/maeng-mate">GitHub</a></nav></div>
+    <div class="footer-cta"><h2>Mac에 설치하기</h2><a class="button" data-release-download href="https://github.com/723poil/catch/releases/download/v1.0.0/Catch-1.0.0-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#download"/></svg> <span data-release-label>v1.0.0 DMG 다운로드</span></a></div>
+    <div class="footer-links wrap"><a class="brand" href="#top"><img src="assets/app-icon.svg" width="36" height="36" alt="">Catch</a><nav aria-label="관련 링크"><a href="https://github.com/723poil/catch/blob/main/docs/usage.md">사용 가이드</a><a data-release-notes href="https://github.com/723poil/catch/releases/tag/v1.0.0">릴리스 노트</a><a href="https://github.com/723poil/catch">GitHub</a></nav></div>
   </footer>
-  <section class="lightbox" id="zoom-menu" popover aria-labelledby="menu-title"><div class="lightbox-head"><h2 id="menu-title">메뉴바</h2><span>예시 데이터</span><button popovertarget="zoom-menu" popovertargetaction="hide" aria-label="닫기">×</button></div><div class="lightbox-stage menu-stage"><img width="520" height="760" class="glass-window" src="assets/menu-ui.webp" alt="가상 데이터로 실행한 Catch 메뉴바의 전체 화면"></div><a href="assets/menu.webp">원본 크기로 보기</a></section>
-  <section class="lightbox" id="zoom-calendar" popover aria-labelledby="calendar-title"><div class="lightbox-head"><h2 id="calendar-title">캘린더</h2><span>예시 데이터</span><button popovertarget="zoom-calendar" popovertargetaction="hide" aria-label="닫기">×</button></div><div class="lightbox-stage calendar-stage"><img width="1080" height="700" class="glass-window" src="assets/calendar-ui.webp" alt="가상 일정과 출퇴근 기록을 표시한 월간 캘린더 전체 화면"></div><a href="assets/calendar.webp">원본 크기로 보기</a></section>
+  <section class="lightbox" id="zoom-menu" popover aria-labelledby="menu-title"><div class="lightbox-head"><h2 id="menu-title">메뉴바</h2><span>예시 데이터</span><button popovertarget="zoom-menu" popovertargetaction="hide" aria-label="닫기">×</button></div><div class="lightbox-stage menu-stage"><img width="960" height="824" class="glass-window" src="assets/inbox.webp" alt="가상 데이터로 실행한 Catch 메뉴바의 전체 화면"></div><a href="assets/inbox.webp">원본 크기로 보기</a></section>
   <section class="lightbox" id="zoom-attendance" popover aria-labelledby="attendance-title"><div class="lightbox-head"><h2 id="attendance-title">출퇴근 기록</h2><span>예시 데이터</span><button popovertarget="zoom-attendance" popovertargetaction="hide" aria-label="닫기">×</button></div><div class="lightbox-stage attendance-stage"><img width="900" height="660" class="glass-window" src="assets/attendance-ui.webp" alt="가상 근무 내역과 선택 날짜 상세를 표시한 출퇴근 기록 전체 화면"></div><a href="assets/attendance.webp">원본 크기로 보기</a></section>
   <script>
     // 같은 페이지의 구역으로 이동하면 목적지를 볼 수 있도록 메뉴를 닫는다.

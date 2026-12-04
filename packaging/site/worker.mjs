@@ -1,4 +1,4 @@
-const publicFeed = "https://github.com/723poil/maeng-mate/releases/latest/download/appcast.xml";
+const publicFeed = "https://github.com/723poil/catch/releases/latest/download/appcast.xml";
 
 /** 공개 릴리스 피드는 같은 출처로 전달해 브라우저의 교차 출처 제한을 피한다. */
 async function releaseFeed(request) {
