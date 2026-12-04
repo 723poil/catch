@@ -5,7 +5,6 @@ import sqlite3
 
 from src.application.errors import SnapshotError
 from src.infrastructure.sqlite.connection import Database
-from src.infrastructure.sqlite.notion_watch import migrate_watch_links
 from src.infrastructure.sqlite.schema_versions import (
     DELIVERIES_TABLE,
     NOTIFICATION_TABLE,
@@ -13,6 +12,7 @@ from src.infrastructure.sqlite.schema_versions import (
     V20_INDEXES,
     V20_TABLES,
 )
+from src.infrastructure.sqlite.watch_page_registry import migrate_watch_links
 
 SCHEMA_VERSION = 21
 

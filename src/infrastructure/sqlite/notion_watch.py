@@ -6,62 +6,13 @@ import sqlite3
 import time
 from dataclasses import replace
 from hashlib import sha256
-from urllib.parse import urlsplit
 from uuid import uuid4
 
 from src.application.notion_links import notion_link
 from src.application.notion_watch import WatchEvent
-from src.application.work_settings import source_documents
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.preference_document import read_preferences
-
-
-def watch_page_link(url: object) -> tuple[str, str] | None:
-    """검증된 Notion 주소의 마지막 경로에서 페이지 ID만 추출한다."""
-    if not isinstance(url, str):
-        return None
-    supplied = url.strip()
-    canonical = notion_link(supplied)
-    path = urlsplit(canonical).path if canonical else ""
-    match = re.fullmatch(
-        r"/p/(?:[^/]*[^/a-fA-F0-9])?([a-fA-F0-9]{32}|[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})",
-        path,
-    )
-    return (match[1].replace("-", "").lower(), supplied) if match else None
-
-
-def register_watch_page(connection: sqlite3.Connection, page_id: str, url: str) -> None:
-    """기존 등록의 순서와 관측 세대를 보존하며 새 페이지에만 기준을 만든다."""
-    generation = uuid4().hex
-    connection.execute(
-        """INSERT INTO notion_watch_pages(id,url,registration,checkpoint)
-        VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING""",
-        (page_id, url, generation, generation),
-    )
-
-
-def migrate_watch_links(connection: sqlite3.Connection) -> None:
-    """기존 화면에 저장된 페이지 주소만 순서대로 감시 목록에 이전한다."""
-    work = connection.execute("SELECT payload FROM work_settings WHERE id=1").fetchone()
-    if work is not None:
-        # 공통 문서에서 사용자가 지운 주소는 이전 형식의 값으로 되살리지 않는다.
-        document: object = json.loads(work[0])
-        if not isinstance(document, dict):
-            raise ValueError("저장된 업무 설정을 확인하세요.")
-        urls = [source.get("pageUrl") for source in source_documents(document)]
-    else:
-        legacy = connection.execute(
-            "SELECT payload FROM notion_page_link_preferences WHERE id=1"
-        ).fetchone()
-        if legacy is None:
-            return
-        links: object = json.loads(legacy[0])
-        if not isinstance(links, dict):
-            raise ValueError("저장된 페이지 링크 설정을 확인하세요.")
-        urls = list(links.values())
-    for url in urls:
-        if (link := watch_page_link(url)) is not None:
-            register_watch_page(connection, *link)
+from src.infrastructure.sqlite.watch_page_registry import register_watch_page, watch_page_link
 
 
 def _digest(value: str) -> str:
@@ -149,7 +100,7 @@ class SQLiteWatchStore:
         """동일 토큰의 완성된 관측만 기준과 알림함에 원자적으로 적용한다."""
         with self._database.transaction() as connection:
             page = connection.execute(
-                "SELECT initialized,registration,user_hash FROM notion_watch_pages WHERE id=? AND checkpoint=? AND user_hash=?",
+                "SELECT id,initialized,registration,user_hash FROM notion_watch_pages WHERE id=? AND checkpoint=? AND user_hash=?",
                 (page_id, checkpoint, _digest(user_id.replace("-", "").lower())),
             ).fetchone()
             if page is None:
@@ -162,34 +113,9 @@ class SQLiteWatchStore:
                 )
             }
             for key, event in observations.items():
-                item = _digest(key)
-                properties = {_digest(prop.key): _digest(prop.version) for prop in event.properties}
-                encoded = json.dumps(properties, sort_keys=True, separators=(",", ":"))
-                # 편집 시간이 같아도 속성값이 달라진 경우 같은 변경으로 오인하지 않는다.
-                version = _digest(json.dumps([event.version, encoded]))
-                old = previous.pop(item, None)
-                if old is not None and old["version_hash"] == version:
-                    continue
-                # 등록 직후의 전체 결과는 과거 변경을 발송하지 않고 기준으로만 삼는다.
-                # 겹치는 등록 경로가 같은 항목의 같은 변경을 본 경우 한 알림을 참조한다.
-                shared = connection.execute(
-                    """SELECT v.inbox_id FROM notion_watch_versions v
-                    JOIN notion_watch_pages p ON p.id=v.page_id WHERE v.page_id<>? AND p.user_hash=?
-                    AND v.item_hash=? AND v.version_hash=? AND v.inbox_id IS NOT NULL LIMIT 1""",
-                    (page_id, page["user_hash"], item, version),
-                ).fetchone()
-                inbox_id = shared[0] if shared else None
-                if page["initialized"] and inbox_id is None:
-                    if key.startswith("assigned:"):
-                        old_properties = old["property_hashes"] if old is not None else None
-                        event = replace(
-                            event, body=_assignment_body(event, old_properties, properties)
-                        )
-                    inbox_id = _insert_event(connection, page_id, page["registration"], event)
-                connection.execute(
-                    """INSERT INTO notion_watch_versions(page_id,item_hash,version_hash,inbox_id,property_hashes) VALUES(?,?,?,?,?)
-                    ON CONFLICT(page_id,item_hash) DO UPDATE SET version_hash=excluded.version_hash,inbox_id=excluded.inbox_id,property_hashes=excluded.property_hashes""",
-                    (page_id, item, version, inbox_id, encoded),
+                item_hash = _digest(key)
+                _record_observation(
+                    connection, page, key, item_hash, event, previous.pop(item_hash, None)
                 )
             # 완전한 관측에서 사라진 연결은 다음 재등장 때 새 멘션으로 인식한다.
             connection.executemany(
@@ -251,6 +177,42 @@ class SQLiteWatchStore:
             ).rowcount
         if not changed:
             raise KeyError(identifier)
+
+
+def _record_observation(
+    connection: sqlite3.Connection,
+    page: sqlite3.Row,
+    key: str,
+    item_hash: str,
+    event: WatchEvent,
+    old: sqlite3.Row | None,
+) -> None:
+    """항목 기준을 비교하고 이번 변경을 처음 발견한 등록에만 알림을 만든다."""
+    properties = {_digest(prop.key): _digest(prop.version) for prop in event.properties}
+    encoded = json.dumps(properties, sort_keys=True, separators=(",", ":"))
+    # 편집 시간이 같아도 속성값이 달라진 경우 같은 변경으로 오인하지 않는다.
+    version = _digest(json.dumps([event.version, encoded]))
+    if old is not None and old["version_hash"] == version:
+        return
+    # 등록 직후의 전체 결과는 과거 변경을 발송하지 않고 기준으로만 삼는다.
+    # 겹치는 등록 경로가 같은 항목의 같은 변경을 본 경우 한 알림을 참조한다.
+    shared = connection.execute(
+        """SELECT v.inbox_id FROM notion_watch_versions v
+        JOIN notion_watch_pages p ON p.id=v.page_id WHERE v.page_id<>? AND p.user_hash=?
+        AND v.item_hash=? AND v.version_hash=? AND v.inbox_id IS NOT NULL LIMIT 1""",
+        (page["id"], page["user_hash"], item_hash, version),
+    ).fetchone()
+    inbox_id = shared[0] if shared else None
+    if page["initialized"] and inbox_id is None:
+        if key.startswith("assigned:"):
+            old_properties = old["property_hashes"] if old is not None else None
+            event = replace(event, body=_assignment_body(event, old_properties, properties))
+        inbox_id = _insert_event(connection, page["id"], page["registration"], event)
+    connection.execute(
+        """INSERT INTO notion_watch_versions(page_id,item_hash,version_hash,inbox_id,property_hashes) VALUES(?,?,?,?,?)
+        ON CONFLICT(page_id,item_hash) DO UPDATE SET version_hash=excluded.version_hash,inbox_id=excluded.inbox_id,property_hashes=excluded.property_hashes""",
+        (page["id"], item_hash, version, inbox_id, encoded),
+    )
 
 
 def _insert_event(

@@ -4,10 +4,10 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from src.infrastructure.sqlite.notion_watch import migrate_watch_links
 from src.infrastructure.sqlite.runtime_settings import read_settings
 from src.infrastructure.sqlite.schema import INDEXES, SCHEMA_VERSION, TABLES
 from src.infrastructure.sqlite.schema_versions import PORTABLE_SCHEMAS, PORTABLE_UPGRADES
+from src.infrastructure.sqlite.watch_page_registry import migrate_watch_links
 from src.infrastructure.sqlite.work_settings import read_document
 
 _DEVICE_TABLES = ("mcp_preferences", "mcp_access_tokens", "mcp_list_tokens")
