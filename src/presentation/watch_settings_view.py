@@ -1,52 +1,34 @@
-"""감시 페이지와 변경 알림을 표시하는 macOS 창이다."""
+"""설정 창에서 연결한 페이지와 변경 알림을 표시한다."""
 
 import time
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime
-from enum import Enum
 from functools import partial
 from typing import Literal
 
-from AppKit import NSApplication, NSButton, NSFont, NSNoBorder, NSScrollView, NSTextField, NSView
+from AppKit import NSButton, NSFont, NSNoBorder, NSScrollView, NSTextField, NSView
 from Foundation import NSObject
 
 from src.application.notion_links import notion_link
 from src.application.notion_watch_desktop import InboxRow, PageRow, WatchClient
 from src.domain.work_dates import SEOUL
-from src.presentation.glass_panel import auxiliary_window
 from src.presentation.native_views import (
     button,
     card,
     frame,
-    glass_container,
-    icon_button,
     label,
     symbol,
 )
-from src.presentation.preferences_sidebar import NavigationSidebar
 
 type Tab = Literal["inbox", "archive", "pages"]
 type Rows = tuple[PageRow | InboxRow, ...]
 
 
-class WatchPage(Enum):
-    """사이드바와 본문 제목에 같은 이름과 시스템 아이콘을 쓴다."""
-
-    INBOX = ("알림함", "tray")
-    ARCHIVE = ("보관함", "archivebox")
-    PAGES = ("감시 페이지", "doc.on.doc")
-
-    def __init__(self, title: str, icon: str) -> None:
-        """공통 탐색 셀에서 읽을 표시 정보를 지정한다."""
-        self.title = title
-        self.icon = icon
-
-
 class WatchActions(NSObject):
     """네이티브 선택자에서 현재 창으로 조작을 전달한다."""
 
-    owner: "WatchWindow"
+    owner: "WatchSettingsView"
 
     def reload_(self, sender: object) -> None:
         """저장된 현재 목록을 다시 읽는다."""
@@ -76,48 +58,40 @@ class WatchActions(NSObject):
         """감시를 해제하거나 알림 보관 상태를 전환한다."""
         self.owner.move(sender.tag())
 
-    def settings_(self, sender: object) -> None:
-        """앱 설정 창을 연다."""
-        self.owner.settings()
 
-
-class WatchWindow:
+class WatchSettingsView:
     """서버 응답만 표시하며 행 변경은 한 번에 하나씩 진행한다."""
 
     def __init__(
-        self, client: WatchClient, open_url: Callable[[str], None], settings: Callable[[], None]
+        self, parent: NSView, viewport: float, client: WatchClient, open_url: Callable[[str], None]
     ) -> None:
-        """창과 단일 작업자를 만들고 사용자가 열 때 처음 조회한다."""
-        self.client, self.open_url, self.settings = client, open_url, settings
-        self.window = auxiliary_window("Catch 알림함", 856, 520)
-        shell = NSView.alloc().initWithFrame_(frame(0, 0, 856, 520))
-        self.window.setContentView_(glass_container(shell, 856, 520))
-        self.root = NSView.alloc().initWithFrame_(frame(152, 0, 704, 520))
-        shell.addSubview_(self.root)
+        """설정 창의 본문과 아래쪽 조작 영역을 사용한다."""
+        self.client, self.open_url = client, open_url
+        self.height = viewport + 42
+        self.root = NSView.alloc().initWithFrame_(frame(160, 8, 584, self.height))
+        parent.addSubview_(self.root)
+        self.root.setHidden_(True)
         self.actions = WatchActions.alloc().init()
         self.actions.owner = self
-        self.navigation = NavigationSidebar(shell, 350, 112, tuple(WatchPage), self._navigate)
-        icon_button(shell, "gearshape", "설정 열기", 12, 12, self.actions, "settings:")
-        self.heading = label(self.root, "알림함", 20, 466, 400, size=20, bold=True)
-        self.heading.setFrame_(frame(20, 466, 400, 30))
-        self.reload_button = icon_button(
-            self.root, "arrow.clockwise", "새로고침", 650, 466, self.actions, "reload:"
+        self.reload_button = button(
+            self.root, "다시 불러오기", 464, 10, 110, self.actions, "reload:"
         )
-        self.input = NSTextField.alloc().initWithFrame_(frame(20, 410, 568, 26))
+        self.connection = card(self.root, 16, self.height - 66, 552, 58)
+        self.input = NSTextField.alloc().initWithFrame_(frame(16, 16, 426, 26))
         self.input.setPlaceholderString_("Notion 페이지 URL")
-        self.root.addSubview_(self.input)
-        self.add_button = button(self.root, "추가", 594, 410, 104, self.actions, "add:")
-        self.scroll = NSScrollView.alloc().initWithFrame_(frame(16, 40, 672, 360))
+        self.connection.addSubview_(self.input)
+        self.add_button = button(self.connection, "연결", 450, 16, 86, self.actions, "add:")
+        self.scroll = NSScrollView.alloc().initWithFrame_(frame(16, 48, 552, viewport - 12))
         self.scroll.setHasVerticalScroller_(True)
         self.scroll.setDrawsBackground_(False)
         self.scroll.setBorderType_(NSNoBorder)
         self.scroll.setAutohidesScrollers_(True)
         self.root.addSubview_(self.scroll)
-        self.status = label(self.root, "", 20, 12, 440, secondary=True)
-        self.newer_button = button(self.root, "최근 알림", 470, 8, 110, self.actions, "newer:")
-        self.older_button = button(self.root, "이전 알림", 586, 8, 110, self.actions, "older:")
-        self.empty_icon = symbol(self.root, "tray", 330, 252)
-        self.empty_icon.setFrame_(frame(324, 250, 40, 40))
+        self.status = label(self.root, "", 20, 14, 238, secondary=True)
+        self.newer_button = button(self.root, "최근 알림", 267, 10, 90, self.actions, "newer:")
+        self.older_button = button(self.root, "이전 알림", 361, 10, 90, self.actions, "older:")
+        self.empty_icon = symbol(self.root, "tray", 272, self.height / 2)
+        self.empty_icon.setFrame_(frame(272, self.height / 2, 40, 40))
         self.empty_icon.setHidden_(True)
         self.cursors: tuple[str | None, ...] = (None,)
         self.requested_cursors: tuple[str | None, ...] = self.cursors
@@ -130,32 +104,21 @@ class WatchWindow:
         self.next_refresh = 0.0
         self.clear_input = False
 
-    def _navigate(self, index: int) -> None:
-        """키보드와 마우스 선택을 같은 전환 경로로 연결한다."""
-        tabs: tuple[Tab, ...] = ("inbox", "archive", "pages")
-        if tabs[index] != self.tab:
-            self.show(tabs[index])
-
     def show(self, tab: Tab = "inbox") -> None:
         """열린 창을 재사용하고 다른 목록의 행은 즉시 지운다."""
         if tab != self.tab:
             self.cursors = (None,)
             self.next_cursor = None
+            self.rows = ()
+            self.draw()
         self.tab = tab
-        page = WatchPage[tab.upper()]
-        self.navigation.select(page)
-        self.heading.setStringValue_(page.title)
         pages = tab == "pages"
-        self.older_button.setHidden_(pages)
-        self.newer_button.setHidden_(pages)
-        self.input.setHidden_(not pages)
-        self.add_button.setHidden_(not pages)
-        self.scroll.setFrame_(frame(16, 40, 672, 360 if pages else 400))
-        self.rows = ()
-        self.draw()
+        self.older_button.setHidden_(pages or self.next_cursor is None)
+        self.newer_button.setHidden_(pages or len(self.cursors) == 1)
+        self.connection.setHidden_(not pages)
+        self.scroll.setFrame_(frame(16, 50, 552, self.height - (124 if pages else 58)))
+        self.root.setHidden_(False)
         self.load()
-        NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
-        self.window.makeKeyAndOrderFront_(None)
 
     def older(self) -> None:
         """서버가 준 커서가 있을 때만 한 페이지 더 읽는다."""
@@ -199,16 +162,12 @@ class WatchWindow:
         self.input.setEnabled_(False)
         self.empty_icon.setHidden_(True)
         self.status.setAlignment_(0)
-        self.status.setFrame_(frame(20, 12, 440, 20))
+        self.status.setFrame_(frame(20, 14, 238, 20))
 
-    def tick(self) -> None:
+    def tick(self, visible: bool) -> None:
         """완료 결과를 메인 스레드에 반영하고 열린 알림함만 다시 조회한다."""
         if self.future is None:
-            if (
-                self.window.isVisible()
-                and self.tab != "pages"
-                and time.monotonic() >= self.next_refresh
-            ):
+            if visible and self.tab != "pages" and time.monotonic() >= self.next_refresh:
                 self.load()
             return
         if not self.future.done():
@@ -223,7 +182,7 @@ class WatchWindow:
             self.status.setStringValue_(
                 ""
                 if self.rows
-                else "등록된 페이지가 없습니다."
+                else "연결한 페이지가 없습니다."
                 if self.tab == "pages"
                 else "알림이 없습니다."
             )
@@ -243,16 +202,17 @@ class WatchWindow:
         self.newer_button.setHidden_(len(self.cursors) == 1)
         if not self.rows and self.status.stringValue() in {
             "알림이 없습니다.",
-            "등록된 페이지가 없습니다.",
+            "연결한 페이지가 없습니다.",
         }:
             self.empty_icon.setHidden_(False)
             self.status.setAlignment_(1)
-            self.status.setFrame_(frame(16, 218, 658, 23))
+            self.status.setFrame_(frame(16, self.height / 2 - 27, 552, 23))
             if self.tab == "archive":
                 self.status.setStringValue_("보관한 알림이 없습니다.")
         if self.loaded_tab != self.tab:
             self.rows = ()
-            self.load()
+            if visible:
+                self.load()
         if previous != self.rows:
             self.draw()
 
@@ -269,26 +229,26 @@ class WatchWindow:
                     detail = NSTextField.wrappingLabelWithString_(context)
                     detail.setFont_(NSFont.systemFontOfSize_(12))
                     # 현재 너비로 실제 줄바꿈 높이를 측정해 모든 변경 내용을 본문에 표시한다.
-                    measured = detail.cell().cellSizeForBounds_(frame(0, 0, 635, 10000))[1]
-                    detail.setFrame_(frame(0, 0, 635, measured))
+                    measured = detail.cell().cellSizeForBounds_(frame(0, 0, 504, 10000))[1]
+                    detail.setFrame_(frame(0, 0, 504, measured))
                     height += measured + 4
             layout.append((row, detail, height))
         height = max(self.scroll.frame()[1][1], sum(item[2] for item in layout))
-        doc = NSView.alloc().initWithFrame_(frame(0, 0, 666, height))
+        doc = NSView.alloc().initWithFrame_(frame(0, 0, 532, height))
         self.scroll.setDocumentView_(doc)
         top = height
         for index, (row, detail, row_height) in enumerate(layout):
-            card(doc, 0, top - row_height + 3, 662, row_height - 6)
+            card(doc, 0, top - row_height + 3, 528, row_height - 6)
             if isinstance(row, PageRow):
-                label(doc, row.url, 8, top - 30, 536).setToolTip_(row.url)
-                name = "감시 해제"
+                label(doc, row.url, 8, top - 30, 407).setToolTip_(row.url)
+                name = "연결 해제"
             else:
-                label(doc, row.title, 10, top - 28, 420, bold=not row.read)
+                label(doc, row.title, 10, top - 28, 294, bold=not row.read)
                 page = row.body.partition("\n")[0]
-                label(doc, page, 10, top - 51, 635, bold=True).setToolTip_(page)
+                label(doc, page, 10, top - 51, 504, bold=True).setToolTip_(page)
                 if detail is not None:
                     detail_height = detail.frame()[1][1]
-                    detail.setFrame_(frame(10, top - 55 - detail_height, 635, detail_height))
+                    detail.setFrame_(frame(10, top - 55 - detail_height, 504, detail_height))
                     doc.addSubview_(detail)
                 label(
                     doc,
@@ -297,7 +257,7 @@ class WatchWindow:
                     .strftime("%Y.%m.%d %H:%M"),
                     10,
                     top - row_height + 8,
-                    635,
+                    504,
                     size=11,
                     secondary=True,
                 )
@@ -305,7 +265,7 @@ class WatchWindow:
                 link = button(
                     doc, "", 0, top - row_height, 658, self.actions, "open:", bordered=False
                 )
-                link.setFrame_(frame(0, top - row_height, 658, row_height))
+                link.setFrame_(frame(0, top - row_height, 528, row_height))
                 link.setTransparent_(True)
                 link.setTag_(index)
                 link.setAccessibilityLabel_(f"{row.title}, {page} 원본 열기")
@@ -313,14 +273,14 @@ class WatchWindow:
                 button(
                     doc,
                     "안 읽음으로" if row.read else "읽음으로",
-                    442,
+                    314,
                     top - 30,
                     108,
                     self.actions,
                     "toggle:",
                 ).setTag_(index)
                 name = "복원" if row.archived else "보관"
-            button(doc, name, 553, top - 30, 104, self.actions, "move:").setTag_(index)
+            button(doc, name, 423, top - 30, 104, self.actions, "move:").setTag_(index)
             top -= row_height
         doc.scrollPoint_((0, max(0, height - self.scroll.frame()[1][1])))
 
@@ -361,4 +321,3 @@ class WatchWindow:
     def close(self) -> None:
         """이미 시작한 변경을 마치고 작업자를 정리한다."""
         self.executor.shutdown(wait=True)
-        self.window.close()

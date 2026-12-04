@@ -23,6 +23,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
     from src.infrastructure.sqlite.preferences import SQLitePreferences
     from src.infrastructure.sqlite.schema import migrate
     from src.presentation.menubar import MenuBarApp
+    from src.presentation.preferences_sidebar import SettingsPage
     from tests.fixtures.preferences import WatchFixture
 
     def now() -> datetime:
@@ -76,7 +77,11 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
             app._controller.busy
             or app._preferences_controller.busy
             or app._dirty
-            or (app._watch_window is not None and app._watch_window.future is not None)
+            or (
+                app._settings_window is not None
+                and app._settings_window.watch_view is not None
+                and app._settings_window.watch_view.future is not None
+            )
         ) and time.monotonic() < deadline:
             app.tick()
             time.sleep(0.002)
@@ -87,7 +92,10 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         assert app._status_item.button().image().isTemplate()
         app.open_main()
         settle()
-        window = app._watch_window
+        settings = app._settings_window
+        assert settings is not None and settings._selected_page == SettingsPage.INBOX
+        window = settings.watch_view
+        assert window is not None and window.root.window() == settings._window
         assert window is not None and window.rows == (watch.row,)
         from AppKit import NSTextField
 
@@ -116,13 +124,13 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         window.move(0)
         settle()
         assert not window.rows and watch.row.archived
-        window.show("archive")
+        settings._sidebar.select(SettingsPage.ARCHIVE)
         settle()
         assert window.rows == (watch.row,)
         window.move(0)
         settle()
         assert not watch.row.archived
-        app.open_pages()
+        settings._sidebar.select(SettingsPage.WATCH)
         settle()
         window.input.setStringValue_(watch.url)
         window.add()
@@ -131,6 +139,21 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         window.move(0)
         settle()
         assert not window.rows
+        assert window.status.stringValue() == "연결한 페이지가 없습니다."
+        settings.close()
+        app.open_settings()
+        settle()
+        assert app._settings_window is settings and settings._selected_page == SettingsPage.WATCH
+        settings._sidebar.select(SettingsPage.SCREEN)
+        assert window.root.isHidden()
+        window.next_refresh = 0
+        app.tick()
+        assert window.future is None
+        settings.close()
+        app.open_main()
+        settle()
+        assert not window.root.isHidden()
+        assert settings._selected_page == SettingsPage.INBOX and window.rows == (watch.row,)
         assert app._arrival() == "09:00"
         assert asyncio.run(service.read())["revision"] == 0
         app.leave.selectItemAtIndex_(3)

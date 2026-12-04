@@ -23,11 +23,13 @@ from src.presentation.native_views import frame, label, symbol
 class SettingsPage(Enum):
     """설정 페이지의 식별자·표시명·아이콘을 사이드바 표시 순서로 정의한다."""
 
+    INBOX = ("알림함", "tray")
+    ARCHIVE = ("보관함", "archivebox")
+    WATCH = ("연결한 페이지", "doc.on.doc")
     ABOUT = ("앱 정보", "info.circle")
     SCREEN = ("화면", "rectangle.grid.1x2")
     NOTIFICATIONS = ("알림", "bell")
     WORK_RULES = ("근무 규칙", "clock")
-    WATCH = ("감시 페이지", "doc.text")
     BACKUP = ("데이터 백업", "externaldrive")
     NOTION = ("Notion", "person.crop.square", True)
     SLACK = ("Slack", "bubble.left.and.bubble.right", True)
@@ -123,7 +125,8 @@ class NavigationSidebar:
         self._scroll = NSScrollView.alloc().initWithFrame_(frame(8, y, 132, height))
         self._scroll.setDrawsBackground_(False)
         self._scroll.setBorderType_(NSNoBorder)
-        self._scroll.setHasVerticalScroller_(False)
+        self._scroll.setHasVerticalScroller_(True)
+        self._scroll.setAutohidesScrollers_(True)
         self._scroll.setHasHorizontalScroller_(False)
         self.view = NSTableView.alloc().initWithFrame_(
             frame(0, 0, 132, sum(24 if isinstance(row, str) else 34 for row in self.rows))

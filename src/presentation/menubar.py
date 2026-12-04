@@ -84,7 +84,6 @@ from src.presentation.preferences_window import PreferencesWindow
 from src.presentation.runtime_settings_controller import RuntimeSettingsController, SettingsEditor
 from src.presentation.slack_settings_controller import SlackSettingsController
 from src.presentation.update_button import UpdateChecks
-from src.presentation.watch_window import Tab, WatchWindow
 from src.presentation.work_records_controller import WorkRecordsController
 from src.presentation.work_records_window import WorkRecordsWindow
 from src.presentation.work_rules_form import WorkRulesEditor
@@ -257,7 +256,6 @@ class MenuBarApp:
         )
         self._records_window: WorkRecordsWindow | None = None
         self._watch_client = watch_client
-        self._watch_window: WatchWindow | None = None
         self._today = today
         self._display_day = today()
         self._preview = preview
@@ -633,8 +631,6 @@ class MenuBarApp:
             self._forecast()
         if self._panel_requested and self._panel_requested():
             self.open_main()
-        if self._watch_window is not None:
-            self._watch_window.tick()
         if self._records_controller is not None:
             self._records_controller.tick()
             if self._records_window is not None and self._records_window.is_visible():
@@ -804,18 +800,7 @@ class MenuBarApp:
 
     def open_main(self) -> None:
         """Finder와 메뉴바 버튼에서 같은 알림함을 연다."""
-        self._show_watch("inbox")
-
-    def open_pages(self) -> None:
-        """설정에서 감시 페이지 목록을 연다."""
-        self._show_watch("pages")
-
-    def _show_watch(self, tab: Tab) -> None:
-        """창을 한 번 만들고 요청한 목록을 표시한다."""
-        self._panel.hide()
-        if self._watch_window is None:
-            self._watch_window = WatchWindow(self._watch_client, self._open_url, self.open_settings)
-        self._watch_window.show(tab)
+        self.open_settings(page=SettingsPage.INBOX)
 
     def _records_saved(self, day: date) -> None:
         """오늘 정정은 다음 조회로 반영하고 메뉴바의 미저장 입력은 보존한다."""
@@ -847,7 +832,7 @@ class MenuBarApp:
                 pending_work_edits=self._pending_work_edits,
                 data_backup=self._data_backup,
                 app_updates=self._app_updates,
-                open_pages=self.open_pages,
+                watch_client=self._watch_client,
                 open_url=self._open_url,
                 notion_people=self._notion_people,
             )
@@ -881,8 +866,6 @@ class MenuBarApp:
             self._timer.invalidate()
             self._timer = None
         self._controller.close()
-        if self._watch_window is not None:
-            self._watch_window.close()
         if self._records_window is not None:
             self._records_window.close()
         if self._records_controller is not None:

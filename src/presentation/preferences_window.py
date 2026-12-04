@@ -28,6 +28,7 @@ from src.application.credentials import CredentialError, CredentialSecret, valid
 from src.application.data_backup import DataBackupActions
 from src.application.notifications import NotificationChannel
 from src.application.notion_people import NotionPeople
+from src.application.notion_watch_desktop import WatchClient
 from src.application.work_rules_settings import WorkRulesDocument
 from src.domain.preferences import (
     DEPARTURE_DISPLAYS,
@@ -70,11 +71,19 @@ from src.presentation.runtime_settings_form import RuntimeSettingsForm
 from src.presentation.slack_settings_controller import SlackSettingsController
 from src.presentation.slack_settings_view import SlackSettingsView
 from src.presentation.update_button import UpdateChecks
+from src.presentation.watch_settings_view import Tab, WatchSettingsView
 from src.presentation.work_rules_form import WorkRulesEditor, WorkRulesForm
 
 # 화면 페이지 카드 위 여백과 표시 순서 목록의 한 줄 높이다(드래그 손잡이·체크박스가 들어가는 표 행).
 SCREEN_PAGE_TOP = 8.0
 SECTION_ROW = 32.0
+
+
+WATCH_TABS: dict[SettingsPage, Tab] = {
+    SettingsPage.INBOX: "inbox",
+    SettingsPage.ARCHIVE: "archive",
+    SettingsPage.WATCH: "pages",
+}
 
 
 class PreferencesActions(NSObject):
@@ -123,11 +132,6 @@ class PreferencesActions(NSObject):
         ):
             self.owner._credentials_controller.reload(allow_prompt=True)
         self.owner.render()
-
-    def watchPages_(self, sender: object) -> None:
-        """등록 주소를 보고 편집하는 창을 연다."""
-        if self.owner.open_pages is not None:
-            self.owner.open_pages()
 
     def runtimeEdited_(self, sender: object) -> None:
         """입력은 즉시 저장하지 않고 초안 변경으로 표시한다."""
@@ -212,7 +216,7 @@ class PreferencesWindow:
         slack_controller: SlackSettingsController | None = None,
         work_rules: WorkRulesEditor | None = None,
         pending_work_edits: Callable[[], bool] | None = None,
-        open_pages: Callable[[], None] | None = None,
+        watch_client: WatchClient | None = None,
         data_backup: DataBackupActions | None = None,
         app_updates: UpdateChecks | None = None,
         open_url: Callable[[str], None] | None = None,
@@ -220,7 +224,6 @@ class PreferencesWindow:
     ) -> None:
         """설정 작업자와 설치된 채널만 주입받는다."""
         self._render_state: object = None
-        self.open_pages = open_pages
         self._open_url = open_url
         self._token_capture = NotionTokenCapture()
         # 토큰 저장 요청이 진행 중인지와, 성공하면 자동으로 다시 시작할지(처음 등록·만료 교체)다.
@@ -282,30 +285,25 @@ class PreferencesWindow:
             pages += (SettingsPage.SLACK,)
         if work_rules is not None:
             pages += (SettingsPage.WORK_RULES,)
-        if open_pages is not None:
-            pages += (SettingsPage.WATCH,)
+        if watch_client is not None and open_url is not None:
+            pages += tuple(WATCH_TABS)
         if data_backup is not None:
             pages += (SettingsPage.BACKUP,)
         pages += (SettingsPage.ABOUT,)
-        self._pages = {page: self._page(content, viewport) for page in pages}
+        self._pages = {
+            page: self._page(content, viewport) for page in pages if page not in WATCH_TABS
+        }
         # 버전과 업데이트 확인은 사이드바 아래 대신 앱 정보 페이지에 모은다.
         AppInfoView(self._pages[SettingsPage.ABOUT], viewport, app_updates)
         if data_backup is not None:
             self._backup_view = DataBackupView(
                 self._pages[SettingsPage.BACKUP], viewport, data_backup, self._restart_edits_pending
             )
-        if open_pages is not None:
-            watch_document = NSView.alloc().initWithFrame_(frame(0, 0, 584, viewport))
-            self._pages[SettingsPage.WATCH].setDocumentView_(watch_document)
-            button(
-                watch_document,
-                "감시 페이지 관리…",
-                16,
-                viewport - 52,
-                152,
-                self._actions,
-                "watchPages:",
-            )
+        self.watch_view = (
+            WatchSettingsView(content, viewport, watch_client, open_url)
+            if watch_client is not None and open_url is not None
+            else None
+        )
         self._build_screen_page(self._pages[SettingsPage.SCREEN], viewport)
         self._build_notification_page(self._pages[SettingsPage.NOTIFICATIONS], viewport, channels)
         if runtime_controller is not None:
@@ -403,7 +401,8 @@ class PreferencesWindow:
 
     def _show_page(self, selected: SettingsPage) -> None:
         """선택한 기능만 보여주고 다른 페이지의 입력 상태는 유지한다."""
-        if selected not in self._pages:
+        watch_tab = WATCH_TABS.get(selected)
+        if selected not in self._pages and (watch_tab is None or self.watch_view is None):
             return
         slack = self._slack_controller
         if (
@@ -412,6 +411,11 @@ class PreferencesWindow:
             and not (slack.busy or slack.member_dirty or slack.token_dirty or slack.app_dirty)
         ):
             slack.reload()
+        if self.watch_view is not None:
+            if watch_tab is not None:
+                self.watch_view.show(watch_tab)
+            else:
+                self.watch_view.root.setHidden_(True)
         self._selected_page = selected
         self._page_title.setStringValue_(selected.title)
         for page, view in self._pages.items():
@@ -423,9 +427,12 @@ class PreferencesWindow:
         self._runtime_save.setHidden_(not runtime_page)
         self._runtime_restart.setHidden_(not runtime_page)
         # 백업·앱 정보에는 다시 불러올 저장 설정이 없다.
-        informational = selected in (SettingsPage.WATCH, SettingsPage.BACKUP, SettingsPage.ABOUT)
+        informational = watch_tab is not None or selected in (
+            SettingsPage.BACKUP,
+            SettingsPage.ABOUT,
+        )
         self._reload.setHidden_(informational)
-        self._status.setHidden_(selected in (SettingsPage.ABOUT, SettingsPage.WATCH))
+        self._status.setHidden_(selected == SettingsPage.ABOUT or watch_tab is not None)
         self._reload.setFrame_(frame(438 if runtime_page else 624, 18.5, 110, 26))
         place_label(self._status, 188, 22, 238 if runtime_page else 402, 19)
         self._render_state = None
@@ -433,8 +440,10 @@ class PreferencesWindow:
 
     def show(self, *, page: SettingsPage | None = None) -> None:
         """일반 열기는 선택을 유지하고, 요청한 페이지가 있으면 그 페이지를 연다."""
-        if page is not None:
+        if page is not None and page != self._selected_page:
             self._sidebar.select(page)
+        elif self.watch_view is not None and self._selected_page in WATCH_TABS:
+            self.watch_view.load()
         self.render()
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
         self._window.makeKeyAndOrderFront_(None)
@@ -687,6 +696,8 @@ class PreferencesWindow:
 
     def dispose(self) -> None:
         """앱 종료에서만 작업자 수명을 마친다."""
+        if self.watch_view is not None:
+            self.watch_view.close()
         if self._backup_view is not None:
             self._backup_view.close()
         self.close()
@@ -696,6 +707,8 @@ class PreferencesWindow:
         # 토큰 감지는 브라우저로 넘어가 창이 가려지거나 닫혀도 계속한다.
         self._watch_token()
         visible = self._window.isVisible()
+        if self.watch_view is not None:
+            self.watch_view.tick(visible and self._selected_page in WATCH_TABS)
         if self._backup_view is not None:
             self._backup_view.tick(visible=visible and self._selected_page == SettingsPage.BACKUP)
         if visible:
