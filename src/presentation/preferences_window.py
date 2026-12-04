@@ -71,19 +71,12 @@ from src.presentation.runtime_settings_form import RuntimeSettingsForm
 from src.presentation.slack_settings_controller import SlackSettingsController
 from src.presentation.slack_settings_view import SlackSettingsView
 from src.presentation.update_button import UpdateChecks
-from src.presentation.watch_settings_view import Tab, WatchSettingsView
+from src.presentation.watch_settings_view import WatchSettingsView
 from src.presentation.work_rules_form import WorkRulesEditor, WorkRulesForm
 
 # 화면 페이지 카드 위 여백과 표시 순서 목록의 한 줄 높이다(드래그 손잡이·체크박스가 들어가는 표 행).
 SCREEN_PAGE_TOP = 8.0
 SECTION_ROW = 32.0
-
-
-WATCH_TABS: dict[SettingsPage, Tab] = {
-    SettingsPage.INBOX: "inbox",
-    SettingsPage.ARCHIVE: "archive",
-    SettingsPage.WATCH: "pages",
-}
 
 
 class PreferencesActions(NSObject):
@@ -286,12 +279,12 @@ class PreferencesWindow:
         if work_rules is not None:
             pages += (SettingsPage.WORK_RULES,)
         if watch_client is not None and open_url is not None:
-            pages += tuple(WATCH_TABS)
+            pages += (SettingsPage.WATCH,)
         if data_backup is not None:
             pages += (SettingsPage.BACKUP,)
         pages += (SettingsPage.ABOUT,)
         self._pages = {
-            page: self._page(content, viewport) for page in pages if page not in WATCH_TABS
+            page: self._page(content, viewport) for page in pages if page != SettingsPage.WATCH
         }
         # 버전과 업데이트 확인은 사이드바 아래 대신 앱 정보 페이지에 모은다.
         AppInfoView(self._pages[SettingsPage.ABOUT], viewport, app_updates)
@@ -401,8 +394,8 @@ class PreferencesWindow:
 
     def _show_page(self, selected: SettingsPage) -> None:
         """선택한 기능만 보여주고 다른 페이지의 입력 상태는 유지한다."""
-        watch_tab = WATCH_TABS.get(selected)
-        if selected not in self._pages and (watch_tab is None or self.watch_view is None):
+        connections = selected == SettingsPage.WATCH
+        if selected not in self._pages and (not connections or self.watch_view is None):
             return
         slack = self._slack_controller
         if (
@@ -412,8 +405,8 @@ class PreferencesWindow:
         ):
             slack.reload()
         if self.watch_view is not None:
-            if watch_tab is not None:
-                self.watch_view.show(watch_tab)
+            if connections:
+                self.watch_view.show("pages")
             else:
                 self.watch_view.root.setHidden_(True)
         self._selected_page = selected
@@ -427,12 +420,12 @@ class PreferencesWindow:
         self._runtime_save.setHidden_(not runtime_page)
         self._runtime_restart.setHidden_(not runtime_page)
         # 백업·앱 정보에는 다시 불러올 저장 설정이 없다.
-        informational = watch_tab is not None or selected in (
+        informational = connections or selected in (
             SettingsPage.BACKUP,
             SettingsPage.ABOUT,
         )
         self._reload.setHidden_(informational)
-        self._status.setHidden_(selected == SettingsPage.ABOUT or watch_tab is not None)
+        self._status.setHidden_(selected == SettingsPage.ABOUT or connections)
         self._reload.setFrame_(frame(438 if runtime_page else 624, 18.5, 110, 26))
         place_label(self._status, 188, 22, 238 if runtime_page else 402, 19)
         self._render_state = None
@@ -442,7 +435,7 @@ class PreferencesWindow:
         """일반 열기는 선택을 유지하고, 요청한 페이지가 있으면 그 페이지를 연다."""
         if page is not None and page != self._selected_page:
             self._sidebar.select(page)
-        elif self.watch_view is not None and self._selected_page in WATCH_TABS:
+        elif self.watch_view is not None and self._selected_page == SettingsPage.WATCH:
             self.watch_view.load()
         self.render()
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
@@ -708,7 +701,7 @@ class PreferencesWindow:
         self._watch_token()
         visible = self._window.isVisible()
         if self.watch_view is not None:
-            self.watch_view.tick(visible and self._selected_page in WATCH_TABS)
+            self.watch_view.tick(visible and self._selected_page == SettingsPage.WATCH)
         if self._backup_view is not None:
             self._backup_view.tick(visible=visible and self._selected_page == SettingsPage.BACKUP)
         if visible:

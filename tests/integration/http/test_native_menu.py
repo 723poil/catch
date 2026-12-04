@@ -77,6 +77,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
             app._controller.busy
             or app._preferences_controller.busy
             or app._dirty
+            or app.panel_inbox.future is not None
             or (
                 app._settings_window is not None
                 and app._settings_window.watch_view is not None
@@ -92,11 +93,11 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         assert app._status_item.button().image().isTemplate()
         app.open_main()
         settle()
-        settings = app._settings_window
-        assert settings is not None and settings._selected_page == SettingsPage.INBOX
-        window = settings.watch_view
-        assert window is not None and window.root.window() == settings._window
-        assert window is not None and window.rows == (watch.row,)
+        window = app.panel_inbox
+        assert app._settings_window is None and app._panel.is_visible()
+        assert window.root.window() == app._panel._window
+        assert window.root.frame()[0][1] + window.root.frame()[1][1] <= app.inbox_tabs.frame()[0][1]
+        assert window.rows == (watch.row,)
         from AppKit import NSTextField
 
         # 여러 속성의 문맥은 도움말을 열지 않고도 두 줄 이상으로 읽힌다.
@@ -124,28 +125,33 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         window.move(0)
         settle()
         assert not window.rows and watch.row.archived
-        settings._sidebar.select(SettingsPage.ARCHIVE)
+        app.inbox_tabs.setSelectedSegment_(1)
+        app._callbacks.inboxTab_(app.inbox_tabs)
         settle()
         assert window.rows == (watch.row,)
         window.move(0)
         settle()
         assert not watch.row.archived
-        settings._sidebar.select(SettingsPage.WATCH)
+        app.open_settings(page=SettingsPage.WATCH)
+        settings = app._settings_window
+        assert settings is not None and settings.watch_view is not None
+        assert not app._panel.is_visible()
+        pages = settings.watch_view
         settle()
-        window.input.setStringValue_(watch.url)
-        window.add()
+        pages.input.setStringValue_(watch.url)
+        pages.add()
         settle()
-        assert len(window.rows) == 1
-        window.move(0)
+        assert len(pages.rows) == 1
+        pages.move(0)
         settle()
-        assert not window.rows
-        assert window.status.stringValue() == "연결한 페이지가 없습니다."
+        assert not pages.rows
+        assert pages.status.stringValue() == "연결한 페이지가 없습니다."
         settings.close()
         app.open_settings()
         settle()
         assert app._settings_window is settings and settings._selected_page == SettingsPage.WATCH
         settings._sidebar.select(SettingsPage.SCREEN)
-        assert window.root.isHidden()
+        assert pages.root.isHidden()
         window.next_refresh = 0
         app.tick()
         assert window.future is None
@@ -153,7 +159,9 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         app.open_main()
         settle()
         assert not window.root.isHidden()
-        assert settings._selected_page == SettingsPage.INBOX and window.rows == (watch.row,)
+        assert settings._selected_page == SettingsPage.SCREEN
+        assert app._panel.is_visible() and not settings._window.isVisible()
+        assert window.tab == "inbox" and window.rows == (watch.row,)
         assert app._arrival() == "09:00"
         assert asyncio.run(service.read())["revision"] == 0
         app.leave.selectItemAtIndex_(3)

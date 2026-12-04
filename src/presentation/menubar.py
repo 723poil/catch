@@ -14,6 +14,7 @@ from AppKit import (
     NSBezelStyleRounded,
     NSColor,
     NSControlSizeRegular,
+    NSControlSizeSmall,
     NSDatePicker,
     NSDatePickerElementFlagHourMinute,
     NSDatePickerStyleTextField,
@@ -23,9 +24,10 @@ from AppKit import (
     NSImage,
     NSMenu,
     NSMenuItem,
-    NSNoBorder,
     NSPopUpButton,
-    NSScrollView,
+    NSScreen,
+    NSSegmentedControl,
+    NSSegmentSwitchTrackingSelectOne,
     NSStatusBar,
     NSTextAlignmentRight,
     NSVariableStatusItemLength,
@@ -84,12 +86,16 @@ from src.presentation.preferences_window import PreferencesWindow
 from src.presentation.runtime_settings_controller import RuntimeSettingsController, SettingsEditor
 from src.presentation.slack_settings_controller import SlackSettingsController
 from src.presentation.update_button import UpdateChecks
+from src.presentation.watch_settings_view import WatchSettingsView
 from src.presentation.work_records_controller import WorkRecordsController
 from src.presentation.work_records_window import WorkRecordsWindow
 from src.presentation.work_rules_form import WorkRulesEditor
 
 type Preview = Callable[[DayUpdate, WorkRules | None], DepartureResult]
 POPOVER_WIDTH = 480
+PANEL_CHROME_HEIGHT = 212.0
+MIN_INBOX_HEIGHT = 80.0
+INBOX_FOOTER_HEIGHT = 42.0
 INTERVAL_MINUTES = (1, 5, 10, 15, 30, 60)
 
 
@@ -129,9 +135,9 @@ class Callbacks(NSObject):
         self.owner.open_main()
         return False
 
-    def home_(self, sender: object) -> None:
-        """빠른 패널에서 메인 창의 홈으로 이동한다."""
-        self.owner.open_main()
+    def inboxTab_(self, sender: NSSegmentedControl) -> None:
+        """근무 카드 아래에서 볼 알림 목록을 전환한다."""
+        self.owner.panel_inbox.show("archive" if sender.selectedSegment() == 1 else "inbox")
 
     def applicationShouldTerminate_(self, app: NSApplication) -> int:
         """Dock과 단축키의 종료 요청에도 미완료 입력을 보호한다."""
@@ -152,6 +158,7 @@ class Callbacks(NSObject):
     def refresh_(self, sender: object) -> None:
         """명시적으로 마지막 저장값과 목록을 다시 읽는다."""
         self.owner.refresh(manual=True)
+        self.owner.panel_inbox.load()
 
     def changed_(self, sender: object) -> None:
         """선택 변경은 즉시 계산하고 잠시 뒤 자동 저장한다."""
@@ -316,14 +323,6 @@ class MenuBarApp:
         self._date = label(view, "오늘", 22, 615, POPOVER_WIDTH - 202, size=14)
         # 날짜는 패널의 기준 정보일 뿐이라 아래 카드 제목과 비슷한 무게로 둔다.
         self._date.setFont_(NSFont.systemFontOfSize_weight_(14, NSFontWeightMedium))
-        home_button = button(
-            view, "", POPOVER_WIDTH - 170, 614, 26, self._callbacks, "home:", bordered=False
-        )
-        home_button.setImage_(
-            NSImage.imageWithSystemSymbolName_accessibilityDescription_("tray", "알림함 열기")
-        )
-        home_button.setAccessibilityLabel_("알림함 열기")
-        home_button.setToolTip_("알림함 열기")
         self._refresh_button = button(
             view, "", POPOVER_WIDTH - 74, 614, 26, self._callbacks, "refresh:", bordered=False
         )
@@ -347,14 +346,8 @@ class MenuBarApp:
             NSImage.imageWithSystemSymbolName_accessibilityDescription_("power", "메뉴바 종료")
         )
         self._header_frames = [(control, control.frame()) for control in view.subviews()]
-        self._body_scroll = NSScrollView.alloc().initWithFrame_(frame(0, 0, POPOVER_WIDTH, 555))
-        self._body_scroll.setHasVerticalScroller_(True)
-        self._body_scroll.setAutohidesScrollers_(True)
-        self._body_scroll.setDrawsBackground_(False)
-        self._body_scroll.setBorderType_(NSNoBorder)
-        self._body = NSView.alloc().initWithFrame_(frame(0, 0, POPOVER_WIDTH, 555))
-        self._body_scroll.setDocumentView_(self._body)
-        view.addSubview_(self._body_scroll)
+        self._body = NSView.alloc().initWithFrame_(frame(0, 0, POPOVER_WIDTH, 126))
+        view.addSubview_(self._body)
         view = self._body
         card(view, 16, 443, POPOVER_WIDTH - 32, 112, glass=True)
         symbol(view, "clock", 30, 525)
@@ -399,20 +392,56 @@ class MenuBarApp:
         # 연차인 날은 근무 카드로 출근을 기록하지 않으므로 고를 수 없게 숨긴다. 기록 창에서 연차로
         # 정한 날도 같은 이름으로 보여야 해서 항목을 지우지 않고 숨겨 목록 위치를 유지한다.
         self.leave.itemAtIndex_(SELECTABLE_LEAVES.index(LeaveType.FULL)).setHidden_(True)
-        # 고정된 근무 카드의 상대 위치를 유지해 패널을 콘텐츠 높이에 맞춘다.
-        height = 184
+        for control in view.subviews():
+            (x, y), size = control.frame()
+            control.setFrame_(frame(x, y - 433, *size))
+        # 상단 근무 입력을 고정하고 알림 목록만 별도로 스크롤한다.
+        self._inbox_symbol = symbol(self._view, "tray", 24, 0)
+        self._inbox_title = label(self._view, "Notion 알림", 50, 0, 170, size=13, bold=True)
+        self.inbox_tabs = NSSegmentedControl.alloc().initWithFrame_(frame(0, 0, 134, 24))
+        self.inbox_tabs.setControlSize_(NSControlSizeSmall)
+        self.inbox_tabs.setToolTip_("알림 목록 선택")
+        self.inbox_tabs.setSegmentCount_(2)
+        self.inbox_tabs.setTrackingMode_(NSSegmentSwitchTrackingSelectOne)
+        for index, name in enumerate(("알림함", "보관함")):
+            self.inbox_tabs.setLabel_forSegment_(name, index)
+            self.inbox_tabs.setWidth_forSegment_(62, index)
+        self.inbox_tabs.setSelectedSegment_(0)
+        self.inbox_tabs.setTarget_(self._callbacks)
+        self.inbox_tabs.setAction_("inboxTab:")
+        self._view.addSubview_(self.inbox_tabs)
+        self.panel_inbox = WatchSettingsView(
+            self._view,
+            MIN_INBOX_HEIGHT - INBOX_FOOTER_HEIGHT,
+            self._watch_client,
+            self._open_url,
+            panel=True,
+        )
+        self._panel_height = 0.0
+        self._layout_panel()
+        self.arrival.setEnabled_(False)
+        self.leave.setEnabled_(False)
+
+    def _layout_panel(self) -> None:
+        """근무 카드는 위에 고정하고 알림 목록에 필요한 높이만 늘린다."""
+        anchor = self._status_item.button().window()
+        monitor = anchor.screen() if anchor is not None else NSScreen.mainScreen()
+        maximum = min(580.0, monitor.visibleFrame()[1][1] - 22) if monitor else 580.0
+        inbox_height = max(MIN_INBOX_HEIGHT, self.panel_inbox.content_height + INBOX_FOOTER_HEIGHT)
+        height = min(maximum, PANEL_CHROME_HEIGHT + inbox_height)
+        if height == self._panel_height:
+            return
+        self._panel_height = height
         self._panel.resize(POPOVER_WIDTH, height)
         self._view.setFrameSize_((POPOVER_WIDTH, height))
         for control, original in self._header_frames:
             (x, y), size = original
-            control.setFrame_(frame(x, y + height - 660, *size))
-        self._body_scroll.setFrame_(frame(0, 0, POPOVER_WIDTH, 126))
-        self._body.setFrameSize_((POPOVER_WIDTH, 126))
-        for control in view.subviews():
-            (x, y), size = control.frame()
-            control.setFrame_(frame(x, y - 433, *size))
-        self.arrival.setEnabled_(False)
-        self.leave.setEnabled_(False)
+            control.setFrame_(frame(x, y + height - 651, *size))
+        self._body.setFrame_(frame(0, height - 169, POPOVER_WIDTH, 126))
+        self._inbox_symbol.setFrame_(frame(24, height - 192, 19, 19))
+        place_label(self._inbox_title, 50, height - 193, 170, 21)
+        self.inbox_tabs.setFrame_(frame(POPOVER_WIDTH - 152, height - 195, 134, 24))
+        self.panel_inbox.resize_panel(height - PANEL_CHROME_HEIGHT)
 
     def _selector(
         self, x: float, y: float, width: float, titles: list[str], *, parent: NSView | None = None
@@ -480,6 +509,10 @@ class MenuBarApp:
         """반복 열기 요청에서도 이미 열린 패널을 유지한다."""
         if not self._panel.is_visible():
             self._panel.show(self._status_item.button())
+            if self._panel.is_visible():
+                self.panel_inbox.show(
+                    "archive" if self.inbox_tabs.selectedSegment() == 1 else "inbox"
+                )
             self._next_refresh = 0
 
     def _selection(self) -> DayUpdate | None:
@@ -629,6 +662,10 @@ class MenuBarApp:
             and int(time.time() // 60) != self._countdown_minute
         ):
             self._forecast()
+        visible = self._panel.is_visible()
+        self.panel_inbox.tick(visible)
+        if visible:
+            self._layout_panel()
         if self._panel_requested and self._panel_requested():
             self.open_main()
         if self._records_controller is not None:
@@ -800,7 +837,11 @@ class MenuBarApp:
 
     def open_main(self) -> None:
         """Finder와 메뉴바 버튼에서 같은 알림함을 연다."""
-        self.open_settings(page=SettingsPage.INBOX)
+        self.inbox_tabs.setSelectedSegment_(0)
+        if self._panel.is_visible():
+            self.panel_inbox.show("inbox")
+        else:
+            self.show_panel()
 
     def _records_saved(self, day: date) -> None:
         """오늘 정정은 다음 조회로 반영하고 메뉴바의 미저장 입력은 보존한다."""
@@ -862,6 +903,7 @@ class MenuBarApp:
     def close(self) -> None:
         """타이머·작업자·상태 아이템을 정리한다."""
         self._panel.close()
+        self.panel_inbox.close()
         if self._timer:
             self._timer.invalidate()
             self._timer = None

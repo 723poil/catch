@@ -26,12 +26,10 @@ class SettingsPage(Enum):
     ABOUT = ("앱 정보", "info.circle")
     SCREEN = ("화면", "rectangle.grid.1x2")
     NOTIFICATIONS = ("알림", "bell")
-    INBOX = ("알림함", "tray")
-    ARCHIVE = ("보관함", "archivebox")
+    WATCH = ("연결한 페이지", "doc.on.doc")
     WORK_RULES = ("근무 규칙", "clock")
     BACKUP = ("데이터 백업", "externaldrive")
     NOTION = ("Notion", "person.crop.square", True)
-    WATCH = ("연결한 페이지", "doc.on.doc", True)
     SLACK = ("Slack", "bubble.left.and.bubble.right", True)
     MCP = ("MCP", "network", True)
 
@@ -40,6 +38,9 @@ class SettingsPage(Enum):
         self.title = title
         self.icon = icon
         self.integration = integration
+
+
+NOTIFICATION_CHILDREN = (SettingsPage.WATCH,)
 
 
 class SidebarPage(Protocol):
@@ -79,8 +80,11 @@ class SidebarActions(NSObject):
             cell.setTextField_(text)
             return cell
         cell = SidebarCell.alloc().initWithFrame_(frame(0, 0, 124, 34))
-        image = symbol(cell, item.icon, 8, 7.5)
-        text = label(cell, item.title, 34, 7, 76, size=13)
+        # 알림을 받을 페이지 설정은 알림 아래에 들여써 표시한다.
+        nested = isinstance(item, SettingsPage) and item in NOTIFICATION_CHILDREN
+        inset = 16 if nested else 0
+        image = symbol(cell, item.icon, 8 + inset, 7.5)
+        text = label(cell, item.title, 34 + inset, 7, 86 - inset, size=13)
         cell.setImageView_(image)
         cell.setTextField_(text)
         return cell
@@ -170,10 +174,16 @@ class PreferencesSidebar(NavigationSidebar):
     ) -> None:
         """활성화된 기능만 업무 설정과 연동 순서로 배치한다."""
 
-        primary = tuple(page for page in SettingsPage if page in pages and not page.integration)
+        primary: list[SettingsPage] = []
+        for page in SettingsPage:
+            if page not in pages or page.integration or page in NOTIFICATION_CHILDREN:
+                continue
+            primary.append(page)
+            if page == SettingsPage.NOTIFICATIONS:
+                primary.extend(child for child in NOTIFICATION_CHILDREN if child in pages)
         integrations = tuple(page for page in SettingsPage if page in pages and page.integration)
         rows: tuple[SettingsPage | str, ...] = (
-            (*primary, "연동", *integrations) if integrations else primary
+            (*primary, "연동", *integrations) if integrations else tuple(primary)
         )
 
         def selected(index: int) -> None:
