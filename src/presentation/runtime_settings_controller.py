@@ -64,6 +64,11 @@ class SettingsEditor[Value, State: EditableSettingsState]:
         self.reload()
 
     @property
+    def saving(self) -> bool:
+        """조회와 구분해 저장 결과를 기다리는지 확인한다."""
+        return self.busy and self._saving
+
+    @property
     def busy(self) -> bool:
         """읽기·저장 중에는 폼 입력을 잠근다."""
         return self._pending is not None

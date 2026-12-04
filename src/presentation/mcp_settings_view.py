@@ -336,8 +336,8 @@ class McpSettingsView:
 
     @property
     def is_editing(self) -> bool:
-        """토큰 이름이 남아 있거나 편집 중이면 재시작에서 초안을 보호한다."""
-        return bool(self.name.stringValue()) or self.name.currentEditor() is not None
+        """발급에 사용할 토큰 이름이 남아 있으면 재시작에서 초안을 보호한다."""
+        return bool(self.name.stringValue().strip())
 
     def copy(self, value: str) -> None:
         """명시적 복사 버튼에 한해서 클립보드를 사용한다."""
