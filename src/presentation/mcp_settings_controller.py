@@ -48,6 +48,15 @@ class McpSettingsController:
         self.reload()
 
     @property
+    def writing(self) -> bool:
+        """토큰 변경과 스킬 설치가 끝날 때까지 종료를 보류한다."""
+        return (
+            (self._pending is not None and self._writing)
+            or self._issuing is not None
+            or self._installing is not None
+        )
+
+    @property
     def busy(self) -> bool:
         """조회·발급·폐기를 동시에 실행하지 않는다."""
         return (

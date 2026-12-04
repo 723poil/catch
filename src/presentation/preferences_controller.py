@@ -47,7 +47,8 @@ class PreferencesController:
         if self._closed or self.value is None or self.error is not None or self.loading:
             return
         self.value = replace(value, revision=self.value.revision)
-        self.dirty = True
+        # 전송 중인 값은 응답 시점에 최신 선택과 다시 대조한다.
+        self.dirty = self.busy or self.value != self.confirmed
         self._edited = time.monotonic()
 
     def tick(self) -> bool:

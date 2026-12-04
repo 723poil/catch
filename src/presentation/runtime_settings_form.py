@@ -97,6 +97,18 @@ class RuntimeSettingsForm:
 
         self.render()
 
+    def mark_edited(self) -> None:
+        """현재 저장 후보를 확정값과 비교하고 불완전한 입력도 보호한다."""
+        state = self.controller.state
+        if state is None or not self.controller.editable:
+            return
+        try:
+            changed = self.draft() != state.settings
+        except ValueError:
+            # 입력 도중 검증에 실패한 초안도 종료 전에 보호한다.
+            changed = True
+        self.controller.edited(changed)
+
     def draft(self) -> RuntimeSettings:
         """입력 범위와 버전을 검증한 뒤 저장 후보를 만든다."""
         state = self.controller.state
@@ -133,7 +145,7 @@ class RuntimeSettingsForm:
         index = self.person.indexOfSelectedItem()
         if 0 <= index < len(self._person_ids):
             self.user_id.setStringValue_(self._person_ids[index] or "")
-            self.controller.edited()
+            self.mark_edited()
             return
         self._manual = True
         self._sync_person()

@@ -94,10 +94,10 @@ class WorkRecordsController:
         self.blocked = False
         self._detail_pending = self._executor.submit(self._client.detail, day)
 
-    def edited(self) -> None:
+    def edited(self, changed: bool) -> None:
         """자동 저장하지 않고 저장·취소 선택을 기다린다."""
         if self.editable:
-            self.dirty = True
+            self.dirty = changed
             self.error = None
 
     def cancel(self) -> None:

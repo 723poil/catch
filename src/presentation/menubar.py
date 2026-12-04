@@ -625,7 +625,12 @@ class MenuBarApp:
         """빠른 연속 선택은 마지막 값으로 모으고 계산은 즉시 갱신한다."""
         if self._base is None:
             return
-        self._dirty = True
+        # 저장 중에는 응답이 도착할 때 최신 선택을 다시 비교한다.
+        self._dirty = (
+            self._selection() != self._base
+            or self._controller.operation == "save"
+            and self._controller.busy
+        )
         self._last_edit = time.monotonic()
         self._forecast()
         self._set_message("")
@@ -887,6 +892,12 @@ class MenuBarApp:
 
     def _update_pending(self) -> bool:
         """설정 창을 열기 전에도 메뉴바와 기록 창의 편집·저장을 보호한다."""
+        # 메뉴바·캘린더에서도 설정 창을 열지 않고 표시 설정을 바꿀 수 있다.
+        preferences = self._preferences_controller
+        if preferences.dirty or (preferences.busy and not preferences.loading):
+            return True
+        if self.panel_inbox.update_pending:
+            return True
         if self._settings_window is not None:
             return self._settings_window.update_pending()
         return self._pending_work_edits()

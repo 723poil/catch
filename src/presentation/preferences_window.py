@@ -121,8 +121,8 @@ class PreferencesActions(NSObject):
 
     def runtimeEdited_(self, sender: object) -> None:
         """입력은 즉시 저장하지 않고 초안 변경으로 표시한다."""
-        if self.owner._runtime_controller is not None:
-            self.owner._runtime_controller.edited()
+        if self.owner._runtime_form is not None:
+            self.owner._runtime_form.mark_edited()
         self.owner.render()
 
     def controlTextDidChange_(self, notification: NSNotification) -> None:
@@ -643,6 +643,10 @@ class PreferencesWindow:
         )
         if any(controller is not None and controller.busy for controller in settings):
             return True
+        return self._settings_drafts_pending()
+
+    def _settings_drafts_pending(self) -> bool:
+        """조회 진행과 별개로 화면에 남은 입력과 재시작을 보호한다."""
         runtime = self._runtime_controller
         credentials = self._credentials_controller
         slack = self._slack_controller
@@ -656,7 +660,23 @@ class PreferencesWindow:
 
     def update_pending(self) -> bool:
         """복원이나 편집 도중에 업데이트 설치가 앱을 종료하지 않게 한다."""
-        return self._restart_edits_pending() or bool(self._backup_view and self._backup_view.busy)
+        rules = self._work_rules
+        credentials = self._credentials_controller
+        slack = self._slack_controller
+        # 단순 설정 조회는 중단해도 다음 실행에서 다시 읽을 수 있다.
+        return bool(
+            (self._pending_work_edits and self._pending_work_edits())
+            or self._settings_drafts_pending()
+            or (self.controller.busy and not self.controller.loading)
+            or (self._identity_controller and self._identity_controller.busy)
+            or (self._runtime_controller and self._runtime_controller.saving)
+            or (rules and (rules.dirty or rules.saving or rules.restarting))
+            or (credentials and credentials.busy and credentials.operation != "read")
+            or (slack and slack.busy and slack.operation != "read")
+            or (self._mcp_controller and self._mcp_controller.writing)
+            or (self.watch_view and self.watch_view.update_pending)
+            or (self._backup_view and self._backup_view.busy)
+        )
 
     def _restart_edits_pending(self) -> bool:
         """설정 적용·복원·업데이트 전에 모든 화면의 초안과 저장 작업을 확인한다."""
