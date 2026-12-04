@@ -23,15 +23,15 @@ from src.presentation.native_views import frame, label, symbol
 class SettingsPage(Enum):
     """설정 페이지의 식별자·표시명·아이콘을 사이드바 표시 순서로 정의한다."""
 
-    INBOX = ("알림함", "tray")
-    ARCHIVE = ("보관함", "archivebox")
-    WATCH = ("연결한 페이지", "doc.on.doc")
     ABOUT = ("앱 정보", "info.circle")
     SCREEN = ("화면", "rectangle.grid.1x2")
     NOTIFICATIONS = ("알림", "bell")
+    INBOX = ("알림함", "tray")
+    ARCHIVE = ("보관함", "archivebox")
     WORK_RULES = ("근무 규칙", "clock")
     BACKUP = ("데이터 백업", "externaldrive")
     NOTION = ("Notion", "person.crop.square", True)
+    WATCH = ("연결한 페이지", "doc.on.doc", True)
     SLACK = ("Slack", "bubble.left.and.bubble.right", True)
     MCP = ("MCP", "network", True)
 
