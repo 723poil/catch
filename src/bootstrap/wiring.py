@@ -123,6 +123,10 @@ def build_api(
         from src.presentation.notion_watch_http import create_watch_router
 
         app.include_router(
-            create_watch_router(SQLiteWatchStore(Database(environment.database)), pages_changed)
+            create_watch_router(
+                SQLiteWatchStore(Database(environment.database)),
+                pages_changed,
+                environment.watch_interval,
+            )
         )
     return app

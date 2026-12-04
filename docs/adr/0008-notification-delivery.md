@@ -50,3 +50,5 @@
 임시 DB, 인증 루프백 API와 격리 개발 앱에서 동시 도래 전달의 간격, 발송 직전 구독 변경, 실패, 응답 유실, 재시작, 종료, 복원 대기를 확인한다. 외부 채널의 응답 시간과 진행 중 요청의 종료 제한은 그대로 따른다.
 
 채널별 실패가 다른 채널의 결과를 덮지 않는다. `src/infrastructure/sqlite/notifications.py`, `notification_deliveries.py`, `src/infrastructure/notification_app/agent.py`, `src/bootstrap/notification_channels.py`에서 구현한다. 임시 큐에서 실행권 충돌, 정정, 재시작을 확인하고 macOS에서 실제 배너 클릭을 확인한다.
+
+- 메뉴바 알림함은 감시용 Notion 페이지가 하나 이상 등록된 경우에만 수집 주기를 표시한다. 1·5·10·15·30·60분 중 선택하면 등록 페이지 전체에 적용하고 수집기의 대기를 깨운다. 기존 `collection_preferences` 값을 재사용하며 마지막 페이지 해제는 선호값을 지우지 않는다. 저장값이 없으면 시작 환경의 주기를 사용한다. 임시 DB에서 등록 전, 등록 후 변경, 재시작, 마지막 페이지 해제를 확인한다.

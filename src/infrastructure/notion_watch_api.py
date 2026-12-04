@@ -48,6 +48,10 @@ class NotionWatchApi:
         except httpx.HTTPError:
             raise ValueError("로컬 서비스 요청을 완료하지 못했습니다.") from None
 
+    def set_interval(self, seconds: int) -> None:
+        """메뉴에서 고른 주기를 로컬 서비스에 저장한다."""
+        self._request("PUT", "interval", {"seconds": seconds})
+
     def pages(self) -> tuple[PageRow, ...]:
         """감시 페이지 식별자와 주소를 읽는다."""
         return tuple(
@@ -93,7 +97,10 @@ class NotionWatchApi:
                     stored,
                 )
             )
-        return InboxPage(tuple(result), next_cursor)
+        interval = payload.get("intervalSeconds")
+        if interval is not None and (type(interval) is not int or not 60 <= interval <= 86400):
+            raise ValueError("수집 주기 응답을 확인하세요.")
+        return InboxPage(tuple(result), next_cursor, interval)
 
     def add(self, url: str) -> None:
         """사용자가 입력한 페이지 주소를 등록한다."""

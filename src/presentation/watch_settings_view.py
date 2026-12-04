@@ -142,7 +142,8 @@ class WatchSettingsView:
         self.next_cursor: str | None = None
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="watch-ui")
         self._mutating = False
-        self.future: Future[tuple[Rows, str | None]] | None = None
+        self.interval_seconds: int | None = None
+        self.future: Future[tuple[Rows, str | None, int | None]] | None = None
         self.tab: Tab = "inbox"
         self.loaded_tab: Tab = self.tab
         self.rows: Rows = ()
@@ -157,6 +158,7 @@ class WatchSettingsView:
             self.rows = ()
             self.draw()
         self.tab = tab
+        self.interval_seconds = None
         pages = tab == "pages"
         self.older_button.setHidden_(pages or self.next_cursor is None)
         self.newer_button.setHidden_(pages or len(self.cursors) == 1)
@@ -229,14 +231,14 @@ class WatchSettingsView:
         self.requested_cursors = self.cursors if cursors is None else cursors
         before = self.requested_cursors[-1]
 
-        def fetch() -> tuple[Rows, str | None]:
+        def fetch() -> tuple[Rows, str | None, int | None]:
             """변경 요청을 완료한 뒤 현재 목록을 다시 읽는다."""
             if mutation:
                 mutation()
             if tab == "pages":
-                return self.client.pages(), None
+                return self.client.pages(), None, None
             page = self.client.inbox(False, before)
-            return page.items, page.next_cursor
+            return page.items, page.next_cursor, page.interval_seconds
 
         self.future = self.executor.submit(fetch)
         self._mutating = mutation is not None
@@ -263,10 +265,11 @@ class WatchSettingsView:
             return
         previous = self.rows
         try:
-            rows, next_cursor = self.future.result()
+            rows, next_cursor, interval = self.future.result()
             if self.loaded_tab == self.tab:
                 # 이동 실패 시 화면과 이동 이력을 함께 직전 성공 상태로 유지한다.
                 self.rows, self.next_cursor = rows, next_cursor
+                self.interval_seconds = interval
                 self.cursors = self.requested_cursors
             self.status.setStringValue_(
                 ""
