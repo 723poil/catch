@@ -16,7 +16,6 @@ from src.bootstrap.environment import (
     app_environment,
     local_api_settings,
     required,
-    sync_interval,
 )
 from src.bootstrap.executable import packaged
 from src.bootstrap.instance import (
@@ -30,7 +29,6 @@ from src.bootstrap.instance import (
 from src.bootstrap.packaged_app import initialize_database, prepare_connection
 from src.bootstrap.runtime_settings import load_runtime_environment
 from src.bootstrap.storage import require_migrated_database
-from src.bootstrap.work_settings import initialize_work_settings, load_work_settings
 from src.infrastructure.local_http import local_client
 from src.infrastructure.macos_launchd import MacLaunchd
 from src.infrastructure.sqlite.connection import Database
@@ -55,12 +53,8 @@ def preflight(*, create_admin: bool = False) -> dict[str, str]:
         with instance_lock("resident"), coordination_lock("storage"):
             initialize_database(required(values, "DATABASE_PATH"))
     app_environment(load_runtime_environment(values))
-    sync_interval(values)
     database = Database(required(values, "DATABASE_PATH"))
-    asyncio.run(require_migrated_database(database))
-    if create_admin:
-        initialize_work_settings(database)
-    load_work_settings(database)
+    asyncio.run(require_migrated_database(database, allow_upgrade=create_admin))
     if (
         not packaged() and not os.access(project_root() / ".venv/bin/python", os.X_OK)
     ) or importlib.util.find_spec("AppKit") is None:

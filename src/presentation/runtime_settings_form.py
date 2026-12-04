@@ -19,7 +19,6 @@ from src.presentation.native_views import (
     card,
     card_height,
     form_control_y,
-    form_dividers,
     form_row_y,
     frame,
     label,
@@ -30,7 +29,7 @@ from src.presentation.runtime_settings_controller import RuntimeSettingsControll
 # 페이지 맨 위 카드와 스크롤 영역 위쪽 사이 여백이다.
 PAGE_TOP = 8.0
 # 계정 카드는 ID·목록 범위 두 줄이다.
-ACCOUNT_HEIGHT = card_height(2)
+ACCOUNT_HEIGHT = card_height(1)
 # 기본 입력칸 높이와 목록 범위 선택 폭이다.
 FIELD_HEIGHT = 22.0
 POLICY_WIDTH = 240.0
@@ -97,7 +96,6 @@ class RuntimeSettingsForm:
         notion.addSubview_(section)
         card(section, 0, 0, CARD_WIDTH, height)
         # 설명 줄은 입력 줄이 아니므로 위 두 줄 사이에만 구분선을 긋는다.
-        form_dividers(section, height, 2)
         card_title(section, "내 계정", height)
 
         row = form_row_y(height, 0)
@@ -107,28 +105,15 @@ class RuntimeSettingsForm:
             section, row, CARD_WIDTH - CARD_PADDING - FORM_CONTROL_X, "Notion 사용자 ID"
         )
         self.user_id.setDelegate_(actions)
-        self.user_id.setToolTip_("담당자·참여자 중 나를 찾을 때 이 ID를 씁니다.")
+        self.user_id.setToolTip_("내 담당자 지정과 멘션을 확인할 때 씁니다.")
         self.person = NSPopUpButton.alloc().initWithFrame_pullsDown_(
             frame(FORM_CONTROL_X - 3, form_control_y(row, 26), POLICY_WIDTH, 26), False
         )
-        self.person.setToolTip_("담당자·참여자 중 나를 찾을 때 씁니다.")
+        self.person.setToolTip_("내 담당자 지정과 멘션을 확인할 때 씁니다.")
         self.person.setTarget_(actions)
         self.person.setAction_("personChosen:")
         self.person.setHidden_(True)
         section.addSubview_(self.person)
-
-        row = form_row_y(height, 1)
-        row_label(section, "목록 범위", row)
-        self.policy = NSPopUpButton.alloc().initWithFrame_pullsDown_(
-            frame(FORM_CONTROL_X - 3, form_control_y(row, 26), POLICY_WIDTH, 26), False
-        )
-        self.policy.addItemsWithTitles_(["담당 업무", "담당 업무와 참여 일정"])
-        self.policy.setToolTip_(
-            "사람 속성이 있는 표에서 내가 참여한 일정도 목록에 보일지 정합니다."
-        )
-        self.policy.setTarget_(actions)
-        self.policy.setAction_("runtimeEdited:")
-        section.addSubview_(self.policy)
 
         self.render()
 
@@ -141,9 +126,7 @@ class RuntimeSettingsForm:
             {
                 "revision": state.settings.revision,
                 "general": {
-                    "relevancePolicy": "assignment"
-                    if self.policy.indexOfSelectedItem() == 0
-                    else "participation",
+                    "relevancePolicy": state.settings.general.relevance_policy,
                     # 예약이 없는 자료의 내부 기본값은 화면 편집 없이 보존한다.
                     "snapshotMaxAgeSeconds": state.settings.general.snapshot_max_age_seconds,
                 },
@@ -224,11 +207,8 @@ class RuntimeSettingsForm:
         if controller.state is not None and self._generation != controller.generation:
             value = controller.state.settings
             self.user_id.setStringValue_(value.notion.user_id or "")
-            self.policy.selectItemAtIndex_(
-                0 if value.general.relevance_policy == "assignment" else 1
-            )
             self._generation = controller.generation
         self._collect_people()
         self._sync_person()
-        for control in (self.user_id, self.policy, self.person):
+        for control in (self.user_id, self.person):
             control.setEnabled_(controller.editable)

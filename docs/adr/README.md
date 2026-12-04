@@ -5,13 +5,13 @@
 | ADR | 다루는 내용 |
 | --- | --- |
 | [0001. 로컬 앱 구조](0001-local-architecture.md) | 계층, 실행 단위, SQLite, 검증 |
-| [0002. Notion 수집과 예약](0002-notion-collection.md) | 소스 연결, 칼럼 매핑, QA 차시, 스냅샷, 수집 예약 |
+| [0002. Notion 수집과 예약](0002-notion-collection.md) | 등록 페이지, 본인 멘션과 사람 속성, 변경 기준, 이전 수집 구조 |
 | [0003. 개인 업무 조회와 캘린더](0003-personal-views.md) | 소스별 영역, 정렬, 색상, 관련성, 날짜 구간과 필터 |
 | [0004. 개인 근무 기록](0004-attendance.md) | 근무 규칙 JSON과 설정 편집, 휴가와 휴게 계산, 출퇴근 기록 |
 | [0005. macOS 화면](0005-macos-interface.md) | 메뉴바 유리 패널, 목록 전환, 설정과 입력 |
 | [0006. 설정 저장과 Notion 연동](0006-settings-and-notion.md) | SQLite 설정, Keychain, 카테고리와 소스 설정 JSON |
 | [0007. 앱 내 MCP](0007-mcp-access.md) | HTTP와 stdio, 조회 토큰, 도구와 스킬 설치 |
-| [0008. 영속 알림과 macOS 전달](0008-notification-delivery.md) | 알림 생성, 채널별 결과, 발신 앱과 원본 링크 |
+| [0008. 영속 알림과 macOS 전달](0008-notification-delivery.md) | Notion 알림함, 보관과 읽음 상태, 채널별 결과와 원문 이동 |
 | [0009. Slack 연동과 DM](0009-slack.md) | 자격 정보, 테스트 알림, 자동 DM |
 | [0010. macOS 실행과 배포](0010-macos-distribution.md) | launchd, 설치 및 업데이트, DB 백업과 DMG |
 | [0011. 이슈와 PR 관리](0011-issue-triage.md) | 등록 양식, 담당자와 리뷰어, 유형과 우선순위 라벨, 마일스톤과 해결 이슈 |

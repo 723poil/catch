@@ -113,10 +113,41 @@ V17_INDEXES = (
 V18_TABLES = (*V17_TABLES, SOURCE_STATUS_OPTIONS_TABLE)
 V19_TABLES = (*V18_TABLES, MCP_LIST_TOKENS_TABLE)
 
+WATCH_TABLES = (
+    """CREATE TABLE IF NOT EXISTS notion_watch_pages(
+      id TEXT PRIMARY KEY,url TEXT NOT NULL,registration TEXT NOT NULL,
+      checkpoint TEXT NOT NULL,user_hash TEXT,initialized INTEGER NOT NULL DEFAULT 0 CHECK(initialized IN (0,1)))""",
+    """CREATE TABLE IF NOT EXISTS notion_watch_versions(
+      page_id TEXT NOT NULL REFERENCES notion_watch_pages(id) ON DELETE CASCADE,
+      item_hash TEXT NOT NULL,version_hash TEXT NOT NULL,inbox_id TEXT,
+      property_hashes TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(property_hashes) AND json_type(property_hashes)='object'),
+      PRIMARY KEY(page_id,item_hash))""",
+    """CREATE TABLE IF NOT EXISTS notion_watch_inbox(
+      id TEXT PRIMARY KEY,page_id TEXT NOT NULL,registration TEXT NOT NULL,
+      title TEXT NOT NULL,body TEXT NOT NULL,url TEXT NOT NULL,occurred_at TEXT NOT NULL,
+      is_read INTEGER NOT NULL DEFAULT 0 CHECK(is_read IN (0,1)),
+      archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1)))""",
+)
+RETIRE_NOTION_JOBS = (
+    """UPDATE notification_deliveries SET state=CASE WHEN request_started_at IS NULL
+      THEN 'cancelled' ELSE 'unknown' END,revoked=1 WHERE state IN ('pending','delivering')
+      AND job_id IN (SELECT id FROM notification_jobs WHERE kind<>'departure')""",
+    """UPDATE notification_jobs SET state=CASE WHEN token IS NULL THEN 'cancelled' ELSE 'unknown' END
+      WHERE kind<>'departure' AND state IN ('pending','delivering','obsolete')""",
+)
+WATCH_INDEX = "CREATE INDEX IF NOT EXISTS notion_watch_inbox_order_idx ON notion_watch_inbox(archived,occurred_at)"
+V20_INDEXES = (*V17_INDEXES, WATCH_INDEX)
+V20_TABLES = (*V19_TABLES, *WATCH_TABLES)
+
 PORTABLE_SCHEMAS = {
     17: (*V17_TABLES, *V17_INDEXES),
     18: (*V18_TABLES, *V17_INDEXES),
     19: (*V19_TABLES, *V17_INDEXES),
+    20: (*V20_TABLES, *V20_INDEXES),
 }
 # 키는 변환이 끝난 뒤 기록할 버전이다.
-PORTABLE_UPGRADES = {18: (SOURCE_STATUS_OPTIONS_TABLE,), 19: (MCP_LIST_TOKENS_TABLE,)}
+PORTABLE_UPGRADES = {
+    18: (SOURCE_STATUS_OPTIONS_TABLE,),
+    19: (MCP_LIST_TOKENS_TABLE,),
+    20: (*WATCH_TABLES, WATCH_INDEX, *RETIRE_NOTION_JOBS),
+}

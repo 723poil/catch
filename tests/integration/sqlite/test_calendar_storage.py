@@ -111,83 +111,24 @@ async def test_legacy_payload_and_new_payload_missing_keys(
             assert snapshots[0].items[0].event_type == "meeting"
 
 
-async def test_calendar_navigation_reuses_projection_and_refreshes_current_data(
-    db: Database,
-) -> None:
-    """월 이동은 같은 투영을 쓰고, 시각이 같은 재수집과 별도 근무 정정도 반영한다."""
-    from datetime import date
-
-    from src.application.calendar import CalendarService, CalendarSource
-    from src.domain.daily_work import DayRecord
-    from src.infrastructure.sqlite.day_records import SQLiteDayStore
-
-    mapping = source()
-    store = SQLiteSnapshots(db)
-    now = datetime.fromisoformat(STAMP)
-    days = SQLiteDayStore(db, now=lambda: now)
-    calendar = CalendarService(
-        SQLiteWorkReader(db),
-        days,
-        (CalendarSource(mapping, True, None, None),),
-        ParticipationPolicy(),
-        user_id="me",
-        max_age_seconds=1200,
-        now=lambda: now,
-    )
-    run = await store.begin_run(mapping, STAMP)
-    await store.complete_run(run, [event()], STAMP)
-    november = await calendar.month("2026-11")
-    assert len(november.items) == 1
-    assert not (await calendar.month("2026-12")).items
-    await days.save(DayRecord(now.date(), attendance=now), 0)
-    again = await calendar.month("2026-11")
-    assert again.items[0] is november.items[0]
-    assert again.attendance[0].day == now.date()
-
-    run = await store.begin_run(mapping, STAMP)
-    await store.complete_run(
-        run, [replace(event(), period=Period("date", "2026-12-20", None))], STAMP
-    )
-    assert not (await calendar.month("2026-11")).items
-    december = await calendar.month("2026-12")
-    assert december.items[0].first == date(2026, 12, 20)
-    run = await store.begin_run(mapping, STAMP)
-    running = await calendar.month("2026-12")
-    assert not running.stale and running.items[0] is december.items[0]
-    await store.fail_run(run, "source_failed")
-    failed = await calendar.month("2026-12")
-    assert failed.stale and failed.items[0] is december.items[0]
-
-
-async def test_calendar_keeps_small_details_after_large_rows_are_truncated(db: Database) -> None:
-    """월 응답에서 한도를 넘은 상세만 생략하고 뒤의 짧은 행과 전체 제목은 유지한다."""
+async def test_calendar_navigation_reads_saved_attendance_only(db: Database) -> None:
+    """다른 월의 기록과 기존 일정 스냅샷을 달력에 섞지 않고 새 출근을 읽는다."""
     import httpx
 
-    from src.application.calendar import CalendarService, CalendarSource
-    from src.domain.display_columns import DisplayColumn
+    from src.application.calendar import CalendarService
+    from src.domain.daily_work import DayRecord
     from src.infrastructure.calendar_api import parse_calendar
     from src.infrastructure.sqlite.day_records import SQLiteDayStore
     from src.presentation.http import create_app
 
-    columns = tuple(DisplayColumn(f"c{i}", f"칼럼 {i}", "rich_text") for i in range(24))
-    mapping = replace(source(), display_columns=columns)
-    wide = {column.id: "한😀" * 120 for column in columns}
-    short = {column.id: "끝" for column in columns}
-    rows = [
-        replace(event(), id=str(i), title=f"{i:03}", display_values=wide if i < 40 else short)
-        for i in range(41)
-    ]
+    now = datetime.fromisoformat(STAMP)
+    days = SQLiteDayStore(db, now=lambda: now)
     store = SQLiteSnapshots(db)
-    await store.complete_run(await store.begin_run(mapping, STAMP), rows, STAMP)
-    calendar = CalendarService(
-        SQLiteWorkReader(db),
-        SQLiteDayStore(db),
-        (CalendarSource(mapping, True, None, None),),
-        ParticipationPolicy(),
-        user_id="me",
-        max_age_seconds=1200,
-        now=lambda: datetime.fromisoformat(STAMP),
-    )
+    await store.complete_run(await store.begin_run(source(), STAMP), [event()], STAMP)
+    calendar = CalendarService(days, lambda: now)
+    assert not (await calendar.month("2026-11")).attendance
+    await days.save(DayRecord(now.date(), attendance=now), 0)
+    assert not (await calendar.month("2026-12")).attendance
     app = create_app("fixture", lambda: {}, calendar_service=calendar)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
@@ -197,15 +138,6 @@ async def test_calendar_keeps_small_details_after_large_rows_are_truncated(db: D
         )
         response.raise_for_status()
         month = parse_calendar(response.json())
-
-    # 표준 JSON의 이스케이프와 구분자를 기준으로 계산한 마지막 온전한 행을 확인한다.
-    size = len(json.dumps([{"label": c.label, "value": wide[c.id]} for c in columns]))
-    accepted = 900_000 // size
-    assert 0 < accepted < len(rows) - 1
-    assert month.truncated and [item.title for item in month.items] == [item.title for item in rows]
-    assert all(
-        item.display_fields == tuple((c.label, wide[c.id]) for c in columns)
-        for item in month.items[:accepted]
-    )
-    assert all(item.display_fields == () for item in month.items[accepted:-1])
-    assert month.items[-1].display_fields == tuple((c.label, short[c.id]) for c in columns)
+    assert not month.items
+    assert month.attendance[0].day == now.date()
+    assert event().title not in response.text

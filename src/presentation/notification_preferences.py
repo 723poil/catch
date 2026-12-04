@@ -6,8 +6,6 @@ from AppKit import NSPopUpButton, NSScrollView, NSSwitch, NSView
 from Foundation import NSObject
 
 from src.application.notifications import NotificationChannel
-from src.domain.category_event_alerts import EVENT_ALERT_TRIGGERS
-from src.domain.source_display import SourceCategory
 from src.presentation.native_views import (
     CARD_GAP,
     CARD_PADDING,
@@ -34,21 +32,6 @@ DEPARTURE_WIDTH = 160.0
 # 기본 스위치의 크기다.
 SWITCH_WIDTH = 40.0
 SWITCH_HEIGHT = 22.0
-
-
-def category_alert_choices(category: SourceCategory) -> dict[str, tuple[str, tuple[str, ...]]]:
-    """소스 연결 전에도 사용자가 등록한 규칙의 이름과 구독 키를 표시한다."""
-    config = category.configuration
-    if config is None:
-        return {}
-    choices = {
-        event.trigger: (event.name, EVENT_ALERT_TRIGGERS[event.trigger].kinds)
-        for event in config.event_alerts or ()
-    }
-    for entry in config.alerts:
-        rule = entry.rule
-        choices[rule.notification_kind] = (rule.name, (rule.notification_kind,))
-    return choices
 
 
 def departure_choice_title(offsets: tuple[int, ...]) -> str:
@@ -139,12 +122,15 @@ class NotificationPreferences:
         self._shown_offsets: tuple[int, ...] | None = None
         self.show_offsets(())
 
-        self.groups = NSView.alloc().initWithFrame_(frame(0, 0, 584, 0))
-        self.document.addSubview_(self.groups)
-        self._categories: tuple[SourceCategory, ...] | None = None
-        self.inactive_rules: set[str] = set()
-        self.source_types: dict[tuple[str, tuple[str, ...]], NSSwitch] = {}
-        self.update_categories(())
+        fixed = (self._general, self._channels_card, self._departure)
+        height = max(viewport, PAGE_TOP + sum(view.frame()[1][1] + CARD_GAP for view in fixed))
+        self.document.setFrameSize_((584, height))
+        top = height - PAGE_TOP
+        for view in fixed:
+            view_height = view.frame()[1][1]
+            view.setFrame_(frame(CARD_PADDING, top - view_height, CARD_WIDTH, view_height))
+            top -= view_height + CARD_GAP
+        self.document.scrollPoint_((0, max(0, height - viewport)))
 
     @property
     def departure_controls(self) -> tuple[NSPopUpButton, ...]:
@@ -205,71 +191,3 @@ class NotificationPreferences:
             [departure_choice_title(choice) for choice in self._choices]
         )
         self.departure.selectItemAtIndex_(self._choices.index(current))
-
-    def update_categories(self, categories: tuple[SourceCategory, ...]) -> None:
-        """카테고리 규칙 카드를 다시 그리고 기존 폼과 스크롤 위치를 유지한다."""
-        if categories == self._categories:
-            return
-        old_height = self.document.frame()[1][1]
-        origin = self._page.contentView().bounds()[0][1]
-        offset = max(0.0, old_height - self._viewport - origin)
-        self._categories = categories
-        self.groups.setSubviews_([])
-        self.source_types.clear()
-        self.inactive_rules = {
-            entry.rule.notification_kind
-            for category in categories
-            if category.configuration is not None
-            for entry in category.configuration.alerts
-            if not entry.rule.enabled
-        }
-        ordered = [
-            (category.key, category.name, choices)
-            for category in categories
-            if (choices := category_alert_choices(category))
-        ]
-        fixed = (self._general, self._channels_card, self._departure)
-        fixed_height = PAGE_TOP + sum(view.frame()[1][1] + CARD_GAP for view in fixed)
-        group_heights = [card_height(len(rows)) for _, _, rows in ordered]
-        # 규칙이 하나도 없을 때만 규칙을 만드는 곳을 한 줄로 알려 준다.
-        groups_height = (
-            sum(height + CARD_GAP for height in group_heights) if ordered else FORM_ROW + CARD_GAP
-        )
-        height = max(self._viewport, fixed_height + groups_height)
-        self.document.setFrameSize_((584, height))
-        top = height - PAGE_TOP
-        for view in fixed:
-            view_height = view.frame()[1][1]
-            view.setFrame_(frame(CARD_PADDING, top - view_height, CARD_WIDTH, view_height))
-            top -= view_height + CARD_GAP
-        self.groups.setFrame_(frame(0, top - groups_height, 584, groups_height))
-        top = groups_height
-        if not ordered:
-            hint = label(
-                self.groups,
-                "알림 규칙은 카테고리 설정에서 만들 수 있습니다.",
-                0,
-                0,
-                CARD_WIDTH - CARD_PADDING,
-                size=12,
-                secondary=True,
-            )
-            place_label(hint, CARD_PADDING * 2, top - FORM_ROW, CARD_WIDTH - CARD_PADDING, FORM_ROW)
-        for (key, title, rows), group_height in zip(ordered, group_heights, strict=True):
-            view = NSView.alloc().initWithFrame_(
-                frame(CARD_PADDING, top - group_height, CARD_WIDTH, group_height)
-            )
-            self.groups.addSubview_(view)
-            card(view, 0, 0, CARD_WIDTH, group_height)
-            form_dividers(view, group_height, len(rows))
-            heading = label(view, title, 0, 0, 300, size=13, bold=True)
-            place_label(
-                heading, CARD_PADDING, group_height - CARD_PADDING - CARD_TITLE, 300, CARD_TITLE
-            )
-            for index, (choice, (name, kinds)) in enumerate(rows.items()):
-                control = self._switch_row(view, name, index, len(rows))
-                if choice in self.inactive_rules:
-                    control.setToolTip_("카테고리 설정에서 이 규칙 사용을 켜세요.")
-                self.source_types[(key, kinds)] = control
-            top -= group_height + CARD_GAP
-        self.document.scrollPoint_((0, max(0, height - self._viewport - offset)))

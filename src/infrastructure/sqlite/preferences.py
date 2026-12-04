@@ -29,6 +29,13 @@ def revoke_muted_deliveries(
         if not isinstance(kinds, list) or not all(isinstance(kind, str) for kind in kinds):
             raise ValueError("알림 종류를 확인하세요.")
         selected = tuple(kind for kind in kinds if isinstance(kind, str))
+        if (
+            selected == ("notion_watch",)
+            and value.notifications_enabled
+            and row["channel"] == "macos"
+            and "macos" in value.channels
+        ):
+            continue
         if not value.permits(row["channel"], selected, groups.get(row["source_key"])):
             connection.execute(
                 """UPDATE notification_deliveries SET revoked=1,

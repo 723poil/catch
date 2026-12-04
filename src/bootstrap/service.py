@@ -86,6 +86,8 @@ def _run_service(action: str) -> None:
                     installed = root
                 else:
                     installed = prepare_runtime(root)
+                    # 이전 개발 설치도 실행기를 중지한 뒤 백업과 스키마 이전을 완료한다.
+                    prepare_state(values)
                     move_active_data(root, installed, values)
             values = application_environment({})
             for definition in definitions(installed):

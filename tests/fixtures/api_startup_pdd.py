@@ -42,7 +42,7 @@ def snapshot(path: Path) -> dict[str, list[tuple[object, ...]]]:
 
 
 def seed(path: Path, now: datetime) -> None:
-    """카테고리 이전·오늘 규칙·기존 알림을 모두 보정할 가상 자료를 만든다."""
+    """기존 수집 설정의 보존과 오늘 규칙·알림 보정을 확인할 가상 자료를 만든다."""
     database = Database(str(path))
     asyncio.run(migrate(database))
     SQLiteWorkSettings(database).initialize(
@@ -148,8 +148,8 @@ def verify(command: str, directory: Path, *, baseline: bool) -> None:
                 wait_ready(process, client)
                 assert client.get("/v1/status", headers={"Authorization": ""}).status_code == 401
                 ready = snapshot(path)
+                assert ready["work_settings"] == before["work_settings"]
                 for name in (
-                    "work_settings",
                     "day_records",
                     "day_record_revisions",
                     "notification_jobs",

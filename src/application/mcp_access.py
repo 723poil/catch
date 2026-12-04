@@ -127,6 +127,4 @@ class McpSettingsService:
 
 def is_mcp_read_route(method: str, path: str) -> bool:
     """stdio 호환 토큰에도 지정한 메서드와 개인 조회 경로만 허용한다."""
-    return (
-        method == "GET" and path in {"/v1/status", "/v1/today", "/v1/day", "/v1/tasks/statuses"}
-    ) or (method == "POST" and path == "/v1/tasks/search")
+    return method == "GET" and path in {"/v1/status", "/v1/day"}

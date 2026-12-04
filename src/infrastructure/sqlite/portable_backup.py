@@ -94,14 +94,15 @@ def validate_portable_database(path: Path) -> int:
         ):
             raise ValueError("기기 접근 권한을 포함한 백업은 불러올 수 없습니다.")
         source.row_factory = sqlite3.Row
-        if read_document(source) is None:
+        # v20부터 근무 기록과 페이지 감시는 이전 업무 설정 문서 없이도 시작한다.
+        if read_document(source) is None and version < 20:
             raise ValueError("서버를 시작하는 데 필요한 업무 설정이 백업에 없습니다.")
         read_settings(source)
         return version
 
 
 def prepare_portable_restore(path: Path) -> None:
-    """검증한 v17·v18 후보에 업무를 보존한 최신 기기 접근 스키마를 추가한다."""
+    """검증한 이전 버전의 백업을 업무 기록과 함께 현재 스키마로 옮긴다."""
     version = validate_portable_database(path)
     if version < SCHEMA_VERSION:
         with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as connection:

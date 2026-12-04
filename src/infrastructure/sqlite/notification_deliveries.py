@@ -205,13 +205,15 @@ def claim_delivery(
     if source_keys is not None:
         if source_keys:
             keys = ",".join("?" for _ in source_keys)
-            scope = f" AND (j.kind='departure' OR j.source_key IN ({keys}))"
+            scope = f" AND (j.kind='departure' OR w.id IS NOT NULL OR j.source_key IN ({keys}))"
             scope_values = tuple(source_keys)
         else:
-            scope = " AND j.kind='departure'"
+            scope = " AND (j.kind='departure' OR w.id IS NOT NULL)"
     row = connection.execute(
-        """SELECT d.id,d.channel,d.kinds,j.source_key,j.title,j.body,j.notion_url FROM notification_deliveries d
-        JOIN notification_jobs j ON j.id=d.job_id
+        """SELECT d.id,d.channel,d.kinds,j.source_key,
+        COALESCE(w.title,j.title) AS title,COALESCE(w.body,j.body) AS body,
+        COALESCE(w.url,j.notion_url) AS notion_url FROM notification_deliveries d
+        JOIN notification_jobs j ON j.id=d.job_id LEFT JOIN notion_watch_inbox w ON w.id=j.id
         WHERE d.state='pending' AND d.revoked=0 AND j.state='delivering' AND j.due_at<=? AND j.expires_at>=?
         AND NOT EXISTS(SELECT 1 FROM notification_deliveries AS other
             JOIN notification_jobs AS previous ON previous.id=other.job_id

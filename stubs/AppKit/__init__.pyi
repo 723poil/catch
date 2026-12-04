@@ -658,6 +658,9 @@ NSLineBreakByTruncatingTail: int
 
 class NSTextFieldCell(NSObject):
     """한 줄 제목의 말줄임 방식이다."""
+    def cellSizeForBounds_(
+        self, bounds: tuple[tuple[float, float], tuple[float, float]]
+    ) -> tuple[float, float]: ...
     def setLineBreakMode_(self, mode: int) -> None: ...
 
 NSEventModifierFlagCommand: int

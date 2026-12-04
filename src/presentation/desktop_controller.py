@@ -1,10 +1,9 @@
 """네이티브 UI와 단일 네트워크 작업자 사이의 상태를 관리한다."""
 
 from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import replace
 
 from src.application.day_ports import DayConflictError, DayInputError
-from src.application.desktop import DayUpdate, DayView, DesktopClient, DesktopSnapshot
+from src.application.desktop import DayUpdate, DayView, DesktopClient
 from src.application.errors import StatusReadError
 
 
@@ -15,49 +14,14 @@ class DesktopController:
         """구체 HTTP 구현 대신 주입한 로컬 연결 계약만 사용한다."""
         self._client = client
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="menubar-api")
-        self._pending: Future[DesktopSnapshot] | Future[DayView] | None = None
+        self._pending: Future[DayView] | None = None
         self._closed = False
-        self.snapshot: DesktopSnapshot | None = None
+        self.snapshot: DayView | None = None
         self.error: str | None = None
         self.connected = False
         self.conflict = False
         self.draft: DayUpdate | None = None
         self.operation = ""
-        self._page_links_update: tuple[int, tuple[str | None, str | None, str | None]] | None = None
-
-    def update_page_links(
-        self, revision: int, pages: tuple[str | None, str | None, str | None]
-    ) -> None:
-        """근무 입력·오류를 건드리지 않고 확정된 이동 주소만 즉시 반영한다."""
-        if self.snapshot is not None and self.snapshot.page_links_revision > revision:
-            return
-        self._page_links_update = (revision, pages)
-        if self.snapshot is not None:
-            # 이 버전은 표시용 덮어쓰기다. 진행 중 조회가 확인해 줄 때까지 유지한다.
-            self.snapshot = replace(
-                self.snapshot,
-                task_page=pages[0],
-                qa_page=pages[1],
-                meeting_page=pages[2],
-                page_links_revision=revision,
-            )
-
-    def _with_page_links(self, snapshot: DesktopSnapshot) -> DesktopSnapshot:
-        """저장 전에 시작한 늦은 조회가 주소를 되돌리지 않게 한다."""
-        update = self._page_links_update
-        if update is None:
-            return snapshot
-        revision, pages = update
-        if snapshot.page_links_revision >= revision:
-            self._page_links_update = None
-            return snapshot
-        return replace(
-            snapshot,
-            task_page=pages[0],
-            qa_page=pages[1],
-            meeting_page=pages[2],
-            page_links_revision=revision,
-        )
 
     @property
     def busy(self) -> bool:
@@ -83,14 +47,6 @@ class DesktopController:
         self._pending = self._executor.submit(self._client.fetch)
         return True
 
-    def set_interval(self, seconds: int) -> bool:
-        """다른 조회·저장과 겹치지 않게 주기 저장을 비동기로 요청한다."""
-        if self.busy or self._closed:
-            return False
-        self.operation = "interval"
-        self._pending = self._executor.submit(self._client.set_interval, seconds)
-        return True
-
     def save(self, update: DayUpdate) -> bool:
         """확인한 날짜·버전과 초안을 유지하고 서버 저장 결과를 기다린다."""
         if not self.can_edit:
@@ -107,14 +63,9 @@ class DesktopController:
             return False
         self._pending = None
         try:
-            result = future.result()
-            if isinstance(result, DayView):
-                if self.snapshot is None:
-                    raise RuntimeError
-                self.snapshot = replace(self.snapshot, day=result)
+            self.snapshot = future.result()
+            if self.operation == "save":
                 self.draft = None
-            else:
-                self.snapshot = self._with_page_links(result)
             self.connected = True
             self.conflict = False
             self.error = None

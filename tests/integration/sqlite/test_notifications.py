@@ -575,12 +575,13 @@ async def test_migrated_rules_compare_existing_rows_with_the_first_new_snapshot(
     ]
     await snapshots.complete_run(await snapshots.begin_run(mapping, stamp), items, stamp)
     await snapshots.complete_run(await snapshots.begin_run(mapping, stamp), items, stamp)
-    queue, _ = build_notifications(
-        AppEnvironment("fixture", database=str(db.path), notion_user_id="me"), settings
+    queue = build_notifications(
+        AppEnvironment("fixture", database=str(db.path), notion_user_id="me")
     )
     assert queue is not None
     records = await db.fetch("SELECT title FROM notification_jobs ORDER BY title")
     assert records == [{"title": name} for name in sorted([assigned.name, changed.name])]
+    assert await queue.claim() == ()
 
 
 async def test_overnight_rules_and_subscription_rescheduling_cancel_pending(

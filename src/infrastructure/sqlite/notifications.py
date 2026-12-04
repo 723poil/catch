@@ -300,6 +300,10 @@ class SQLiteNotifications:
                 job.meeting_source_id,job.meeting_item_id,job.meeting_mapping_hash,job.meeting_start_at,
                 failure.status AS sync_failure_status,failure.mapping_hash AS sync_failure_mapping,
                 job.sync_mapping_hash,delivery.channel,delivery.kinds,
+                EXISTS(SELECT 1 FROM notion_watch_inbox w WHERE w.id=job.id AND w.archived=0
+                    AND (EXISTS(SELECT 1 FROM notion_watch_pages p
+                        WHERE p.id=w.page_id AND p.registration=w.registration)
+                    OR EXISTS(SELECT 1 FROM notion_watch_versions v WHERE v.inbox_id=w.id))) AS watch_current,
                 EXISTS(SELECT 1 FROM sync_runs AS recovery WHERE recovery.source_id=job.sync_source_id
                     AND recovery.status='succeeded' AND recovery.id>job.sync_failure_run_id) AS sync_recovered,
                 event.source_id AS change_source,event.user_key AS change_user,event.mapping_hash AS change_mapping,
@@ -322,6 +326,15 @@ class SQLiteNotifications:
             rules = self._rules_for(connection, row["source_key"])
             facts: dict[str, object] = dict(row)
             preferences = read_preferences(connection, self._channels)
+        if facts["kinds"] == '["notion_watch"]':
+            # 수신 후 등록 해제·재등록, 보관 또는 기기 알림 해제까지 발송 직전에 확인한다.
+            return bool(
+                facts["watch_current"]
+                and facts["channel"] == "macos"
+                and "macos" in self._channels
+                and preferences.notifications_enabled
+                and "macos" in preferences.channels
+            )
         raw_kinds = facts["kinds"]
         if not isinstance(raw_kinds, str):
             return False

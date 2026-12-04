@@ -1,6 +1,7 @@
 """조회 API와 정기 수집을 같은 프로세스에서 감독한다."""
 
 import asyncio
+import logging
 import signal
 import socket
 from collections.abc import Awaitable, Callable, Iterator, Mapping
@@ -10,11 +11,10 @@ from typing import Protocol
 import httpx
 import uvicorn
 
-from src.application.periodic import PeriodicCollector
+from src.application.errors import SnapshotError, SourceReadError
 from src.bootstrap.app_settings import application_environment
 from src.bootstrap.backup_restore import guard_startup
 from src.bootstrap.backup_transaction import pending_restore
-from src.bootstrap.collection_wiring import build_collection
 from src.bootstrap.environment import app_environment, required, sync_interval
 from src.bootstrap.instance import application_directory
 from src.bootstrap.local_listener import local_listener
@@ -24,8 +24,9 @@ from src.bootstrap.storage import require_migrated_database
 from src.bootstrap.wiring import build_api
 from src.bootstrap.work_rules import build_work_rules
 from src.bootstrap.work_settings import load_work_settings
+from src.infrastructure.notion.watch import observe
 from src.infrastructure.sqlite.connection import Database
-from src.infrastructure.sqlite.schedules import SQLiteSchedules
+from src.infrastructure.sqlite.notion_watch import SQLiteWatchStore
 
 
 class ServerControl(Protocol):
@@ -121,6 +122,53 @@ async def wait_for_restore_commit(committed: asyncio.Event, stop: asyncio.Event)
         await asyncio.sleep(0.2)
 
 
+async def watch_pages(
+    stop: asyncio.Event,
+    store: SQLiteWatchStore,
+    client: httpx.AsyncClient,
+    token: str,
+    user_id: str,
+    interval: int,
+    wake: asyncio.Event,
+) -> None:
+    """등록된 페이지별로 조회가 끝난 결과만 기록하고 중단 신호를 기다린다."""
+    logger = logging.getLogger(__name__)
+    while not stop.is_set():
+        wake.clear()
+        try:
+            for page_id in await asyncio.to_thread(store.pages):
+                if stop.is_set():
+                    return
+                checkpoint = await asyncio.to_thread(store.checkpoint, page_id, user_id)
+                if checkpoint is None:
+                    continue
+                try:
+                    events = await observe(client, token, user_id, page_id)
+                    # 네트워크 조회 중 페이지 설정이 바뀌면 오래된 결과를 반영하지 않는다.
+                    await asyncio.to_thread(store.record, page_id, checkpoint, events, user_id)
+                except SourceReadError as error:
+                    logger.warning("Notion 페이지 확인 실패 (%s)", error.code)
+                    if error.code == "rate_limited":
+                        # 원천이 지정한 대기 중에는 새 페이지 등록도 재시도를 앞당기지 않는다.
+                        try:
+                            await asyncio.wait_for(
+                                stop.wait(), timeout=error.retry_after or interval
+                            )
+                        except TimeoutError:
+                            pass
+                        # 제한이 풀리면 다음 등록 페이지도 확인할 기회를 갖는다.
+                        if stop.is_set():
+                            return
+                except httpx.HTTPError:
+                    logger.warning("Notion 페이지 연결 실패")
+        except SnapshotError:
+            logger.warning("Notion 알림 저장소 확인 실패")
+        try:
+            await asyncio.wait_for(wake.wait(), timeout=interval)
+        except TimeoutError:
+            continue
+
+
 async def _run_resident(env: Mapping[str, str]) -> None:
     """준비된 개인 설정과 DB로만 API·수집을 명시적으로 시작한다."""
     env = application_environment(env)
@@ -133,30 +181,21 @@ async def _run_resident(env: Mapping[str, str]) -> None:
     database = Database(path)
     await require_migrated_database(database)
     stop = asyncio.Event()
+    wake = asyncio.Event()
     committed = asyncio.Event() if pending_restore(application_directory()) else None
     # 단독 API와 동일하게 포트 확보 뒤에만 설정·오늘 기록·예약을 보정한다.
     with local_listener(environment.port) as listener:
-        settings = load_work_settings(database, prepare_categories=True)
+        settings = load_work_settings(database)
         rules_service = build_work_rules(settings, database)
-        schedules = SQLiteSchedules(database)
-        sources = settings.active_sources
+        store = SQLiteWatchStore(database)
         async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
-            collector = None
-            if token and sources:
-                await schedules.configure(sources, interval)
-                reader, store = build_collection(
-                    database, client, token, environment.notion_user_id, scheduled=True
-                )
-                collector = PeriodicCollector(sources, reader, store, schedules)
             app = build_api(
                 environment,
                 settings,
                 notion_legacy_token=legacy_token,
+                pages_changed=wake.set,
                 work_rules_service=rules_service,
                 restore_committed=committed.is_set if committed is not None else None,
-                periodic_status=collector.read_status if collector else None,
-                desktop_periodic_status=collector.read_desktop_status if collector else None,
-                update_interval=collector.set_interval if collector else None,
             )
             server = ResidentServer(
                 uvicorn.Config(
@@ -173,6 +212,7 @@ async def _run_resident(env: Mapping[str, str]) -> None:
             def request_stop() -> None:
                 """신호 처리에서 새 수집과 API 요청을 함께 중지한다."""
                 stop.set()
+                wake.set()
                 server.should_exit = True
 
             with ExitStack() as cleanup:
@@ -187,10 +227,18 @@ async def _run_resident(env: Mapping[str, str]) -> None:
                     """시험 기동 중에는 외부 수집을 미루고 확정 후 일반 실행으로 전환한다."""
                     if committed is not None:
                         await wait_for_restore_commit(committed, stop_event)
-                    if collector is None or stop_event.is_set():
+                    if not token or not environment.notion_user_id or stop_event.is_set():
                         await stop_event.wait()
                     else:
-                        await collector.run(stop_event)
+                        await watch_pages(
+                            stop_event,
+                            store,
+                            client,
+                            token,
+                            environment.notion_user_id,
+                            interval,
+                            wake,
+                        )
 
                 await supervise(server, collect_when_ready, stop)
 

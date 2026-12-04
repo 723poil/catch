@@ -6,7 +6,6 @@ from datetime import datetime
 from typing import Protocol, runtime_checkable
 
 from src.application.models import CollectedWork, SyncRun
-from src.application.task_search import TaskSearch
 from src.application.today_models import SourceSnapshot
 from src.domain.models import SourceMapping, WorkItem
 
@@ -96,20 +95,6 @@ class McpQueryReader(Protocol):
         """인증된 조회 결과만 반환하고 원문 오류는 공개하지 않는다."""
         ...
 
-    async def read_today(
-        self, requested_date: str | None = None, event_classification: str | None = None
-    ) -> dict[str, object]:
-        """날짜만 전달하며 사용자·소스·권한을 입력으로 받지 않는다."""
-        ...
-
     async def read_workday(self) -> dict[str, object]:
         """근무 기록·퇴근 예상과 계산 상태만 읽고 수정하지 않는다."""
-        ...
-
-    async def read_task_statuses(self) -> dict[str, object]:
-        """조회 가능한 업무·QA 소스별로 원본 상태 선택지를 반환한다."""
-        ...
-
-    async def search_tasks(self, search: TaskSearch) -> dict[str, object]:
-        """현재 소스·본인 범위에서 검색하며 저장 상태는 바꾸지 않는다."""
         ...
