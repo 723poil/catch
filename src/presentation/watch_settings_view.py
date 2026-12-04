@@ -3,7 +3,6 @@
 import time
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
 from math import ceil
@@ -38,54 +37,14 @@ type Tab = Literal["inbox", "pages"]
 type Rows = tuple[PageRow | InboxRow, ...]
 
 
-@dataclass
-class _Detail:
-    """행 상단 기준으로 측정한 본문 필드와 내용의 높이다."""
-
-    fields: list[tuple[NSTextField, float, float]]
-    height: float
-
-
-def _wrapped(value: str, width: float, *, secondary: bool = False) -> NSTextField:
+def _wrapped(value: str, width: float) -> NSTextField:
     """실제 표시 폭에서 줄바꿈한 높이를 올림해 마지막 줄까지 확보한다."""
     field = NSTextField.wrappingLabelWithString_(value)
     field.setFont_(NSFont.systemFontOfSize_(12))
-    field.setTextColor_(NSColor.secondaryLabelColor() if secondary else NSColor.labelColor())
+    field.setTextColor_(NSColor.labelColor())
     height = ceil(field.cell().cellSizeForBounds_(frame(0, 0, width, 10000))[1])
     field.setFrame_(frame(0, 0, width, height))
     return field
-
-
-def _detail(row: InboxRow, width: float) -> _Detail:
-    """멘션 문맥과 속성별 변경 설명을 실제 내용에 따라 배치한다."""
-    context = row.body.partition("\n")[2].strip()
-    result = _Detail([], 0)
-    if not context:
-        return result
-    lines = context.splitlines()
-    # 예전 알림이나 문장으로 된 설명은 원래 줄바꿈을 그대로 표시한다.
-    if "멘션" in row.title or not any(": " in line for line in lines):
-        field = _wrapped(context, width)
-        result.fields.append((field, 0, 0))
-        result.height = field.frame()[1][1]
-        return result
-    key_width = min(104.0, width * 0.29)
-    for line in lines:
-        key, separator, value = line.partition(": ")
-        if separator and key and value:
-            key_field = _wrapped(key, key_width, secondary=True)
-            value_field = _wrapped(value, width - key_width - 8)
-            result.fields.extend(
-                ((key_field, 0, result.height), (value_field, key_width + 8, result.height))
-            )
-            result.height += max(key_field.frame()[1][1], value_field.frame()[1][1])
-        else:
-            field = _wrapped(line, width, secondary=True)
-            result.fields.append((field, 0, result.height))
-            result.height += field.frame()[1][1]
-        result.height += 3
-    result.height -= 3
-    return result
 
 
 class WatchActions(NSObject):
@@ -343,12 +302,12 @@ class WatchSettingsView:
     def draw(self) -> None:
         """알림 원본과 상태 변경 버튼을 각 행의 실제 식별자에 연결한다."""
         width = self.list_width
-        layout: list[tuple[PageRow | InboxRow, _Detail | None, float]] = []
+        layout: list[tuple[PageRow | InboxRow, NSTextField | None, float]] = []
         for row in self.rows:
             if isinstance(row, InboxRow):
-                detail = _detail(row, width - 56)
+                detail = _wrapped(row.body, width - 56) if row.body else None
                 # 원문 열기와 읽음 전환을 제목 줄에 모아 본문 길이만 높이에 반영한다.
-                layout.append((row, detail, 34 + (detail.height + 5 if detail.height else 0)))
+                layout.append((row, detail, 34 + (detail.frame()[1][1] + 5 if detail else 0)))
             else:
                 layout.append((row, None, 46))
         self.content_height = sum(item[2] for item in layout)
@@ -377,7 +336,6 @@ class WatchSettingsView:
                     divider = NSBox.alloc().initWithFrame_(frame(16, top - 1, width - 32, 1))
                     divider.setBoxType_(NSBoxSeparator)
                     doc.addSubview_(divider)
-                page = row.body.partition("\n")[0]
                 stamp = datetime.fromisoformat(row.occurred_at).astimezone(SEOUL)
                 date_format = (
                     "%H:%M" if stamp.date() == datetime.now(SEOUL).date() else "%m.%d %H:%M"
@@ -393,26 +351,24 @@ class WatchSettingsView:
                 )
                 clock.setAlignment_(2)
                 clock.setToolTip_(stamp.strftime("%Y.%m.%d %H:%M"))
-                label(doc, page, 40, top - 28, width - 176, size=13, bold=not row.read).setToolTip_(
-                    page
-                )
-                image = symbol(doc, "at" if "멘션" in row.title else "doc.text", 14, top - 27)
+                label(
+                    doc, row.title, 40, top - 28, width - 176, size=13, bold=not row.read
+                ).setToolTip_(row.title)
+                image = symbol(doc, "bell", 14, top - 27)
                 image.setToolTip_(row.title)
                 image.setContentTintColor_(
                     NSColor.secondaryLabelColor() if row.read else NSColor.labelColor()
                 )
-                if contents is not None and contents.height:
-                    detail_top = top - 31
-                    for field, x, offset in contents.fields:
-                        fw, fh = field.frame()[1]
-                        field.setFrame_(frame(40 + x, detail_top - offset - fh, fw, fh))
-                        doc.addSubview_(field)
-                # 본문 전체는 원본 열기 영역이며 마지막 줄의 조작 버튼이 그 위에 놓인다.
+                if contents is not None:
+                    fw, fh = contents.frame()[1]
+                    contents.setFrame_(frame(40, top - 31 - fh, fw, fh))
+                    doc.addSubview_(contents)
+                # 알림마다 같은 경로로 원문을 열고 읽음 상태를 변경한다.
                 link = button(doc, "", 0, bottom, width, self.actions, "open:", bordered=False)
                 link.setFrame_(frame(0, bottom, width, row_height))
                 link.setTransparent_(True)
                 link.setTag_(index)
-                link.setAccessibilityLabel_(f"{row.title}, {page} 원본 열기")
+                link.setAccessibilityLabel_(f"{row.title} 원본 열기")
                 link.setToolTip_(row.body)
                 icon_button(
                     doc,
