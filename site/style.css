@@ -83,7 +83,7 @@ nav a:hover, .section-heading a:hover { text-decoration: underline; text-underli
 .settings-info small { color: var(--muted); }
 .settings-info span { margin-top: .5rem; padding: .35rem .65rem; background: #ecebf0; border-radius: .5rem; font-size: .8rem; }
 .demo[open] summary img { filter: invert(1); }
-.demo { position: absolute; right: 4%; top: 0; width: min(75%, calc((clamp(24rem, 32vw, 30rem) - 3.1rem) * .684)); }
+.demo { position: absolute; right: 4%; top: 0; width: min(75%, calc((clamp(24rem, 32vw, 30rem) - 3.1rem) * 1.165)); }
 .demo summary { list-style: none; display: grid; place-items: center; width: 2rem; height: 1.57rem; margin: .14rem 7.9rem .45rem auto; border-radius: .38rem; color: #23324c; }
 .demo[open] summary { background: #57688fb3; color: white; }
 summary::-webkit-details-marker { display: none; }
@@ -107,12 +107,12 @@ summary::-webkit-details-marker { display: none; }
   font-size: 1.06rem; font-weight: 590; transition: background .16s;
 }
 .selector label:hover { background: #e9e9eb; }
-#show-calendar:checked ~ .selector label[for="show-calendar"],
+#show-pages:checked ~ .selector label[for="show-pages"],
 #show-attendance:checked ~ .selector label[for="show-attendance"] { background: #19191b; color: white; }
-#show-calendar:focus-visible ~ .selector label[for="show-calendar"],
+#show-pages:focus-visible ~ .selector label[for="show-pages"],
 #show-attendance:focus-visible ~ .selector label[for="show-attendance"] { outline: 3px solid #427bff; outline-offset: 3px; }
 .showcase figure { display: none; }
-#show-calendar:checked ~ .calendar-pane, #show-attendance:checked ~ .attendance-pane { display: block; }
+#show-pages:checked ~ .pages-pane, #show-attendance:checked ~ .attendance-pane { display: block; }
 .screen, .lightbox-stage { background: #d6e0fe url("assets/glass-wallpaper.webp") center/cover; }
 .screen {
   display: grid; place-items: center; position: relative; width: 100%;
@@ -180,7 +180,7 @@ footer { background: linear-gradient(to bottom, #fff 0%, #eef4fc 100%); }
   .settings-preview { width: 84%; left: 2%; }
   .settings-info img { width: 64px; height: 64px; }
   .menubar { gap: .5rem; padding-inline: .65rem; }
-  .demo { width: min(65%, calc((clamp(18rem, 69vw, 22rem) - 2.6rem) * .684)); }
+  .demo { width: min(82%, calc((clamp(18rem, 69vw, 22rem) - 2.6rem) * 1.165)); }
   .demo summary { margin-right: 6.5rem; }
   .screen { aspect-ratio: 1.4; }
   .tiles { grid-template-columns: 1fr; }
