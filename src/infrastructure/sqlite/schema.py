@@ -5,6 +5,7 @@ import sqlite3
 
 from src.application.errors import SnapshotError
 from src.infrastructure.sqlite.connection import Database
+from src.infrastructure.sqlite.notion_watch import migrate_watch_links
 from src.infrastructure.sqlite.schema_versions import (
     DELIVERIES_TABLE,
     NOTIFICATION_TABLE,
@@ -13,7 +14,7 @@ from src.infrastructure.sqlite.schema_versions import (
     V20_TABLES,
 )
 
-SCHEMA_VERSION = 20
+SCHEMA_VERSION = 21
 
 TABLES = V20_TABLES
 INDEXES = V20_INDEXES
@@ -46,6 +47,8 @@ def _migrate(database: Database) -> None:
         if version is None or version < 20:
             for statement in RETIRE_NOTION_JOBS:
                 connection.execute(statement)
+        if version is None or version < 21:
+            migrate_watch_links(connection)
         # 테이블을 교체하는 이전 단계가 끝난 뒤 현재 테이블에 인덱스를 연결한다.
         for statement in INDEXES:
             connection.execute(statement)

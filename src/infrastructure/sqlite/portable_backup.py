@@ -4,6 +4,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from src.infrastructure.sqlite.notion_watch import migrate_watch_links
 from src.infrastructure.sqlite.runtime_settings import read_settings
 from src.infrastructure.sqlite.schema import INDEXES, SCHEMA_VERSION, TABLES
 from src.infrastructure.sqlite.schema_versions import PORTABLE_SCHEMAS, PORTABLE_UPGRADES
@@ -74,14 +75,14 @@ def validate_portable_database(path: Path) -> int:
                     reference.execute(statement)
                 expected = reference.execute(_SCHEMA_QUERY).fetchall()
             if source.execute(_SCHEMA_QUERY).fetchmany(len(expected) + 1) == expected:
-                break
+                # v21은 자료만 이전하므로 v20과 같은 DDL에서 버전 이력을 대조한다.
+                versions = source.execute(
+                    "SELECT version FROM schema_versions ORDER BY version"
+                ).fetchmany(SCHEMA_VERSION + 1)
+                if versions == [(number,) for number in range(1, version + 1)]:
+                    break
         else:
             raise ValueError("현재 앱에서 불러올 수 없는 DB 스키마입니다.")
-        versions = source.execute("SELECT version FROM schema_versions ORDER BY version").fetchmany(
-            SCHEMA_VERSION + 1
-        )
-        if versions != [(number,) for number in range(1, version + 1)]:
-            raise ValueError("현재 앱에서 불러올 수 없는 DB 버전입니다.")
         if (
             source.execute("PRAGMA integrity_check(1)").fetchone() != ("ok",)
             or source.execute("PRAGMA foreign_key_check").fetchone() is not None
@@ -111,6 +112,8 @@ def prepare_portable_restore(path: Path) -> None:
             for next_version in range(version + 1, SCHEMA_VERSION + 1):
                 for statement in PORTABLE_UPGRADES[next_version]:
                     connection.execute(statement)
+                if next_version == 21:
+                    migrate_watch_links(connection)
                 connection.execute(
                     "INSERT INTO schema_versions(version) VALUES(?)", (next_version,)
                 )

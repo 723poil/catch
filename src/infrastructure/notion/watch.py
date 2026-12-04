@@ -194,6 +194,14 @@ class _Observation:
             else:
                 await self.page(_object(entry, "page"))
 
+    async def database(self, identifier: str) -> None:
+        """등록된 표의 데이터 소스를 페이지와 같은 기준으로 확인한다."""
+        database = _object(
+            await self.api.request(f"/databases/{_segment(identifier)}", None), "database"
+        )
+        for source in array(database.get("data_sources")):
+            await self.source(text(record(source).get("id")))
+
     async def children(self, parent: str, page_url: str, page_title: str) -> None:
         """실제 자식 블록만 따라가고 외부 페이지 링크는 따라가지 않는다."""
         async for raw in self.api.items(f"/blocks/{_segment(parent)}/children"):
@@ -207,11 +215,7 @@ class _Observation:
             url = page_url + "#" + bid.replace("-", "")
             await self.comments(bid, url, page_title)
             if kind == "child_database":
-                database = _object(
-                    await self.api.request(f"/databases/{_segment(bid)}", None), "database"
-                )
-                for source in array(database.get("data_sources")):
-                    await self.source(text(record(source).get("id")))
+                await self.database(bid)
                 continue
             payload = record(block.get(kind))
             edited = text(block.get("last_edited_time"))
@@ -304,6 +308,13 @@ async def observe(
     """모든 페이지와 댓글 조회가 성공한 경우에만 완전한 관측을 반환한다."""
     api = _WatchReadApi(token, client)
     snapshot = _Observation(api, user_id)
-    root = await api.request(f"/pages/{_segment(page_id)}", None)
-    await snapshot.page(_object(root, "page"))
+    try:
+        root = await api.request(f"/pages/{_segment(page_id)}", None)
+    except SourceError as error:
+        # 이전에 연결한 표의 URL도 페이지와 같은 형식의 ID를 사용한다.
+        if error.code not in {"not_found", "request_invalid"}:
+            raise
+        await snapshot.database(page_id)
+    else:
+        await snapshot.page(_object(root, "page"))
     return snapshot.events
