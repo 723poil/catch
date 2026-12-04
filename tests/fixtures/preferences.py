@@ -76,6 +76,12 @@ class WatchFixture:
         """지정한 가상 페이지를 해제한다."""
         self.registered = tuple(page for page in self.registered if page.id != identifier)
 
+    def mark_all_read(self) -> None:
+        """보관함을 제외한 받은 알림을 모두 읽음 처리한다."""
+        if not self.row.archived:
+            self.row = replace(self.row, read=True)
+        self.older_row = replace(self.older_row, read=True)
+
     def update(
         self, identifier: str, *, read: bool | None = None, archived: bool | None = None
     ) -> None:

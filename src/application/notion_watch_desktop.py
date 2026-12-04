@@ -52,6 +52,10 @@ class WatchClient(Protocol):
         """선택한 페이지 감시를 해제한다."""
         ...
 
+    def mark_all_read(self) -> None:
+        """보관함을 제외한 받은 알림을 모두 읽음 처리한다."""
+        ...
+
     def update(
         self, identifier: str, *, read: bool | None = None, archived: bool | None = None
     ) -> None:

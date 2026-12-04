@@ -235,6 +235,13 @@ class SQLiteWatchStore:
                 return items, rows[limit - 1]["id"] if len(rows) > limit else None
         raise ValueError("알림 조회 위치를 확인하세요.")
 
+    def mark_all_read(self) -> None:
+        """보관함을 제외한 받은 알림을 모두 읽음 처리한다."""
+        with self._database.transaction() as connection:
+            connection.execute(
+                "UPDATE notion_watch_inbox SET is_read=1 WHERE archived=0 AND is_read=0"
+            )
+
     def update(self, identifier: str, read: bool | None, archived: bool | None) -> None:
         """지정한 상태만 바꾸고 다른 상태는 그대로 유지한다."""
         with self._database.transaction() as connection:

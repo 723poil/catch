@@ -3,8 +3,10 @@
 import time
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
+from math import ceil
 from typing import Literal
 
 from AppKit import (
@@ -23,6 +25,7 @@ from Foundation import NSObject
 from src.application.notion_links import notion_link
 from src.application.notion_watch_desktop import InboxRow, PageRow, WatchClient
 from src.domain.work_dates import SEOUL
+from src.presentation.calendar_style import box
 from src.presentation.native_views import (
     button,
     card,
@@ -34,6 +37,59 @@ from src.presentation.native_views import (
 
 type Tab = Literal["inbox", "archive", "pages"]
 type Rows = tuple[PageRow | InboxRow, ...]
+
+
+@dataclass
+class _Detail:
+    """행 상단 기준으로 측정한 본문 필드와 인용 영역의 크기다."""
+
+    fields: list[tuple[NSTextField, float, float]]
+    height: float
+    quote: bool
+
+
+def _wrapped(value: str, width: float, *, secondary: bool = False) -> NSTextField:
+    """실제 표시 폭에서 줄바꿈한 높이를 올림해 마지막 줄까지 확보한다."""
+    field = NSTextField.wrappingLabelWithString_(value)
+    field.setFont_(NSFont.systemFontOfSize_(12))
+    field.setTextColor_(NSColor.secondaryLabelColor() if secondary else NSColor.labelColor())
+    height = ceil(field.cell().cellSizeForBounds_(frame(0, 0, width, 10000))[1])
+    field.setFrame_(frame(0, 0, width, height))
+    return field
+
+
+def _detail(row: InboxRow, width: float) -> _Detail:
+    """멘션 문맥과 속성별 변경 설명을 실제 내용에 따라 배치한다."""
+    context = row.body.partition("\n")[2].strip()
+    result = _Detail([], 0, False)
+    if not context:
+        return result
+    result.quote = "멘션" in row.title
+    lines = context.splitlines()
+    # 예전 알림이나 문장으로 된 설명은 원래 줄바꿈을 그대로 표시한다.
+    if result.quote or not any(": " in line for line in lines):
+        inset = 12 if result.quote else 0
+        field = _wrapped(context, width - 2 * inset)
+        result.fields.append((field, inset, 8 if result.quote else 0))
+        result.height = field.frame()[1][1] + (16 if result.quote else 0)
+        return result
+    key_width = min(104.0, width * 0.29)
+    for line in lines:
+        key, separator, value = line.partition(": ")
+        if separator and key and value:
+            key_field = _wrapped(key, key_width, secondary=True)
+            value_field = _wrapped(value, width - key_width - 8)
+            result.fields.extend(
+                ((key_field, 0, result.height), (value_field, key_width + 8, result.height))
+            )
+            result.height += max(key_field.frame()[1][1], value_field.frame()[1][1])
+        else:
+            field = _wrapped(line, width, secondary=True)
+            result.fields.append((field, 0, result.height))
+            result.height += field.frame()[1][1]
+        result.height += 8
+    result.height -= 8
+    return result
 
 
 class WatchActions(NSObject):
@@ -163,17 +219,27 @@ class WatchSettingsView:
             )
         )
         if self.panel:
-            self.scroll.setFrame_(frame(0, 38, self.width, max(1, self.height - 38)))
+            self.scroll.setFrame_(
+                frame(0, self.footer_height, self.width, max(1, self.height - self.footer_height))
+            )
         self.root.setHidden_(False)
         self.load()
 
+    @property
+    def footer_height(self) -> float:
+        """이전 목록이나 오류 안내가 있을 때만 조작 영역의 높이를 확보한다."""
+        error = self.future is None and self.rows and self.status.stringValue()
+        return 38.0 if self.next_cursor or len(self.cursors) > 1 or error else 4.0
+
     def resize_panel(self, height: float) -> None:
         """알림 수에 맞춰 목록 높이를 바꾸고 위쪽 카드의 정렬을 유지한다."""
-        if height == self.height:
+        if height == self.height and self.scroll.frame()[0][1] == self.footer_height:
             return
         self.height = height
         self.root.setFrameSize_((self.width, height))
-        self.scroll.setFrame_(frame(0, 38, self.width, max(1, height - 38)))
+        self.scroll.setFrame_(
+            frame(0, self.footer_height, self.width, max(1, height - self.footer_height))
+        )
         self.empty_icon.setFrame_(frame(14, height / 2 - 9, 18, 18))
         if not self.empty_icon.isHidden():
             self.status.setAlignment_(0)
@@ -282,59 +348,37 @@ class WatchSettingsView:
 
     def draw(self) -> None:
         """알림 원본과 상태 변경 버튼을 각 행의 실제 식별자에 연결한다."""
-        layout: list[tuple[PageRow | InboxRow, NSTextField | None, float]] = []
+        width = self.list_width
+        layout: list[tuple[PageRow | InboxRow, _Detail | None, float]] = []
         for row in self.rows:
-            detail: NSTextField | None = None
-            height = 46.0
             if isinstance(row, InboxRow):
-                context = row.body.partition("\n")[2]
-                height = 62.0
-                if context:
-                    detail = NSTextField.wrappingLabelWithString_(context)
-                    detail.setFont_(NSFont.systemFontOfSize_(12))
-                    # 현재 너비로 실제 줄바꿈 높이를 측정해 모든 변경 내용을 본문에 표시한다.
-                    measured = detail.cell().cellSizeForBounds_(
-                        frame(0, 0, self.list_width - 116, 10000)
-                    )[1]
-                    detail.setFrame_(frame(0, 0, self.list_width - 116, measured))
-                    height += measured + 4
-            layout.append((row, detail, height))
+                detail = _detail(row, width - 32)
+                # 헤더, 사유, 상세 영역, 조작 버튼은 독립된 줄을 차지한다.
+                height = 16.0 + 20 + 8 + 19 + 8 + 26 + 8
+                layout.append((row, detail, height + (8 + detail.height if detail.height else 0)))
+            else:
+                layout.append((row, None, 46))
         self.content_height = sum(item[2] for item in layout)
         height = max(self.scroll.frame()[1][1], self.content_height)
-        doc = NSView.alloc().initWithFrame_(frame(0, 0, self.list_width, height))
+        doc = NSView.alloc().initWithFrame_(frame(0, 0, width, height))
         self.scroll.setDocumentView_(doc)
         top = height
         if self.panel and layout:
-            card(
-                doc,
-                0,
-                height - self.content_height,
-                self.list_width,
-                self.content_height,
-                glass=True,
-            )
-        for index, (row, detail, row_height) in enumerate(layout):
+            card(doc, 0, height - self.content_height, width, self.content_height, glass=True)
+        for index, (row, contents, row_height) in enumerate(layout):
+            bottom = top - row_height
             if isinstance(row, PageRow):
-                card(doc, 0, top - row_height + 3, self.list_width - 4, row_height - 6)
-                label(doc, row.url, 8, top - 30, 407).setToolTip_(row.url)
-                name = "연결 해제"
+                card(doc, 0, bottom + 3, width - 4, row_height - 6)
+                label(doc, row.url, 16, top - 30, width - 152).setToolTip_(row.url)
+                button(doc, "연결 해제", width - 116, top - 35, 104, self.actions, "move:").setTag_(
+                    index
+                )
             else:
                 if index:
-                    divider = NSBox.alloc().initWithFrame_(
-                        frame(44, top - 1, self.list_width - 58, 1)
-                    )
+                    divider = NSBox.alloc().initWithFrame_(frame(16, top - 1, width - 32, 1))
                     divider.setBoxType_(NSBoxSeparator)
                     doc.addSubview_(divider)
-                image = symbol(doc, "at" if "멘션" in row.title else "doc.text", 14, top - 31)
-                if not row.read:
-                    image.setContentTintColor_(NSColor.controlAccentColor())
                 page = row.body.partition("\n")[0]
-                label(
-                    doc, page, 43, top - 30, self.list_width - 170, size=14, bold=not row.read
-                ).setToolTip_(page)
-                label(
-                    doc, row.title, 43, top - 52, self.list_width - 122, size=12, secondary=True
-                ).setToolTip_(row.title)
                 stamp = datetime.fromisoformat(row.occurred_at).astimezone(SEOUL)
                 date_format = (
                     "%H:%M" if stamp.date() == datetime.now(SEOUL).date() else "%m.%d %H:%M"
@@ -342,32 +386,52 @@ class WatchSettingsView:
                 clock = label(
                     doc,
                     stamp.strftime(date_format),
-                    self.list_width - 116,
-                    top - 29,
-                    101,
+                    width - 96,
+                    top - 36,
+                    80,
                     size=11,
                     secondary=True,
                 )
                 clock.setAlignment_(2)
                 clock.setToolTip_(stamp.strftime("%Y.%m.%d %H:%M"))
-                if detail is not None:
-                    detail_height = detail.frame()[1][1]
-                    detail.setFrame_(
-                        frame(43, top - 52 - detail_height, self.list_width - 116, detail_height)
-                    )
-                    doc.addSubview_(detail)
-                # 본문 전체를 하나의 원본 링크로 두고 상태 버튼을 그 위에 배치한다.
-                link = button(
-                    doc,
-                    "",
-                    0,
-                    top - row_height,
-                    self.list_width - 4,
-                    self.actions,
-                    "open:",
-                    bordered=False,
+                label(doc, page, 16, top - 36, width - 120, size=14, bold=not row.read).setToolTip_(
+                    page
                 )
-                link.setFrame_(frame(0, top - row_height, self.list_width - 4, row_height))
+                image = symbol(doc, "at" if "멘션" in row.title else "doc.text", 16, top - 63)
+                if not row.read:
+                    image.setContentTintColor_(NSColor.controlAccentColor())
+                label(
+                    doc, row.title, 43, top - 63, width - 59, size=12, secondary=True
+                ).setToolTip_(row.title)
+                if contents is not None and contents.height:
+                    detail_top = top - 71
+                    if contents.quote:
+                        accent = NSColor.controlAccentColor()
+                        box(
+                            doc,
+                            16,
+                            detail_top - contents.height,
+                            width - 32,
+                            contents.height,
+                            accent.colorWithAlphaComponent_(0.07),
+                            6,
+                        )
+                        box(
+                            doc,
+                            16,
+                            detail_top - contents.height + 4,
+                            2,
+                            contents.height - 8,
+                            accent,
+                            1,
+                        )
+                    for field, x, offset in contents.fields:
+                        fw, fh = field.frame()[1]
+                        field.setFrame_(frame(16 + x, detail_top - offset - fh, fw, fh))
+                        doc.addSubview_(field)
+                # 본문 전체는 원본 열기 영역이며 마지막 줄의 조작 버튼이 그 위에 놓인다.
+                link = button(doc, "", 0, bottom, width, self.actions, "open:", bordered=False)
+                link.setFrame_(frame(0, bottom, width, row_height))
                 link.setTransparent_(True)
                 link.setTag_(index)
                 link.setAccessibilityLabel_(f"{row.title}, {page} 원본 열기")
@@ -376,25 +440,21 @@ class WatchSettingsView:
                     doc,
                     "envelope" if row.read else "envelope.open",
                     "안 읽음으로" if row.read else "읽음으로",
-                    self.list_width - 73,
-                    top - row_height + 5,
+                    width - 84,
+                    bottom + 8,
                     self.actions,
                     "toggle:",
                 ).setTag_(index)
-                name = "복원" if row.archived else "보관"
-            if isinstance(row, PageRow):
-                button(doc, name, 423, top - 30, 104, self.actions, "move:").setTag_(index)
-            else:
                 icon_button(
                     doc,
                     "arrow.uturn.backward" if row.archived else "archivebox",
-                    name,
-                    self.list_width - 40,
-                    top - row_height + 5,
+                    "복원" if row.archived else "보관",
+                    width - 46,
+                    bottom + 8,
                     self.actions,
                     "move:",
                 ).setTag_(index)
-            top -= row_height
+            top = bottom
         doc.scrollPoint_((0, max(0, height - self.scroll.frame()[1][1])))
 
     def add(self) -> None:
@@ -416,6 +476,11 @@ class WatchSettingsView:
             self.open_url(url)
             if not row.read:
                 self.load(partial(self.client.update, row.id, read=True))
+
+    def mark_all_read(self) -> None:
+        """받은 알림을 일괄 처리하고 현재 페이지에서 확정 결과를 읽는다."""
+        if self.tab == "inbox":
+            self.load(self.client.mark_all_read)
 
     def toggle_read(self, index: int) -> None:
         """선택한 알림의 읽음 상태를 전환한다."""

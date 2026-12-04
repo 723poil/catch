@@ -46,6 +46,10 @@ class WatchInbox(Protocol):
         """최신순으로 알림 한 페이지와 다음 조회 위치를 읽는다."""
         ...
 
+    def mark_all_read(self) -> None:
+        """보관함을 제외한 받은 알림을 모두 읽음 처리한다."""
+        ...
+
     def update(self, identifier: str, read: bool | None, archived: bool | None) -> None:
         """선택한 알림의 읽음 여부와 보관 여부를 수정한다."""
         ...

@@ -81,6 +81,13 @@ def create_watch_router(
             raise HTTPException(422, detail="알림 조회 위치를 확인하세요.") from None
         return {"items": items, "next": cursor} if cursor else {"items": items}
 
+    @router.post("/inbox/mark-all-read")
+    def mark_all_read() -> dict[str, bool]:
+        """아직 읽지 않은 받은 알림을 한 번에 정리한다."""
+        with _storage_errors():
+            store.mark_all_read()
+        return {"saved": True}
+
     @router.patch("/inbox/{identifier}")
     async def update(identifier: str, request: Request) -> dict[str, bool]:
         """제공한 상태만 수정해 다른 상태가 초기화되지 않게 한다."""

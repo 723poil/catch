@@ -98,6 +98,14 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         assert window.root.window() == app._panel._window
         assert window.root.frame()[0][1] + window.root.frame()[1][1] <= app.inbox_tabs.frame()[0][1]
         assert window.rows == (watch.row,)
+        assert app._tab_buttons[0].state() and "선택됨" in app._tab_buttons[0].accessibilityLabel()
+        assert not app.read_all_button.isHidden()
+        app.read_all_button.performClick_(None)
+        settle()
+        assert watch.row.read and app.read_all_button.isHidden()
+        window.toggle_read(0)
+        settle()
+        assert not watch.row.read and not app.read_all_button.isHidden()
         from AppKit import NSTextField
 
         # 여러 속성의 문맥은 도움말을 열지 않고도 두 줄 이상으로 읽힌다.
@@ -125,10 +133,10 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         window.move(0)
         settle()
         assert not window.rows and watch.row.archived
-        app.inbox_tabs.setSelectedSegment_(1)
-        app._callbacks.inboxTab_(app.inbox_tabs)
+        app._tab_buttons[1].performClick_(None)
         settle()
         assert window.rows == (watch.row,)
+        assert app._tab_buttons[1].state() and app.read_all_button.isHidden()
         window.move(0)
         settle()
         assert not watch.row.archived

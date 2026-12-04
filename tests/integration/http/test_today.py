@@ -45,7 +45,8 @@ async def test_watch_inbox_survives_page_removal(tmp_path: Path) -> None:
         assert item["title"] == event.title and item["read"] is False
         path = prefix + "/inbox/" + item["id"]
         assert (await client.patch(path, json={"read": "true"})).status_code == 422
-        assert (await client.patch(path, json={"read": True})).is_success
+        assert (await client.post(prefix + "/inbox/mark-all-read")).is_success
+        assert (await client.get(prefix + "/inbox")).json()["items"][0]["read"] is True
         assert (await client.patch(path, json={"archived": True})).is_success
         assert (await client.get(prefix + "/inbox")).json() == {"items": []}
         (archived,) = (await client.get(prefix + "/inbox", params={"archived": True})).json()[

@@ -102,6 +102,10 @@ class NotionWatchApi:
         """선택한 페이지의 감시를 해제한다."""
         self._request("DELETE", "pages/" + quote(identifier, safe=""))
 
+    def mark_all_read(self) -> None:
+        """보관함을 제외한 받은 알림을 모두 읽음 처리한다."""
+        self._request("POST", "inbox/mark-all-read")
+
     def update(
         self, identifier: str, *, read: bool | None = None, archived: bool | None = None
     ) -> None:
