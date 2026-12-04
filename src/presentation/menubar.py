@@ -411,14 +411,24 @@ class MenuBarApp:
         )
         self.read_all_button.setFont_(NSFont.systemFontOfSize_(12))
         width = math.ceil(self.read_all_button.fittingSize()[0])
-        self.read_all_button.setFrame_(frame(POPOVER_WIDTH - 62 - width, 3, width, 25))
+        self.read_all_button.setFrame_(frame(95, 3, width, 25))
         self.read_all_button.setContentTintColor_(NSColor.secondaryLabelColor())
         self.read_all_button.setRefusesFirstResponder_(False)
         self.read_all_button.setAccessibilityLabel_("알림함의 모든 알림을 읽음으로 표시")
         self.read_all_button.setHidden_(True)
-        self._interval_label = label(self.inbox_header, "수집 주기", 120, 5, 60, size=11)
+        # 선택기는 헤더 오른쪽에 붙이고 레이블은 선택값의 글자 높이에 맞춘다.
+        selector_width = 92
+        selector_x = self.inbox_header.frame()[1][0] - selector_width
+        self._interval_label = label(
+            self.inbox_header, "수집 주기", selector_x - 65, 8, 60, size=12
+        )
+        self._interval_label.setAlignment_(NSTextAlignmentRight)
         self._interval = self._selector(
-            178, 0, 92, [f"{minutes}분" for minutes in INTERVAL_MINUTES], parent=self.inbox_header
+            selector_x,
+            0,
+            selector_width,
+            [f"{minutes}분" for minutes in INTERVAL_MINUTES],
+            parent=self.inbox_header,
         )
         self._interval.setAction_("interval:")
         self._interval.setAccessibilityLabel_("알림 수집 주기")
