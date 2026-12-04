@@ -3,7 +3,8 @@
 from dataclasses import replace
 from datetime import datetime
 
-from src.application.desktop import CollectionView, DayUpdate, DayView, DesktopSnapshot, MenuEntry
+from src.application.desktop import DayUpdate, DayView
+from src.application.notion_watch_desktop import InboxPage, InboxRow, PageRow
 from src.domain.daily_work import LeaveType
 from src.domain.preferences import Preferences
 from src.domain.work_dates import SEOUL
@@ -19,45 +20,74 @@ def enable_notifications(database: Database, *kinds: str) -> None:
 
 
 class PreferencesDesktopFixture:
-    """출근 입력과 수집 주기 변경을 메모리에만 반영한다."""
+    """출근 입력을 메모리에만 반영한다."""
 
     def __init__(self) -> None:
-        """가짜 제목과 고정 순서를 가진 여러 영역을 준비한다."""
+        """개인 자료가 없는 근무 기록을 준비한다."""
         day = datetime.now(SEOUL).date().isoformat()
-        self.snapshot = DesktopSnapshot(
-            DayView(
-                DayUpdate(day, 0, None, LeaveType.NONE, ""), None, "unrecorded", None, 0, False, ()
-            ),
-            CollectionView(False, False, 0, 0, None, None),
-            (
-                MenuEntry("나 · 정산 검토", "진행 중", None, "진행 중", "2026.11.20"),
-                MenuEntry("가 · 배포 확인", "대기", None, "대기", "2026.11.18"),
-            ),
-            (MenuEntry("가상 회의", "10:00", None),),
-            (),
-            (2, 1, 0),
-            False,
-            (),
-            qa=tuple(
-                MenuEntry(f"가상 QA {index:02d}", "대기", None, "대기", round_name="2차")
-                for index in range(20)
-            ),
-            qa_count=20,
+        self.snapshot = DayView(
+            DayUpdate(day, 0, None, LeaveType.NONE, ""), None, "unrecorded", None, 0, False, ()
         )
 
-    def fetch(self) -> DesktopSnapshot:
-        """현재 가상 화면 자료를 반환한다."""
-        return self.snapshot
-
-    def set_interval(self, seconds: int) -> DesktopSnapshot:
-        """설정 선택을 가상 수집 상태에만 반영한다."""
-        self.snapshot = replace(
-            self.snapshot, collection=replace(self.snapshot.collection, interval_seconds=seconds)
-        )
+    def fetch(self) -> DayView:
+        """현재 가상 근무 기록을 반환한다."""
         return self.snapshot
 
     def save(self, update: DayUpdate) -> DayView:
         """가상 근무 버전만 올리고 운영 기록은 읽지 않는다."""
-        day = replace(self.snapshot.day, update=replace(update, revision=update.revision + 1))
-        self.snapshot = replace(self.snapshot, day=day)
-        return day
+        self.snapshot = replace(self.snapshot, update=replace(update, revision=update.revision + 1))
+        return self.snapshot
+
+
+class WatchFixture:
+    """가상 변경 알림과 감시 주소만 메모리에 보관한다."""
+
+    def __init__(self) -> None:
+        """사용자 식별 정보가 없는 합성 페이지를 준비한다."""
+        self.url = "https://app.notion.com/p/" + "1" * 32
+        self.row = InboxRow(
+            "change",
+            "나를 멘션함",
+            "가상 페이지\n제목이 바뀌었습니다.\n상태가 바뀌었습니다.",
+            self.url,
+            "2026-11-16T09:00:00+09:00",
+            False,
+            False,
+        )
+        self.registered: tuple[PageRow, ...] = ()
+        self.older_row = replace(self.row, id="older")
+
+    def pages(self) -> tuple[PageRow, ...]:
+        """가상 등록 목록을 읽는다."""
+        return self.registered
+
+    def inbox(self, archived: bool, before: str | None = None) -> InboxPage:
+        """현재 보관 선택에 해당하는 알림을 반환한다."""
+        if before == "older" and not archived:
+            return InboxPage((self.older_row,), None)
+        rows = (self.row,) if not archived or self.row.archived else ()
+        return InboxPage(rows, None if archived else "older")
+
+    def add(self, url: str) -> None:
+        """가상 페이지를 추가한다."""
+        self.registered = (PageRow("page", url),)
+
+    def remove(self, identifier: str) -> None:
+        """지정한 가상 페이지를 해제한다."""
+        self.registered = tuple(page for page in self.registered if page.id != identifier)
+
+    def mark_all_read(self) -> None:
+        """기존 보관 상태를 유지하며 모든 알림을 읽음 처리한다."""
+        self.row = replace(self.row, read=True)
+        self.older_row = replace(self.older_row, read=True)
+
+    def update(
+        self, identifier: str, *, read: bool | None = None, archived: bool | None = None
+    ) -> None:
+        """요청한 가상 행의 상태만 바꾼다."""
+        assert identifier == self.row.id
+        self.row = replace(
+            self.row,
+            read=self.row.read if read is None else read,
+            archived=self.row.archived if archived is None else archived,
+        )

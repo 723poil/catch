@@ -10,6 +10,7 @@ from src.domain.notification_timing import departure_minutes
 from src.domain.source_alerts import is_source_alert_kind
 
 SECTIONS = ("work", "calendar")
+INBOX_FIELDS = ("title", "body", "time")
 LEGACY_SECTIONS = ("tasks", "qa", "meetings")
 NOTIFICATION_TYPES = (
     "calendar",
@@ -52,6 +53,7 @@ class Preferences:
     calendar: CalendarPreferences = CalendarPreferences()
     muted_source_notifications: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     departure_display: DepartureDisplay = "time"
+    inbox_fields: tuple[str, ...] = INBOX_FIELDS
 
     @property
     def departure_offsets(self) -> tuple[int, ...]:

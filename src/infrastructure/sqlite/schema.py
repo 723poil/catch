@@ -8,14 +8,16 @@ from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.schema_versions import (
     DELIVERIES_TABLE,
     NOTIFICATION_TABLE,
-    V17_INDEXES,
-    V19_TABLES,
+    RETIRE_NOTION_JOBS,
+    V20_INDEXES,
+    V20_TABLES,
 )
+from src.infrastructure.sqlite.watch_page_registry import migrate_watch_links
 
-SCHEMA_VERSION = 19
+SCHEMA_VERSION = 21
 
-TABLES = V19_TABLES
-INDEXES = V17_INDEXES
+TABLES = V20_TABLES
+INDEXES = V20_INDEXES
 
 
 async def migrate(database: Database) -> None:
@@ -31,6 +33,7 @@ def _migrate(database: Database) -> None:
         has_versions = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_versions'"
         ).fetchone()
+        version = None
         if has_versions is not None:
             version = connection.execute("SELECT MAX(version) FROM schema_versions").fetchone()[0]
             if version is not None and version > SCHEMA_VERSION:
@@ -41,12 +44,17 @@ def _migrate(database: Database) -> None:
         upgrade_sync_schedules(connection)
         upgrade_notification_deliveries(connection)
         upgrade_source_alert_jobs(connection)
+        if version is None or version < 20:
+            for statement in RETIRE_NOTION_JOBS:
+                connection.execute(statement)
+        if version is None or version < 21:
+            migrate_watch_links(connection)
         # 테이블을 교체하는 이전 단계가 끝난 뒤 현재 테이블에 인덱스를 연결한다.
         for statement in INDEXES:
             connection.execute(statement)
         connection.executemany(
             "INSERT INTO schema_versions(version) VALUES(?) ON CONFLICT DO NOTHING",
-            ((version,) for version in range(1, SCHEMA_VERSION + 1)),
+            ((number,) for number in range(1, SCHEMA_VERSION + 1)),
         )
 
 

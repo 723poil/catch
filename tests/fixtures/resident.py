@@ -13,16 +13,26 @@ import httpx
 
 from src.bootstrap import instance
 from src.bootstrap.cli import main
-from tests.fixtures.notion import task_schema
 
 
 async def respond(request: httpx.Request) -> httpx.Response:
     """Notion 외부 통신을 차단하고 성공·종료 중 취소를 재현한다."""
     assert request.url.host == "api.notion.com"
     if os.environ.get("FAKE_SLOW_SOURCE") == "1":
+        (Path(os.environ["DATABASE_PATH"]).parent / "pending-request").touch()
         await asyncio.sleep(3600)
-    if request.method == "GET" and request.url.path.startswith("/v1/data_sources/"):
-        return httpx.Response(200, json=task_schema())
+    if request.url.path.startswith("/v1/pages/"):
+        page_id = request.url.path.rsplit("/", 1)[-1]
+        return httpx.Response(
+            200,
+            json={
+                "object": "page",
+                "id": page_id,
+                "url": f"https://app.notion.com/p/{page_id}",
+                "last_edited_time": "2026-12-01T00:00:00Z",
+                "properties": {},
+            },
+        )
     return httpx.Response(
         200, json={"object": "list", "results": [], "has_more": False, "next_cursor": None}
     )
@@ -59,7 +69,9 @@ def start() -> None:
 
             isolated.enter_context(patch.object(MacKeychain, "read", return_value=None))
         # 수집기가 만드는 외부 연결만 가상화하고 MCP의 내부 루프백 연결은 그대로 둔다.
-        isolated.enter_context(patch("src.bootstrap.resident.httpx", AsyncClient=FakeClient))
+        isolated.enter_context(
+            patch("src.bootstrap.resident.httpx", AsyncClient=FakeClient, HTTPError=httpx.HTTPError)
+        )
         if instant := os.environ.get("FAKE_NOW"):
             from src.bootstrap import work_rules
             from src.infrastructure.sqlite.day_records import SQLiteDayStore

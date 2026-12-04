@@ -16,6 +16,7 @@ from src.presentation.native_views import (
     button,
     card,
     card_height,
+    card_title,
     form_dividers,
     form_row_y,
     frame,
@@ -23,7 +24,7 @@ from src.presentation.native_views import (
 )
 from src.presentation.notion_credentials_view import TOKEN_HEIGHT, TOKEN_TOP
 from src.presentation.notion_page_links_controller import NotionPageLinksController
-from src.presentation.runtime_settings_form import card_title, form_field, row_caption
+from src.presentation.runtime_settings_form import form_field, row_caption
 from src.presentation.source_help import SourceHelpLabel
 
 # 링크 카드는 토큰 카드 바로 아래에 온다.

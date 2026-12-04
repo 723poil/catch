@@ -5,14 +5,16 @@ from enum import Enum
 from typing import Protocol
 
 from AppKit import (
+    NSBackgroundStyleNormal,
+    NSBezierPath,
     NSColor,
     NSNoBorder,
     NSScrollView,
     NSTableCellView,
     NSTableColumn,
+    NSTableRowView,
     NSTableView,
-    NSTableViewSelectionHighlightStyleSourceList,
-    NSTableViewStyleSourceList,
+    NSTableViewStylePlain,
     NSView,
 )
 from Foundation import NSIndexSet, NSObject
@@ -26,9 +28,8 @@ class SettingsPage(Enum):
     ABOUT = ("앱 정보", "info.circle")
     SCREEN = ("화면", "rectangle.grid.1x2")
     NOTIFICATIONS = ("알림", "bell")
+    WATCH = ("노션 연결", "doc.on.doc")
     WORK_RULES = ("근무 규칙", "clock")
-    CATEGORIES = ("카테고리", "tag")
-    SOURCES = ("수집 소스", "square.stack")
     BACKUP = ("데이터 백업", "externaldrive")
     NOTION = ("Notion", "person.crop.square", True)
     SLACK = ("Slack", "bubble.left.and.bubble.right", True)
@@ -41,11 +42,30 @@ class SettingsPage(Enum):
         self.integration = integration
 
 
+NOTIFICATION_CHILDREN = (SettingsPage.WATCH,)
+
+
 class SidebarPage(Protocol):
     """기본 사이드바 셀에 필요한 페이지 이름과 시스템 심볼이다."""
 
     title: str
     icon: str
+
+
+class SidebarRow(NSTableRowView):
+    """시스템의 밝고 어두운 외관에 따라 단색 선택 배경을 그린다."""
+
+    def interiorBackgroundStyle(self) -> int:
+        """선택된 항목에서도 본문과 같은 글자색을 유지한다."""
+        return NSBackgroundStyleNormal
+
+    def drawSelectionInRect_(self, rect: tuple[tuple[float, float], tuple[float, float]]) -> None:
+        """고양이 아이콘의 명암에 맞춰 현재 행만 강조한다."""
+        width, height = self.bounds()[1]
+        NSColor.labelColor().colorWithAlphaComponent_(0.12).setFill()
+        NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            frame(2, 1, width - 4, height - 2), 6, 6
+        ).fill()
 
 
 class SidebarCell(NSTableCellView):
@@ -65,6 +85,10 @@ class SidebarActions(NSObject):
         """사용 가능한 설정 페이지 수를 반환한다."""
         return len(self.owner.rows)
 
+    def tableView_rowViewForRow_(self, table: NSTableView, row: int) -> NSTableRowView:
+        """기본 키보드 탐색을 유지하고 선택 표시를 단색으로 통일한다."""
+        return SidebarRow.alloc().initWithFrame_(frame(0, 0, table.bounds()[1][0], 34))
+
     def tableView_viewForTableColumn_row_(
         self, table: NSTableView, column: NSTableColumn | None, row: int
     ) -> NSView | None:
@@ -78,8 +102,11 @@ class SidebarActions(NSObject):
             cell.setTextField_(text)
             return cell
         cell = SidebarCell.alloc().initWithFrame_(frame(0, 0, 124, 34))
-        image = symbol(cell, item.icon, 8, 7.5)
-        text = label(cell, item.title, 34, 7, 76, size=13)
+        # 알림을 받을 페이지 설정은 알림 아래에 들여써 표시한다.
+        nested = isinstance(item, SettingsPage) and item in NOTIFICATION_CHILDREN
+        inset = 8 if nested else 0
+        image = symbol(cell, item.icon, 8 + inset, 7.5)
+        text = label(cell, item.title, 34 + inset, 7, 76 - inset, size=13)
         cell.setImageView_(image)
         cell.setTextField_(text)
         return cell
@@ -124,7 +151,8 @@ class NavigationSidebar:
         self._scroll = NSScrollView.alloc().initWithFrame_(frame(8, y, 132, height))
         self._scroll.setDrawsBackground_(False)
         self._scroll.setBorderType_(NSNoBorder)
-        self._scroll.setHasVerticalScroller_(False)
+        self._scroll.setHasVerticalScroller_(True)
+        self._scroll.setAutohidesScrollers_(True)
         self._scroll.setHasHorizontalScroller_(False)
         self.view = NSTableView.alloc().initWithFrame_(
             frame(0, 0, 132, sum(24 if isinstance(row, str) else 34 for row in self.rows))
@@ -133,9 +161,8 @@ class NavigationSidebar:
         column.setWidth_(112)
         self.view.addTableColumn_(column)
         self.view.setHeaderView_(None)
-        self.view.setStyle_(NSTableViewStyleSourceList)
+        self.view.setStyle_(NSTableViewStylePlain)
         self.view.setBackgroundColor_(NSColor.clearColor())
-        self.view.setSelectionHighlightStyle_(NSTableViewSelectionHighlightStyleSourceList)
         self.view.setRowHeight_(34)
         self.view.setIntercellSpacing_((0, 0))
         self.view.setAllowsMultipleSelection_(False)
@@ -168,10 +195,16 @@ class PreferencesSidebar(NavigationSidebar):
     ) -> None:
         """활성화된 기능만 업무 설정과 연동 순서로 배치한다."""
 
-        primary = tuple(page for page in SettingsPage if page in pages and not page.integration)
+        primary: list[SettingsPage] = []
+        for page in SettingsPage:
+            if page not in pages or page.integration or page in NOTIFICATION_CHILDREN:
+                continue
+            primary.append(page)
+            if page == SettingsPage.NOTIFICATIONS:
+                primary.extend(child for child in NOTIFICATION_CHILDREN if child in pages)
         integrations = tuple(page for page in SettingsPage if page in pages and page.integration)
         rows: tuple[SettingsPage | str, ...] = (
-            (*primary, "연동", *integrations) if integrations else primary
+            (*primary, "연동", *integrations) if integrations else tuple(primary)
         )
 
         def selected(index: int) -> None:

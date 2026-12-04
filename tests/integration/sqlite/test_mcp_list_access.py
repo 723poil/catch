@@ -18,7 +18,7 @@ from src.infrastructure.sqlite.portable_backup import (
     preserve_device_access,
     validate_portable_database,
 )
-from src.infrastructure.sqlite.schema import migrate
+from src.infrastructure.sqlite.schema import SCHEMA_VERSION, migrate
 from src.infrastructure.sqlite.work_reader import SQLiteWorkReader
 from src.infrastructure.sqlite.work_settings import SQLiteWorkSettings
 from tests.fixtures.mcp_lists import prepare
@@ -77,7 +77,7 @@ async def test_portable_backup_excludes_grants_and_restores_current_revocation(
     )
     portable = tmp_path / "portable.sqlite3"
     build_portable_database(database.path, portable)
-    assert validate_portable_database(portable) == 19
+    assert validate_portable_database(portable) == SCHEMA_VERSION
     from src.infrastructure.sqlite.connection import Database
 
     assert await Database(str(portable)).fetch("SELECT * FROM mcp_list_tokens") == []
@@ -90,7 +90,7 @@ async def test_portable_backup_excludes_grants_and_restores_current_revocation(
     assert len(await Database(str(portable)).fetch("SELECT * FROM item_snapshots")) == 9
 
 
-@pytest.mark.parametrize("old_version", [17, 18])
+@pytest.mark.parametrize("old_version", [17, 18, 19])
 async def test_old_backups_gain_empty_list_access_without_data_loss(
     tmp_path: Path, old_version: int
 ) -> None:
@@ -98,14 +98,21 @@ async def test_old_backups_gain_empty_list_access_without_data_loss(
     database, _ = await prepare(tmp_path / "old.sqlite3")
     SQLiteWorkSettings(database).initialize(empty_work_settings())
     with database.transaction() as connection:
-        connection.execute("DROP TABLE mcp_list_tokens")
-        connection.execute("DELETE FROM schema_versions WHERE version>18")
+        # 구버전 백업은 버전 행과 실제 테이블 구성이 함께 일치해야 한다.
+        connection.execute("DROP TABLE notion_watch_versions")
+        connection.execute("DROP TABLE notion_watch_pages")
+        connection.execute("DROP TABLE notion_watch_inbox")
+        connection.execute("DELETE FROM schema_versions WHERE version>?", (old_version,))
+        if old_version < 19:
+            connection.execute("DROP TABLE mcp_list_tokens")
         if old_version == 17:
             connection.execute("DROP TABLE source_status_options")
-            connection.execute("DELETE FROM schema_versions WHERE version=18")
+
     assert validate_portable_database(database.path) == old_version
     prepare_portable_restore(database.path)
-    assert validate_portable_database(database.path) == 19
+    assert validate_portable_database(database.path) == SCHEMA_VERSION
+    assert await database.fetch("SELECT * FROM notion_watch_inbox") == []
+    assert await database.fetch("SELECT * FROM notion_watch_pages") == []
     assert await database.fetch("SELECT * FROM mcp_list_tokens") == []
     assert len(await database.fetch("SELECT * FROM item_snapshots")) == 9
     await migrate(database)

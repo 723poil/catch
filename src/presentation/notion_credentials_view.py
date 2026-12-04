@@ -18,20 +18,18 @@ from src.presentation.native_views import (
     CARD_WIDTH,
     FORM_CONTROL_X,
     button,
-    card,
     card_height,
     form_control_y,
-    form_dividers,
     form_row_y,
     frame,
+    row_label,
+    settings_card,
 )
 from src.presentation.notion_credentials_controller import NotionCredentialsController
 from src.presentation.runtime_settings_form import (
     ACCOUNT_HEIGHT,
     FIELD_HEIGHT,
     PAGE_TOP,
-    card_title,
-    row_label,
 )
 from src.presentation.settings_badge import SettingsBadge
 
@@ -55,13 +53,7 @@ class NotionCredentialsView:
         self.controller = controller
         self._clear_generation = -1
         height = TOKEN_HEIGHT
-        section = NSView.alloc().initWithFrame_(
-            frame(CARD_PADDING, document.frame()[1][1] - TOKEN_TOP - height, CARD_WIDTH, height)
-        )
-        document.addSubview_(section)
-        card(section, 0, 0, CARD_WIDTH, height)
-        form_dividers(section, height, 2)
-        card_title(section, "연결 토큰", height)
+        section = settings_card(document, "연결 토큰", 2, top=document.frame()[1][1] - TOKEN_TOP)
 
         # 첫 줄: 새 토큰 입력과 바로 옆 저장. 입력칸은 버튼 테두리 앞 8pt에서 끝난다.
         row = form_row_y(height, 0)

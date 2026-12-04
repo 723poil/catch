@@ -29,6 +29,13 @@ def revoke_muted_deliveries(
         if not isinstance(kinds, list) or not all(isinstance(kind, str) for kind in kinds):
             raise ValueError("알림 종류를 확인하세요.")
         selected = tuple(kind for kind in kinds if isinstance(kind, str))
+        if (
+            selected == ("notion_watch",)
+            and value.notifications_enabled
+            and row["channel"] == "macos"
+            and "macos" in value.channels
+        ):
+            continue
         if not value.permits(row["channel"], selected, groups.get(row["source_key"])):
             connection.execute(
                 """UPDATE notification_deliveries SET revoked=1,
@@ -70,7 +77,14 @@ class SQLitePreferences:
                 conflict = True
             else:
                 write_preferences(connection, saved)
-                revoke_muted_deliveries(connection, saved, self._notification_groups)
+                # 표시 항목·순서 저장은 전달 실행권과 기존 알림에 영향을 주지 않는다.
+                if (
+                    current.notifications_enabled != saved.notifications_enabled
+                    or current.channels != saved.channels
+                    or current.notification_types != saved.notification_types
+                    or current.muted_source_notifications != saved.muted_source_notifications
+                ):
+                    revoke_muted_deliveries(connection, saved, self._notification_groups)
                 if current.departure_offsets != saved.departure_offsets:
                     reschedule_today_departure(connection, self._departure_policy)
         if conflict:

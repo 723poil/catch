@@ -1,8 +1,8 @@
 """macOS 표현과 무관한 메뉴바 조회·수정 값과 연결 계약이다."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Protocol
+from typing import Protocol
 
 from src.application.date_inputs import parse_day
 from src.domain.daily_work import (
@@ -69,68 +69,11 @@ class MenuEntry:
     parent_label: str | None = None
 
 
-@dataclass(frozen=True)
-class CollectionView:
-    """수집 집계와 메뉴바의 표시명 조회에 쓰는 활성 소스 키다."""
-
-    enabled: bool
-    running: bool
-    succeeded: int
-    failed: int
-    next_at: datetime | None
-    last_success: datetime | None
-    interval_seconds: int | None = None
-    retrying: int = 0
-    retry_attempt: int = 0
-    active_source_id: str | None = field(default=None, repr=False)
-
-
-@dataclass(frozen=True)
-class DesktopArea:
-    """독립 소스의 미리보기와 잘리기 전 개수다."""
-
-    entries: tuple[MenuEntry, ...]
-    count: int
-
-
-@dataclass(frozen=True)
-class DesktopSnapshot:
-    """날짜를 맞춰 읽은 근무·수집·Notion 표시값이다."""
-
-    day: DayView
-    collection: CollectionView
-    tasks: tuple[MenuEntry, ...]
-    meetings: tuple[MenuEntry, ...]
-    leaves: tuple[MenuEntry, ...]
-    counts: tuple[int, int, int]
-    stale: bool
-    warnings: tuple[str, ...]
-    work_error: bool = False
-    task_page: str | None = None
-    meeting_page: str | None = None
-    freshness_reasons: tuple[str, ...] = ()
-    qa: tuple[MenuEntry, ...] = ()
-    qa_count: int = 0
-    qa_page: str | None = None
-    page_links_revision: int = 0
-    other_events: tuple[MenuEntry, ...] = ()
-    source_areas: dict[str, DesktopArea] = field(default_factory=dict)
-    category_areas: dict[str, DesktopArea] = field(default_factory=dict)
-
-    def board_page(self, section: Literal["tasks", "qa", "meetings"]) -> str | None:
-        """세 영역의 보드 선택을 같은 매핑으로 처리한다."""
-        return {"tasks": self.task_page, "qa": self.qa_page, "meetings": self.meeting_page}[section]
-
-
 class DesktopClient(Protocol):
     """UI는 로컬 HTTP 구현을 알지 않고 조회·수정만 요청한다."""
 
-    def fetch(self) -> DesktopSnapshot:
+    def fetch(self) -> DayView:
         """로컬 서버의 확정된 상태를 읽는다."""
-        ...
-
-    def set_interval(self, seconds: int) -> DesktopSnapshot:
-        """수집 주기를 저장한 뒤 확정 상태를 다시 읽는다."""
         ...
 
     def save(self, update: DayUpdate) -> DayView:

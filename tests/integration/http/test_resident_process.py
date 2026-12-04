@@ -15,8 +15,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from src.infrastructure.sqlite.connection import Database
+from src.infrastructure.sqlite.notion_watch import SQLiteWatchStore
 from src.infrastructure.sqlite.schema import migrate
-from src.infrastructure.sqlite.work_settings import SQLiteWorkSettings
 
 TOKEN = "fake-process-test-token-" * 3
 
@@ -41,9 +41,8 @@ def wait_status(
         assert process.poll() is None, "상주 프로세스가 조기 종료했습니다."
         try:
             status = read_status(port)
-            periodic = status.get("periodicSync")
-            if isinstance(periodic, dict) and predicate(periodic):
-                return periodic
+            if status.get("phase") == "notion_watch" and predicate(status):
+                return status
         except (urllib.error.URLError, ConnectionError, TimeoutError):
             pass
         time.sleep(0.02)
@@ -61,20 +60,8 @@ def test_run_process_restart_shutdown_and_port_conflict(tmp_path: Path) -> None:
     database = tmp_path / "work.sqlite3"
     store = Database(str(database))
     asyncio.run(migrate(store))
-    SQLiteWorkSettings(store).initialize(
-        {
-            "version": 1,
-            "timezone": "Asia/Seoul",
-            "sources": [
-                {
-                    "kind": "task",
-                    "dataSourceId": name,
-                    "properties": {"title": "t", "assignees": "a", "status": "s"},
-                }
-                for name in ("fake-one", "fake-two")
-            ],
-        }
-    )
+    page_id = "b" * 32
+    SQLiteWatchStore(store).add(f"https://app.notion.com/p/{page_id}")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -86,6 +73,7 @@ def test_run_process_restart_shutdown_and_port_conflict(tmp_path: Path) -> None:
         "LOCAL_API_PORT": str(port),
         "DATABASE_PATH": str(database),
         "NOTION_TOKEN": "fake-notion",
+        "NOTION_USER_ID": "fixture-user",
         "SYNC_INTERVAL_SECONDS": "300",
     }
     processes: list[subprocess.Popen[bytes]] = []
@@ -109,34 +97,36 @@ def test_run_process_restart_shutdown_and_port_conflict(tmp_path: Path) -> None:
 
     try:
         first = start()
-        wait_status(first, port, lambda state: state.get("succeededSources") == 2)
-        before = rows(database, "SELECT * FROM sync_runs")
+        wait_status(
+            first,
+            port,
+            lambda _: rows(database, "SELECT initialized FROM notion_watch_pages") == [(1,)],
+        )
+        before = rows(database, "SELECT checkpoint FROM notion_watch_pages")
         read_status(port)
-        assert rows(database, "SELECT * FROM sync_runs") == before
+        assert rows(database, "SELECT checkpoint FROM notion_watch_pages") == before
         stop(first)
-        # 직전 TCP 연결의 TIME_WAIT 상태에서도 즉시 같은 포트로 시작해야 한다.
+        # 다시 시작한 뒤 새 관측이 완료되고 첫 기준에 없던 알림은 생성되지 않아야 한다.
         restarted = start()
-        wait_status(restarted, port, lambda state: state.get("enabled") is True)
-        assert rows(database, "SELECT * FROM sync_runs") == before
+        wait_status(
+            restarted,
+            port,
+            lambda _: rows(database, "SELECT checkpoint FROM notion_watch_pages") != before,
+        )
         stop(restarted)
-        with sqlite3.connect(database) as connection:
-            connection.execute("UPDATE sync_schedules SET next_run_at=0")
+        assert rows(database, "SELECT id FROM notion_watch_inbox") == []
+        before = rows(database, "SELECT checkpoint FROM notion_watch_pages")
         slow = start(slow=True)
-        wait_status(slow, port, lambda state: state.get("runningSources") == 1)
+        wait_status(slow, port, lambda _: (tmp_path / "pending-request").exists())
         stop(slow)
-        assert rows(database, "SELECT COUNT(*) FROM sync_runs WHERE status='running'") == [(0,)]
-        assert rows(database, "SELECT COUNT(*) FROM sync_runs WHERE status='failed'") == [(1,)]
-        assert rows(
-            database, "SELECT COUNT(*) FROM work_source_state WHERE lease_until IS NOT NULL"
-        ) == [(0,)]
-        before = rows(database, "SELECT * FROM sync_runs")
+        assert rows(database, "SELECT checkpoint FROM notion_watch_pages") == before
         with socket.socket() as blocker:
             blocker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             blocker.bind(("127.0.0.1", port))
             blocker.listen()
             conflicting = start()
             assert conflicting.wait(timeout=5) == 1
-        assert rows(database, "SELECT * FROM sync_runs") == before
+        assert rows(database, "SELECT checkpoint FROM notion_watch_pages") == before
     finally:
         for process in processes:
             if process.poll() is None:

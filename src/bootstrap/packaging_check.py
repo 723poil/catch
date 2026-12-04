@@ -119,6 +119,8 @@ def check_bundle() -> None:
                         for route in (
                             "/v1/status",
                             "/v1/preferences",
+                            "/v1/notion-watch/pages",
+                            "/v1/notion-watch/inbox",
                             "/v1/day",
                             "/v1/calendar?month=2026-11",
                             "/v1/mcp/settings",

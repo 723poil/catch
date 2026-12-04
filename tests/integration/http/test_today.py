@@ -1,72 +1,109 @@
-"""저장소 종류와 무관한 개인 조회 HTTP 경계를 검증한다."""
+"""등록된 페이지의 관측과 저장된 개인 알림의 HTTP 계약을 확인한다."""
+
+from pathlib import Path
 
 import httpx
-import pytest
 
-from src.application.errors import QueryReadError
-from src.presentation.http import create_app
-
-TOKEN = "fake-local-api-token-" * 3
-
-
-async def today(date: str | None, event_classification: str | None) -> dict[str, object]:
-    """요청 날짜와 일정 분류가 조회 계약에 전달되는지 확인할 값을 반환한다."""
-    return {
-        "date": date,
-        "classification": event_classification,
-        "tasks": [],
-        "meetings": [],
-        "stale": True,
-    }
+from src.application.notion_watch import WatchEvent
+from src.bootstrap.environment import AppEnvironment
+from src.bootstrap.wiring import build_api
+from src.infrastructure.sqlite.connection import Database
+from src.infrastructure.sqlite.notion_watch import SQLiteWatchStore
+from src.infrastructure.sqlite.schema import migrate
 
 
-@pytest.mark.parametrize("classification", [None, "검토"])
-async def test_today_is_authenticated_and_forwards_date(classification: str | None) -> None:
-    """본인 인증 뒤 날짜와 선택한 분류를 조회에 전달한다."""
-    app = create_app(TOKEN, lambda: {}, today)
+async def test_watch_inbox_survives_page_removal(tmp_path: Path) -> None:
+    """처음 등록한 상태를 기준으로 삼고 새 변경은 읽음과 보관을 독립 저장한다."""
+    token = "fake-local-api-token-" * 3
+    database = Database(str(tmp_path / "watch.sqlite3"))
+    await migrate(database)
+    app = build_api(AppEnvironment(token, database=str(database.path)))
+    store = SQLiteWatchStore(database)
+    page = "a" * 32
+    url = f"https://app.notion.com/p/{page}"
+    prefix = "/v1/notion-watch"
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://local"
     ) as client:
-        assert (await client.get("/v1/today")).status_code == 401
-        params = {"date": "2026-11-13"}
-        if classification is not None:
-            params["event_classification"] = classification
-        response = await client.get(
-            "/v1/today", params=params, headers={"Authorization": f"Bearer {TOKEN}"}
-        )
-        assert response.status_code == 200
-        assert response.json()["date"] == "2026-11-13"
-        assert response.json()["classification"] == classification
-        assert response.headers["Cache-Control"] == "no-store"
-        assert TOKEN not in response.text
+        assert (await client.get(prefix + "/inbox")).status_code == 401
+        assert (await client.post(prefix + "/pages", json={"url": url})).status_code == 401
+        client.headers["Authorization"] = f"Bearer {token}"
+        assert (await client.get(prefix + "/pages")).json() == {"pages": []}
+        assert (await client.post(prefix + "/pages", json={"url": "private"})).status_code == 422
+        assert (await client.post(prefix + "/pages", json={"url": url})).is_success
+        assert (await client.get(prefix + "/pages")).json() == {"pages": [{"id": page, "url": url}]}
+
+        # 첫 관측과 후속 회차를 같은 DB에 적용해 실제 조회 응답을 확인한다.
+        store.record(page, store.checkpoint(page, "user"), {}, "user")
+        assert (await client.get(prefix + "/inbox")).json() == {"items": []}
+        event = WatchEvent("2", "가상 변경", "가상 본문", url, "2026-12-01T02:00:00Z")
+        store.record(page, store.checkpoint(page, "user"), {"mention": event}, "user")
+        assert (await client.delete(prefix + "/pages/" + page)).is_success
+        result = (await client.get(prefix + "/inbox")).json()
+        assert (await client.get(prefix + "/inbox")).json() == result
+        (item,) = result["items"]
+        assert item["title"] == event.title and item["read"] is False
+        path = prefix + "/inbox/" + item["id"]
+        assert (await client.patch(path, json={"read": "true"})).status_code == 422
+        assert (await client.patch(path, json={"archived": True})).is_success
+        assert (await client.get(prefix + "/inbox", params={"archived": False})).json() == {
+            "items": []
+        }
+        assert (await client.get(prefix + "/inbox")).json()["items"][0]["read"] is False
+        assert (await client.post(prefix + "/inbox/mark-all-read")).is_success
+        assert (await client.get(prefix + "/inbox")).json()["items"][0]["read"] is True
+        (archived,) = (await client.get(prefix + "/inbox", params={"archived": True})).json()[
+            "items"
+        ]
+        assert archived["read"] is True and archived["archived"] is True
+        assert (await client.get("/v1/today")).status_code == 404
 
 
-@pytest.mark.parametrize("date", ["2026-02-30", "20261113", "secret-invalid-input"])
-async def test_invalid_date_has_safe_error(date: str) -> None:
-    """형식 오류를 조회 전에 거부하고 입력 원문을 응답에 복사하지 않는다."""
-    app = create_app(TOKEN, lambda: {}, today)
+async def test_inbox_fields_preserve_saved_notifications(tmp_path: Path) -> None:
+    """구버전 설정의 표시 순서를 이어받고 화면 편집이 알림·실행권을 바꾸지 않는지 확인한다."""
+    token = "fake-display-test-" * 4
+    db = Database(str(tmp_path / "display.db"))
+    await migrate(db)
+    app = build_api(AppEnvironment(token, database=str(db.path)))
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://local"
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://local",
+        headers={"Authorization": f"Bearer {token}"},
     ) as client:
-        response = await client.get(
-            "/v1/today", params={"date": date}, headers={"Authorization": f"Bearer {TOKEN}"}
+        route = "/v1/preferences"
+        prefs = (await client.get(route)).json()
+        assert prefs.pop("inboxFields") == ["title", "body", "time"]
+        prefs.update(notificationsEnabled=True, channels=["macos"])
+        prefs = (await client.put(route, json=prefs)).json()
+        # 이전 DB에 새 속성이 없어도 읽기만으로 원문을 바꾸지 않는다.
+        with db.transaction() as connection:
+            connection.execute(
+                "UPDATE app_preferences SET payload=json_remove(payload,'$.inboxFields')"
+            )
+        assert (await client.get(route)).json()["inboxFields"] == ["title", "body", "time"]
+        store = SQLiteWatchStore(db)
+        page = "e" * 32
+        url = f"https://app.notion.com/p/{page}"
+        store.add(url)
+        store.record(page, store.checkpoint(page, "fixture"), {}, "fixture")
+        event = WatchEvent("1", "가상 제목", "가상 본문", url, "2026-11-01T00:00:00Z")
+        store.record(page, store.checkpoint(page, "fixture"), {"mention": event}, "fixture")
+        for invalid in ([], ["title", "title"], ["unknown"], [False], "title"):
+            assert (
+                await client.put(route, json={**prefs, "inboxFields": invalid})
+            ).status_code == 422
+        tables = (
+            "notion_watch_pages",
+            "notion_watch_versions",
+            "notion_watch_inbox",
+            "notification_jobs",
+            "notification_deliveries",
         )
-        assert response.status_code == 400
-        assert date not in response.text
-
-
-async def test_unconfigured_query_and_storage_failure_are_explicit() -> None:
-    """설정 누락과 읽기 실패를 정상적인 빈 업무로 표현하지 않는다."""
-
-    async def failed(date: str | None, event_classification: str | None) -> dict[str, object]:
-        """저장 경계가 변환한 안전한 오류를 발생시킨다."""
-        raise QueryReadError()
-
-    for query in (None, failed):
-        app = create_app(TOKEN, lambda: {}, query)
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://local"
-        ) as client:
-            response = await client.get("/v1/today", headers={"Authorization": f"Bearer {TOKEN}"})
-            assert response.status_code == 503
-            assert TOKEN not in response.text
+        before = [await db.fetch(f"SELECT * FROM {table}") for table in tables]
+        assert all(before)
+        saved = (await client.put(route, json={**prefs, "inboxFields": ["time", "body"]})).json()
+        assert saved["inboxFields"] == ["time", "body"]
+        del saved["inboxFields"]
+        assert (await client.put(route, json=saved)).json()["inboxFields"] == ["time", "body"]
+        assert (await client.get(route)).json()["inboxFields"] == ["time", "body"]
+        assert before == [await db.fetch(f"SELECT * FROM {table}") for table in tables]

@@ -40,7 +40,6 @@ from src.bootstrap.notification_worker import NotificationWorker
 from src.bootstrap.service_startup import LABELS
 from src.domain.daily_work import FlexibleDeparturePolicy
 from src.infrastructure.ai_skills import UserSkillInstaller
-from src.infrastructure.calendar_api import CalendarApi
 from src.infrastructure.desktop_api import DesktopApi
 from src.infrastructure.github_release import LATEST_RELEASE, latest_version
 from src.infrastructure.macos_launchd import MacLaunchd
@@ -48,11 +47,11 @@ from src.infrastructure.macos_notification_app import MacNotificationApp
 from src.infrastructure.mcp_settings_api import McpSettingsApi
 from src.infrastructure.notification_api import LocalNotificationQueue
 from src.infrastructure.notion_credentials_api import NotionCredentialsApi
+from src.infrastructure.notion_watch_api import NotionWatchApi
 from src.infrastructure.preferences_api import PreferencesApi
 from src.infrastructure.runtime_settings_api import RuntimeSettingsApi
 from src.infrastructure.slack_notification_api import SlackNotificationApi
 from src.infrastructure.slack_settings_api import SlackSettingsApi
-from src.infrastructure.source_settings_api import SourceSettingsApi
 from src.infrastructure.work_records_api import WorkRecordsApi
 from src.infrastructure.work_rules_api import WorkRulesApi
 
@@ -166,7 +165,7 @@ def run_menubar(env: Mapping[str, str]) -> None:
             notification_branding=notification_app,
             work_records_client=WorkRecordsApi(environment.api_url, environment.api_token),
             work_rules_client=WorkRulesApi(environment.api_url, environment.api_token),
-            calendar_client=CalendarApi(environment.api_url, environment.api_token),
+            watch_client=NotionWatchApi(environment.api_url, environment.api_token),
             slack_settings_client=SlackSettingsApi(environment.api_url, environment.api_token),
             runtime_settings_client=RuntimeSettingsApi(environment.api_url, environment.api_token),
             notion_credentials_client=NotionCredentialsApi(
@@ -174,7 +173,6 @@ def run_menubar(env: Mapping[str, str]) -> None:
             ),
             mcp_settings_client=McpSettingsApi(environment.api_url, environment.api_token),
             skills=UserSkillInstaller(Path.home()),
-            source_client=SourceSettingsApi(environment.api_url, environment.api_token),
             restart_services=restart_services,
             app_updates=app_update_actions(),
             data_backup=DataBackupActions(export_backup, preview_backup, launch_restore),

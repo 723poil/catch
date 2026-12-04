@@ -158,7 +158,7 @@ class DataBackupView:
         dialog.setAlertStyle_(NSAlertStyleWarning)
         dialog.setMessageText_("이 백업으로 전체 복원할까요?")
         dialog.setInformativeText_(
-            f"백업 시각  {stamp}\n\n현재 출퇴근 기록, 수집한 업무 데이터, 앱 설정과 근무 규칙을 "
+            f"백업 시각  {stamp}\n\n현재 출퇴근 기록, 연결한 페이지, 알림함, 앱 설정과 근무 규칙을 "
             "이 시점의 데이터로 교체합니다. 복원 직전 상태는 별도 백업으로 보관하고 앱을 다시 시작합니다."
         )
         dialog.addButtonWithTitle_("취소")

@@ -16,7 +16,6 @@ from src.bootstrap.backup_retention import prune_copies, register_copy
 from src.bootstrap.environment import ConfigError, required
 from src.bootstrap.executable import bundle_contents
 from src.bootstrap.instance import application_directory
-from src.bootstrap.work_settings import initialize_work_settings
 from src.domain.runtime_settings import RuntimeSettings
 from src.infrastructure.private_files import write_private_file
 from src.infrastructure.sqlite.backup import copy_database
@@ -29,7 +28,6 @@ def initialize_database(path: str) -> None:
     """새 설정만 만들고 기존 근태·소스·일반 설정을 덮지 않는다."""
     database = Database(path)
     asyncio.run(migrate(database))
-    initialize_work_settings(database)
     SQLiteRuntimeSettings(database).initialize(RuntimeSettings())
 
 

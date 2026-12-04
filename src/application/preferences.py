@@ -9,6 +9,7 @@ from src.domain.notification_identity import NotificationIdentity
 from src.domain.notification_timing import departure_minutes
 from src.domain.preferences import (
     DEPARTURE_DISPLAYS,
+    INBOX_FIELDS,
     LEGACY_SECTIONS,
     NOTIFICATION_TYPES,
     SECTIONS,
@@ -70,6 +71,7 @@ def preferences_payload(value: Preferences) -> dict[str, object]:
             key: list(events) for key, events in value.muted_source_notifications.items()
         },
         "departureDisplay": value.departure_display,
+        "inboxFields": list(value.inbox_fields),
     }
 
 
@@ -107,7 +109,13 @@ def parse_preferences(
         or not required <= set(value)
         or set(value)
         - required
-        - {"notificationIdentity", "calendar", "mutedSourceNotifications", "departureDisplay"}
+        - {
+            "notificationIdentity",
+            "calendar",
+            "mutedSourceNotifications",
+            "departureDisplay",
+            "inboxFields",
+        }
     ):
         raise ValueError("설정 형식을 확인하세요.")
     revision, enabled, sections = (
@@ -174,6 +182,12 @@ def parse_preferences(
         if raw_display not in DEPARTURE_DISPLAYS:
             raise ValueError("퇴근 표시 방식을 확인하세요.")
         display = "remaining" if raw_display == "remaining" else "time"
+    # 기존 문서에는 기본 순서를 쓰고 구버전 클라이언트가 생략한 선택은 보존한다.
+    inbox_fields = current.inbox_fields if current else INBOX_FIELDS
+    if "inboxFields" in value:
+        inbox_fields = selected_values(value["inboxFields"], INBOX_FIELDS)
+        if not inbox_fields:
+            raise ValueError("알림에 표시할 항목을 하나 이상 선택하세요.")
     return Preferences(
         revision,
         tuple(parsed),
@@ -188,6 +202,7 @@ def parse_preferences(
         calendar,
         muted,
         display,
+        inbox_fields,
     )
 
 

@@ -168,6 +168,34 @@ def form_dividers(parent: NSView, height: float, rows: int) -> None:
         form_divider(parent, form_row_y(height, row) - FORM_ROW_GAP / 2)
 
 
+def card_title(parent: NSView, text: str, height: float) -> None:
+    """카드 제목은 왼쪽 위 안쪽 여백에 같은 크기로 둔다."""
+    title = label(parent, text, CARD_PADDING, 0, 300, size=13, bold=True)
+    place_label(title, CARD_PADDING, height - CARD_PADDING - CARD_TITLE, 300, CARD_TITLE)
+
+
+def row_label(
+    parent: NSView, text: str, row_y: float, *, width: float = FORM_LABEL_WIDTH - 8
+) -> NSTextField:
+    """항목 이름은 왼쪽 칸에서 입력 줄 높이의 가운데에 둔다."""
+    name = label(parent, text, CARD_PADDING, 0, width)
+    place_label(name, CARD_PADDING, row_y, width, FORM_ROW)
+    return name
+
+
+def settings_card(parent: NSView, title: str, rows: int, *, top: float | None = None) -> NSView:
+    """표준 입력 카드의 바탕, 제목과 행 구분선을 배치한다."""
+    height = card_height(rows)
+    # 동적으로 쌓는 페이지는 전체 높이가 정해진 뒤 카드 위치만 옮긴다.
+    bottom = top - height if top is not None else 0.0
+    view = NSView.alloc().initWithFrame_(frame(CARD_PADDING, bottom, CARD_WIDTH, height))
+    parent.addSubview_(view)
+    card(view, 0, 0, CARD_WIDTH, height)
+    form_dividers(view, height, rows)
+    card_title(view, title, height)
+    return view
+
+
 # 테두리 버튼·선택 메뉴의 기본 프레임 높이다.
 BUTTON_HEIGHT = 26.0
 

@@ -21,21 +21,22 @@ from src.presentation.native_views import (
     CARD_WIDTH,
     CHIP_GAP,
     FORM_CONTROL_X,
-    FORM_LABEL_WIDTH,
     FORM_ROW,
     FORM_ROW_GAP,
     Chip,
     button,
     card,
     card_height,
+    card_title,
     form_control_y,
     form_divider,
-    form_dividers,
     form_row_y,
     frame,
     icon_button,
     label,
     place_label,
+    row_label,
+    settings_card,
 )
 from src.presentation.runtime_settings_controller import SettingsEditor
 
@@ -113,10 +114,7 @@ class WorkRulesForm:
         page.setDocumentView_(self.document)
 
         hours_height = card_height(4)
-        self._hours = self._section()
-        card(self._hours, 0, 0, CARD_WIDTH, hours_height)
-        form_dividers(self._hours, hours_height, 4)
-        self._title(self._hours, "근무일과 출근", hours_height)
+        self._hours = settings_card(self.document, "근무일과 출근", 4)
         defaults = button(
             self._hours,
             "기본값",
@@ -128,14 +126,14 @@ class WorkRulesForm:
         )
         self._controls.append(defaults)
         row = form_row_y(hours_height, 0)
-        self._row_label(self._hours, "근무 요일", row)
+        row_label(self._hours, "근무 요일", row)
         # 요일은 둥근 사각형 버튼을 한 줄로 두고 누른 날만 강조색으로 채운다.
         self.days = tuple(self._day_toggle(index, day, row) for index, day in enumerate(WEEKDAYS))
         row = form_row_y(hours_height, 1)
-        self._row_label(self._hours, "하루 실근무", row)
+        row_label(self._hours, "하루 실근무", row)
         self.daily = self._number(self._hours, row)
         row = form_row_y(hours_height, 2)
-        self._row_label(self._hours, "출근 범위", row)
+        row_label(self._hours, "출근 범위", row)
         self.arrival_start, self.arrival_end = self._range(self._hours, row)
         self.count_early = self._checkbox(
             self._hours, "일찍 출근한 시간도 근무에 포함", form_row_y(hours_height, 3)
@@ -146,7 +144,7 @@ class WorkRulesForm:
         # 제목과 점심 줄은 한 묶음으로 카드 위쪽에 고정하고 추가 휴게 줄만 아래로 늘린다.
         self._rest_header = NSView.alloc().initWithFrame_(frame(0, 0, CARD_WIDTH, REST_HEADER))
         self._rest.addSubview_(self._rest_header)
-        self._title(self._rest_header, "휴게", REST_HEADER)
+        card_title(self._rest_header, "휴게", REST_HEADER)
         self._add_break = icon_button(
             self._rest_header,
             "plus",
@@ -164,7 +162,7 @@ class WorkRulesForm:
                 26,
             )
         )
-        self._row_label(self._rest_header, "점심", 0)
+        row_label(self._rest_header, "점심", 0)
         self.lunch_start, self.lunch_end = self._range(self._rest_header, 0)
         self.breaks = tuple(self._break_row(index) for index in range(MAX_EXTRA_BREAKS))
         # 점심과 추가 휴게 줄 사이 구분선은 휴게 수에 따라 위치만 옮긴다.
@@ -172,12 +170,9 @@ class WorkRulesForm:
 
         # 반차·반반차를 한 줄에 두어 페이지가 스크롤 없이 한 화면에 들어오게 한다.
         leave_height = card_height(2)
-        self._leave = self._section()
-        card(self._leave, 0, 0, CARD_WIDTH, leave_height)
-        form_dividers(self._leave, leave_height, 2)
-        self._title(self._leave, "휴가 차감", leave_height)
+        self._leave = settings_card(self.document, "휴가 차감", 2)
         row = form_row_y(leave_height, 0)
-        self._row_label(self._leave, "반차", row)
+        row_label(self._leave, "반차", row)
         self.half = self._number(self._leave, row)
         quarter_x = FORM_CONTROL_X + NUMBER_WIDTH + 48
         quarter_label = label(self._leave, "반반차", 0, 0, 44)
@@ -195,21 +190,11 @@ class WorkRulesForm:
         self.document.addSubview_(view)
         return view
 
-    def _title(self, parent: NSView, text: str, height: float) -> None:
-        """카드 제목은 왼쪽 위 안쪽 여백에 같은 크기로 둔다."""
-        title = label(parent, text, CARD_PADDING, 0, 300, size=13, bold=True)
-        place_label(title, CARD_PADDING, height - CARD_PADDING - CARD_TITLE, 300, CARD_TITLE)
-
-    def _row_label(self, parent: NSView, text: str, y: float) -> None:
-        """항목 이름은 왼쪽 칸에서 입력 줄 높이의 가운데에 둔다."""
-        name = label(parent, text, CARD_PADDING, 0, FORM_LABEL_WIDTH - 8)
-        place_label(name, CARD_PADDING, y, FORM_LABEL_WIDTH - 8, FORM_ROW)
-
     def _break_row(self, index: int) -> BreakRow:
         """추가를 누르기 전까지 숨겨 둘 입력 한 줄을 만든다."""
         view = NSView.alloc().initWithFrame_(frame(0, 0, CARD_WIDTH, FORM_ROW))
         self._rest.addSubview_(view)
-        self._row_label(view, f"휴게 {index + 1}", 0)
+        row_label(view, f"휴게 {index + 1}", 0)
         start, end = self._range(view, 0)
         remove = icon_button(
             view,

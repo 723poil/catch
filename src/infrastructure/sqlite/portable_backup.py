@@ -7,6 +7,7 @@ from pathlib import Path
 from src.infrastructure.sqlite.runtime_settings import read_settings
 from src.infrastructure.sqlite.schema import INDEXES, SCHEMA_VERSION, TABLES
 from src.infrastructure.sqlite.schema_versions import PORTABLE_SCHEMAS, PORTABLE_UPGRADES
+from src.infrastructure.sqlite.watch_page_registry import migrate_watch_links
 from src.infrastructure.sqlite.work_settings import read_document
 
 _DEVICE_TABLES = ("mcp_preferences", "mcp_access_tokens", "mcp_list_tokens")
@@ -74,14 +75,14 @@ def validate_portable_database(path: Path) -> int:
                     reference.execute(statement)
                 expected = reference.execute(_SCHEMA_QUERY).fetchall()
             if source.execute(_SCHEMA_QUERY).fetchmany(len(expected) + 1) == expected:
-                break
+                # v21은 자료만 이전하므로 v20과 같은 DDL에서 버전 이력을 대조한다.
+                versions = source.execute(
+                    "SELECT version FROM schema_versions ORDER BY version"
+                ).fetchmany(SCHEMA_VERSION + 1)
+                if versions == [(number,) for number in range(1, version + 1)]:
+                    break
         else:
             raise ValueError("현재 앱에서 불러올 수 없는 DB 스키마입니다.")
-        versions = source.execute("SELECT version FROM schema_versions ORDER BY version").fetchmany(
-            SCHEMA_VERSION + 1
-        )
-        if versions != [(number,) for number in range(1, version + 1)]:
-            raise ValueError("현재 앱에서 불러올 수 없는 DB 버전입니다.")
         if (
             source.execute("PRAGMA integrity_check(1)").fetchone() != ("ok",)
             or source.execute("PRAGMA foreign_key_check").fetchone() is not None
@@ -94,14 +95,15 @@ def validate_portable_database(path: Path) -> int:
         ):
             raise ValueError("기기 접근 권한을 포함한 백업은 불러올 수 없습니다.")
         source.row_factory = sqlite3.Row
-        if read_document(source) is None:
+        # v20부터 근무 기록과 페이지 감시는 이전 업무 설정 문서 없이도 시작한다.
+        if read_document(source) is None and version < 20:
             raise ValueError("서버를 시작하는 데 필요한 업무 설정이 백업에 없습니다.")
         read_settings(source)
         return version
 
 
 def prepare_portable_restore(path: Path) -> None:
-    """검증한 v17·v18 후보에 업무를 보존한 최신 기기 접근 스키마를 추가한다."""
+    """검증한 이전 버전의 백업을 업무 기록과 함께 현재 스키마로 옮긴다."""
     version = validate_portable_database(path)
     if version < SCHEMA_VERSION:
         with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as connection:
@@ -110,6 +112,8 @@ def prepare_portable_restore(path: Path) -> None:
             for next_version in range(version + 1, SCHEMA_VERSION + 1):
                 for statement in PORTABLE_UPGRADES[next_version]:
                     connection.execute(statement)
+                if next_version == 21:
+                    migrate_watch_links(connection)
                 connection.execute(
                     "INSERT INTO schema_versions(version) VALUES(?)", (next_version,)
                 )
