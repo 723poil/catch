@@ -58,18 +58,23 @@
 
     <section class="features wrap" id="features" aria-labelledby="features-title">
       <p class="eyebrow">사용 화면</p>
-      <h2 id="features-title">Notion 페이지 연결부터<br>출퇴근 기록까지</h2>
+      <h2 id="features-title">Notion 알림부터<br>출퇴근 기록까지</h2>
       <fieldset class="showcase">
         <legend class="sr-only">미리 볼 화면 선택</legend>
-        <input type="radio" name="preview" id="show-pages" checked>
+        <input type="radio" name="preview" id="show-inbox" checked>
         <input type="radio" name="preview" id="show-attendance">
-        <div class="selector"><label for="show-pages">연결한 페이지</label><label for="show-attendance">출퇴근 기록</label></div>
-        <figure class="pages-pane">
-          <button class="screen" popovertarget="zoom-pages" aria-label="연결한 Notion 페이지 목록 확대">
-            <img class="glass-window" src="assets/connected-pages.webp" width="760" height="600" loading="lazy" alt="Notion 페이지 주소 입력란, 연결된 페이지 목록과 연결 해제 버튼">
-            <span class="zoom-icon"><svg aria-hidden="true"><use href="#zoom"/></svg></span>
-          </button>
-          <figcaption>알림을 받을 Notion 페이지의 주소를 붙여넣어 연결하고, 목록에서 연결을 해제할 수 있습니다.</figcaption>
+        <div class="selector"><label for="show-inbox">알림 예시</label><label for="show-attendance">출퇴근 기록</label></div>
+        <figure class="inbox-pane">
+          <div class="example-stage">
+            <div class="example-inbox">
+              <h3><img src="assets/menu-mark.svg" width="21" height="18" alt="">알림함</h3>
+              <ul>
+                <li><strong>댓글에서 나를 멘션했습니다</strong><span>겨울 독서 모임</span><p>@나 다음 모임에서 함께 읽을 책을 골라 주세요.</p></li>
+                <li><strong>내가 연결된 페이지가 업데이트되었습니다</strong><span>동네 산책 지도</span><p>만나는 장소가 공원 입구로 바뀌었습니다.</p></li>
+              </ul>
+            </div>
+          </div>
+          <figcaption>Catch에서 알림을 누르면 해당 Notion 페이지나 댓글로 이동합니다.</figcaption>
         </figure>
         <figure class="attendance-pane">
           <button class="screen" popovertarget="zoom-attendance" aria-label="출퇴근 기록 확대">
@@ -102,7 +107,6 @@
     <div class="footer-links wrap"><a class="brand" href="#top"><img src="assets/app-icon.svg" width="36" height="36" alt="">Catch</a><nav aria-label="관련 링크"><a href="https://github.com/723poil/catch/blob/main/docs/usage.md">사용 가이드</a><a data-release-notes href="https://github.com/723poil/catch/releases/tag/v1.0.0">릴리스 노트</a><a href="https://github.com/723poil/catch">GitHub</a></nav></div>
   </footer>
   <section class="lightbox" id="zoom-menu" popover aria-labelledby="menu-title"><div class="lightbox-head"><h2 id="menu-title">메뉴바</h2><span>예시 데이터</span><button popovertarget="zoom-menu" popovertargetaction="hide" aria-label="닫기">×</button></div><div class="lightbox-stage menu-stage"><img width="960" height="824" class="glass-window" src="assets/inbox.webp" alt="가상 데이터로 실행한 Catch 메뉴바의 전체 화면"></div><a href="assets/inbox.webp">원본 크기로 보기</a></section>
-  <section class="lightbox" id="zoom-pages" popover aria-labelledby="pages-title"><div class="lightbox-head"><h2 id="pages-title">연결한 페이지</h2><span>예시 데이터</span><button popovertarget="zoom-pages" popovertargetaction="hide" aria-label="닫기">×</button></div><div class="lightbox-stage pages-stage"><img width="760" height="600" class="glass-window" src="assets/connected-pages.webp" alt="가상 페이지 세 개를 연결한 Catch 설정 화면"></div><a href="assets/connected-pages.webp">원본 크기로 보기</a></section>
   <section class="lightbox" id="zoom-attendance" popover aria-labelledby="attendance-title"><div class="lightbox-head"><h2 id="attendance-title">출퇴근 기록</h2><span>예시 데이터</span><button popovertarget="zoom-attendance" popovertargetaction="hide" aria-label="닫기">×</button></div><div class="lightbox-stage attendance-stage"><img width="900" height="660" class="glass-window" src="assets/attendance-ui.webp" alt="가상 근무 내역과 선택 날짜 상세를 표시한 출퇴근 기록 전체 화면"></div><a href="assets/attendance.webp">원본 크기로 보기</a></section>
   <script>
     // 같은 페이지의 구역으로 이동하면 목적지를 볼 수 있도록 메뉴를 닫는다.

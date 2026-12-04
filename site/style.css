@@ -107,18 +107,39 @@ summary::-webkit-details-marker { display: none; }
   font-size: 1.06rem; font-weight: 590; transition: background .16s;
 }
 .selector label:hover { background: #e9e9eb; }
-#show-pages:checked ~ .selector label[for="show-pages"],
+#show-inbox:checked ~ .selector label[for="show-inbox"],
 #show-attendance:checked ~ .selector label[for="show-attendance"] { background: #19191b; color: white; }
-#show-pages:focus-visible ~ .selector label[for="show-pages"],
+#show-inbox:focus-visible ~ .selector label[for="show-inbox"],
 #show-attendance:focus-visible ~ .selector label[for="show-attendance"] { outline: 3px solid #427bff; outline-offset: 3px; }
 .showcase figure { display: none; }
-#show-pages:checked ~ .pages-pane, #show-attendance:checked ~ .attendance-pane { display: block; }
+#show-inbox:checked ~ .inbox-pane, #show-attendance:checked ~ .attendance-pane { display: block; }
 .screen, .lightbox-stage { background: #d6e0fe url("assets/glass-wallpaper.webp") center/cover; }
 .screen {
   display: grid; place-items: center; position: relative; width: 100%;
   aspect-ratio: 1.7; padding: 4%; border-radius: clamp(1.4rem, 3vw, 2.5rem);
 }
 .screen img { display: block; max-width: 95%; max-height: 100%; width: auto; height: auto; min-height: 0; border-radius: .8rem; box-shadow: 0 8px 24px #26335b35; }
+.menu-window .glass-window, .menu-stage .glass-window {
+  background: linear-gradient(140deg, rgb(255 255 255 / 92%), rgb(249 249 251 / 82%));
+}
+.example-stage {
+  display: grid; place-items: center; min-height: clamp(21rem, 41vw, 30rem);
+  padding: clamp(1rem, 4vw, 3rem); border-radius: clamp(1.4rem, 3vw, 2.5rem);
+  background: #e9ebef url("assets/glass-wallpaper.webp") center/cover; text-align: left;
+}
+.example-inbox {
+  width: min(100%, 29rem); padding: 1.2rem 1rem 1rem; color: #19191b;
+  border: 1px solid #ffffffc9; border-radius: 1.2rem; background: #fafafbea;
+  backdrop-filter: blur(15px); box-shadow: 0 .6rem 1.55rem #18223424;
+}
+.example-inbox h3 { display: flex; align-items: center; gap: .55rem; margin: 0 .45rem .85rem; font-size: 1rem; }
+.example-inbox ul { margin: 0; padding: 0 .9rem; list-style: none; border-radius: .8rem; background: #ffffffd9; }
+.example-inbox li { padding: .8rem 0; }
+.example-inbox li + li { border-top: 1px solid #e1e1e4; }
+.example-inbox strong, .example-inbox span { display: block; }
+.example-inbox strong { font-size: 1rem; }
+.example-inbox span { font-size: .875rem; color: #53535b; margin-top: .25rem; }
+.example-inbox p { font-size: 1rem; margin: .25rem 0 0; line-height: 1.5; }
 .attendance-pane .screen { background-position: 80% 70%; }
 .zoom-icon {
   position: absolute; right: .8rem; bottom: .8rem; width: 2.6rem; height: 2.6rem;
