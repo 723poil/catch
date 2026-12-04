@@ -141,6 +141,7 @@ class WatchSettingsView:
         self.requested_cursors: tuple[str | None, ...] = self.cursors
         self.next_cursor: str | None = None
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="watch-ui")
+        self._mutating = False
         self.future: Future[tuple[Rows, str | None]] | None = None
         self.tab: Tab = "inbox"
         self.loaded_tab: Tab = self.tab
@@ -198,6 +199,11 @@ class WatchSettingsView:
         self.status.setAlignment_(NSTextAlignmentCenter)
         self.status.setFrame_(frame(x, y + (height - line_height) / 2, width, line_height))
 
+    @property
+    def update_pending(self) -> bool:
+        """입력한 페이지 주소와 확인 전 쓰기만 앱 종료에서 보호한다."""
+        return self._mutating or bool(self.input.stringValue().strip())
+
     def older(self) -> None:
         """서버가 준 커서가 있을 때만 한 페이지 더 읽는다."""
         if self.next_cursor is not None:
@@ -233,6 +239,7 @@ class WatchSettingsView:
             return page.items, page.next_cursor
 
         self.future = self.executor.submit(fetch)
+        self._mutating = mutation is not None
         if not background:
             self.status.setStringValue_("저장 중…" if mutation else "불러오는 중…")
         self.older_button.setEnabled_(False)
@@ -274,6 +281,7 @@ class WatchSettingsView:
             self.status.setStringValue_(str(error))
         self.clear_input = False
         self.future = None
+        self._mutating = False
         self.next_refresh = time.monotonic() + 15
         self.input.setEnabled_(True)
         self.add_button.setEnabled_(True)

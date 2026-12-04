@@ -674,6 +674,7 @@ class PreferencesWindow:
             or (credentials and credentials.busy and credentials.operation != "read")
             or (slack and slack.busy and slack.operation != "read")
             or (self._mcp_controller and self._mcp_controller.writing)
+            or (self.watch_view and self.watch_view.update_pending)
             or (self._backup_view and self._backup_view.busy)
         )
 

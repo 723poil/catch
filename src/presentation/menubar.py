@@ -892,6 +892,12 @@ class MenuBarApp:
 
     def _update_pending(self) -> bool:
         """설정 창을 열기 전에도 메뉴바와 기록 창의 편집·저장을 보호한다."""
+        # 메뉴바·캘린더에서도 설정 창을 열지 않고 표시 설정을 바꿀 수 있다.
+        preferences = self._preferences_controller
+        if preferences.dirty or (preferences.busy and not preferences.loading):
+            return True
+        if self.panel_inbox.update_pending:
+            return True
         if self._settings_window is not None:
             return self._settings_window.update_pending()
         return self._pending_work_edits()
