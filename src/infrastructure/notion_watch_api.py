@@ -56,12 +56,13 @@ class NotionWatchApi:
         )
 
     def inbox(self, archived: bool, before: str | None = None) -> InboxPage:
-        """지정한 보관 상태의 알림을 읽고 상태 형식을 확인한다."""
+        """통합 목록 또는 이전 보관 목록을 읽고 알림 상태를 확인한다."""
         result: list[InboxRow] = []
-        params = {"archived": str(archived).lower()}
+        params = {"archived": "true"} if archived else {}
         if before is not None:
             params["before"] = before
-        payload = self._request("GET", "inbox?" + urlencode(params))
+        path = "inbox?" + urlencode(params) if params else "inbox"
+        payload = self._request("GET", path)
         if not isinstance(payload, dict):
             raise ValueError("알림함 응답을 확인하세요.")
         next_cursor = payload.get("next")
@@ -103,7 +104,7 @@ class NotionWatchApi:
         self._request("DELETE", "pages/" + quote(identifier, safe=""))
 
     def mark_all_read(self) -> None:
-        """보관함을 제외한 받은 알림을 모두 읽음 처리한다."""
+        """기존 보관 상태를 유지하며 모든 알림을 읽음 처리한다."""
         self._request("POST", "inbox/mark-all-read")
 
     def update(

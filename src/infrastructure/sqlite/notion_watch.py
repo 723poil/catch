@@ -202,7 +202,7 @@ class SQLiteWatchStore:
             )
 
     def inbox_page(
-        self, archived: bool, before: str | None, limit: int = 50
+        self, archived: bool | None, before: str | None, limit: int = 50
     ) -> tuple[list[dict[str, object]], str | None]:
         """마지막 행의 불투명 ID 뒤에서 한 페이지와 다음 조회 위치를 읽는다."""
         if not 1 <= limit <= 100:
@@ -211,7 +211,8 @@ class SQLiteWatchStore:
             raise ValueError("알림 조회 위치를 확인하세요.")
         with self._database.transaction(read_only=True) as connection:
             boundary = ""
-            values: tuple[object, ...] = (archived,)
+            scope = " WHERE archived=?" if archived is not None else " WHERE 1=1"
+            values: tuple[object, ...] = (archived,) if archived is not None else ()
             if before is not None:
                 # 커서 행을 옮겨 보관해도 같은 발생 시각·행 번호에서 이어 읽는다.
                 anchor = connection.execute(
@@ -223,7 +224,8 @@ class SQLiteWatchStore:
             if before is None or boundary:
                 rows = connection.execute(
                     """SELECT id,title,body,url,occurred_at AS occurredAt,is_read AS read,archived
-                    FROM notion_watch_inbox WHERE archived=?"""
+                    FROM notion_watch_inbox"""
+                    + scope
                     + boundary
                     + " ORDER BY occurred_at DESC,rowid DESC LIMIT ?",
                     (*values, limit + 1),
@@ -236,11 +238,9 @@ class SQLiteWatchStore:
         raise ValueError("알림 조회 위치를 확인하세요.")
 
     def mark_all_read(self) -> None:
-        """보관함을 제외한 받은 알림을 모두 읽음 처리한다."""
+        """기존 보관 상태를 유지하며 모든 알림을 읽음 처리한다."""
         with self._database.transaction() as connection:
-            connection.execute(
-                "UPDATE notion_watch_inbox SET is_read=1 WHERE archived=0 AND is_read=0"
-            )
+            connection.execute("UPDATE notion_watch_inbox SET is_read=1 WHERE is_read=0")
 
     def update(self, identifier: str, read: bool | None, archived: bool | None) -> None:
         """지정한 상태만 바꾸고 다른 상태는 그대로 유지한다."""

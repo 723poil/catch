@@ -14,8 +14,13 @@ import pytest
 def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
     """기본 팝오버의 출근 시각 입력·즉시 계산·자동 저장이 서버 기록과 일치한다."""
     pytest.importorskip("AppKit")
+    from unittest.mock import patch
+
+    from AppKit import NSButton
+
     from src.application.day_records import DayService
     from src.application.desktop import DayUpdate, DayView
+    from src.application.notion_watch_desktop import InboxPage
     from src.domain.daily_work import FlexibleDeparturePolicy, WorkRules
     from src.infrastructure.day_response import day_view
     from src.infrastructure.sqlite.connection import Database
@@ -88,17 +93,33 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
             time.sleep(0.002)
         assert not app._controller.busy
 
+    def assert_on_screen() -> None:
+        """최초 열기와 설정에서 돌아온 패널 모두 사용 가능한 화면 안에 있어야 한다."""
+        panel = app._panel._window
+        assert panel.isVisible() and panel.screen() is not None
+        (x, y), (width, height) = panel.frame()
+        (left, bottom), (sw, sh) = panel.screen().visibleFrame()
+        assert x >= left and y >= bottom
+        assert x + width <= left + sw and y + height <= bottom + sh
+
     try:
         settle()
         assert app._status_item.button().image().isTemplate()
         app.open_main()
         settle()
         window = app.panel_inbox
-        assert app._settings_window is None and app._panel.is_visible()
+        assert_on_screen()
+        assert app._settings_window is None
         assert window.root.window() == app._panel._window
-        assert window.root.frame()[0][1] + window.root.frame()[1][1] <= app.inbox_tabs.frame()[0][1]
+        assert (
+            window.root.frame()[0][1] + window.root.frame()[1][1] <= app.inbox_header.frame()[0][1]
+        )
         assert window.rows == (watch.row,)
-        assert app._tab_buttons[0].state() and "선택됨" in app._tab_buttons[0].accessibilityLabel()
+        panel_height = app._view.frame()[1][1]
+        assert window.root.frame()[1][1] == 200
+        for control in window.scroll.documentView().subviews():
+            if isinstance(control, NSButton):
+                assert "보관" not in (control.accessibilityLabel() or "")
         assert not app.read_all_button.isHidden()
         app.read_all_button.performClick_(None)
         settle()
@@ -130,16 +151,18 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         window.open_row(0)
         settle()
         assert opened == [watch.url] and watch.row.read
-        window.move(0)
+        # 비어 있거나 스크롤이 필요한 경우에도 근무 입력과 알림함 높이는 일정하다.
+        for rows in ((), (watch.row,) * 20):
+            with patch.object(watch, "inbox", return_value=InboxPage(rows, None)):
+                window.load()
+                settle()
+                assert window.rows == rows
+                assert window.root.frame()[1][1] == 200
+                assert app._view.frame()[1][1] == panel_height
+                if rows:
+                    assert window.scroll.documentView().frame()[1][1] > 200
+        window.load()
         settle()
-        assert not window.rows and watch.row.archived
-        app._tab_buttons[1].performClick_(None)
-        settle()
-        assert window.rows == (watch.row,)
-        assert app._tab_buttons[1].state() and app.read_all_button.isHidden()
-        window.move(0)
-        settle()
-        assert not watch.row.archived
         app.open_settings(page=SettingsPage.WATCH)
         settings = app._settings_window
         assert settings is not None and settings.watch_view is not None
@@ -168,7 +191,8 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         settle()
         assert not window.root.isHidden()
         assert settings._selected_page == SettingsPage.SCREEN
-        assert app._panel.is_visible() and not settings._window.isVisible()
+        assert_on_screen()
+        assert not settings._window.isVisible()
         assert window.tab == "inbox" and window.rows == (watch.row,)
         assert app._arrival() == "09:00"
         assert asyncio.run(service.read())["revision"] == 0

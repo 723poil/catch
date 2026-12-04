@@ -72,7 +72,7 @@ def create_watch_router(
         return {"removed": True}
 
     @router.get("/inbox")
-    def inbox(archived: bool = False, before: str | None = None) -> dict[str, object]:
+    def inbox(archived: bool | None = None, before: str | None = None) -> dict[str, object]:
         """알림 조회만으로 읽음 상태나 원천이 변경되지 않게 한다."""
         try:
             with _storage_errors():

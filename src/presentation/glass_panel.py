@@ -20,6 +20,7 @@ from AppKit import (
     NSEventTypeLeftMouseDown,
     NSFloatingWindowLevel,
     NSPanel,
+    NSScreen,
     NSTextView,
     NSView,
     NSWindowAnimationBehaviorNone,
@@ -225,24 +226,26 @@ class GlassPanel:
     def show(self, button: NSButton) -> None:
         """누른 메뉴바 버튼의 화면에서 기준점을 한 번만 정한다."""
         anchor_window = button.window()
-        if anchor_window is None:
-            return
-        screen = anchor_window.screen()
+        anchor_screen = anchor_window.screen() if anchor_window is not None else None
+        screen = anchor_screen or NSScreen.mainScreen()
         if screen is None:
             return
-        anchor = anchor_window.convertRectToScreen_(
-            button.convertRect_toView_(button.bounds(), None)
-        )
         (screen_x, screen_y), (screen_width, screen_height) = screen.visibleFrame()
-        (button_x, button_y), (button_width, _) = anchor
-        self._left = max(
-            screen_x + 8,
-            min(
-                button_x + button_width / 2 - self._width / 2,
-                screen_x + screen_width - self._width - 8,
-            ),
-        )
-        self._top = min(button_y - 6, screen_y + screen_height - 6)
+        right = screen_x + screen_width
+        top = screen_y + screen_height
+        # Finder 재열기나 설정 닫기 직후 메뉴바 창이 잠시 화면을 잃을 수 있다.
+        # 버튼이 화면 상단에 실제로 배치되기 전에는 해당 화면의 우측 위에 표시한다.
+        self._left = right - self._width - 8
+        self._top = top - 6
+        if anchor_window is not None and anchor_screen is not None:
+            anchor = anchor_window.convertRectToScreen_(
+                button.convertRect_toView_(button.bounds(), None)
+            )
+            (x, y), (width, height) = anchor
+            center = x + width / 2
+            if width > 0 and height > 0 and screen_x <= center <= right and y + height >= top:
+                self._left = max(screen_x + 8, min(center - self._width / 2, self._left))
+                self._top = min(y, top) - 6
         self.resize(self._width, self._height)
         self._window.makeKeyAndOrderFront_(None)
         # 키 창이 되면서 첫 입력인 출근 시각이 자동으로 선택되지 않게 초점을 비운다.

@@ -41,13 +41,13 @@ class WatchInbox(Protocol):
         ...
 
     def inbox_page(
-        self, archived: bool, before: str | None, limit: int = 50
+        self, archived: bool | None, before: str | None, limit: int = 50
     ) -> tuple[list[dict[str, object]], str | None]:
         """최신순으로 알림 한 페이지와 다음 조회 위치를 읽는다."""
         ...
 
     def mark_all_read(self) -> None:
-        """보관함을 제외한 받은 알림을 모두 읽음 처리한다."""
+        """기존 보관 상태를 유지하며 모든 알림을 읽음 처리한다."""
         ...
 
     def update(self, identifier: str, read: bool | None, archived: bool | None) -> None:

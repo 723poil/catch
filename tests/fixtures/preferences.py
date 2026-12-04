@@ -65,7 +65,7 @@ class WatchFixture:
         """현재 보관 선택에 해당하는 알림을 반환한다."""
         if before == "older" and not archived:
             return InboxPage((self.older_row,), None)
-        rows = (self.row,) if self.row.archived == archived else ()
+        rows = (self.row,) if not archived or self.row.archived else ()
         return InboxPage(rows, None if archived else "older")
 
     def add(self, url: str) -> None:
@@ -77,9 +77,8 @@ class WatchFixture:
         self.registered = tuple(page for page in self.registered if page.id != identifier)
 
     def mark_all_read(self) -> None:
-        """보관함을 제외한 받은 알림을 모두 읽음 처리한다."""
-        if not self.row.archived:
-            self.row = replace(self.row, read=True)
+        """기존 보관 상태를 유지하며 모든 알림을 읽음 처리한다."""
+        self.row = replace(self.row, read=True)
         self.older_row = replace(self.older_row, read=True)
 
     def update(

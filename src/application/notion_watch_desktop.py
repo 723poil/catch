@@ -41,7 +41,7 @@ class WatchClient(Protocol):
         ...
 
     def inbox(self, archived: bool, before: str | None = None) -> InboxPage:
-        """보관 여부에 해당하는 알림을 조회한다."""
+        """통합 알림을 조회하며 이전 호출자는 보관한 알림만 선택할 수 있다."""
         ...
 
     def add(self, url: str) -> None:
@@ -53,7 +53,7 @@ class WatchClient(Protocol):
         ...
 
     def mark_all_read(self) -> None:
-        """보관함을 제외한 받은 알림을 모두 읽음 처리한다."""
+        """기존 보관 상태를 유지하며 모든 알림을 읽음 처리한다."""
         ...
 
     def update(
