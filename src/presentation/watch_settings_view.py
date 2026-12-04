@@ -3,17 +3,11 @@
 import time
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
-from datetime import datetime
 from functools import partial
-from math import ceil
 from typing import Literal
 
 from AppKit import (
-    NSBox,
-    NSBoxSeparator,
     NSButton,
-    NSColor,
-    NSFont,
     NSNoBorder,
     NSScrollView,
     NSTextAlignmentCenter,
@@ -24,30 +18,19 @@ from Foundation import NSObject
 
 from src.application.notion_links import notion_link
 from src.application.notion_watch_desktop import InboxRow, PageRow, WatchClient
-from src.domain.work_dates import SEOUL
 from src.presentation.native_views import (
+    CARD_PADDING,
+    CARD_WIDTH,
     button,
     card,
     frame,
-    icon_button,
     label,
     symbol,
 )
+from src.presentation.watch_rows import draw_watch_rows
 
 type Tab = Literal["inbox", "pages"]
 type Rows = tuple[PageRow | InboxRow, ...]
-
-
-def _wrapped(
-    value: str, width: float, *, size: float, bold: bool = False, secondary: bool = False
-) -> NSTextField:
-    """실제 표시 폭에서 줄바꿈한 높이를 올림해 마지막 줄까지 확보한다."""
-    field = NSTextField.wrappingLabelWithString_(value)
-    field.setFont_(NSFont.boldSystemFontOfSize_(size) if bold else NSFont.systemFontOfSize_(size))
-    field.setTextColor_(NSColor.secondaryLabelColor() if secondary else NSColor.labelColor())
-    height = ceil(field.cell().cellSizeForBounds_(frame(0, 0, width, 10000))[1])
-    field.setFrame_(frame(0, 0, width, height))
-    return field
 
 
 class WatchActions(NSObject):
@@ -102,11 +85,13 @@ class WatchSettingsView:
         self.content_height = 0.0
         self.inbox_fields: tuple[str, ...] = ("title", "body", "time")
         self.panel = panel
-        self.width = parent.frame()[1][0] - 32 if panel else 584.0
-        self.scroll_width = self.width if panel else self.width - 32
+        self.width = (
+            parent.frame()[1][0] - 2 * CARD_PADDING if panel else CARD_WIDTH + 2 * CARD_PADDING
+        )
+        self.scroll_width = self.width if panel else self.width - 2 * CARD_PADDING
         self.list_width = self.scroll_width
         self.root = NSView.alloc().initWithFrame_(
-            frame(16 if panel else 160, 8, self.width, self.height)
+            frame(CARD_PADDING if panel else 160, 8, self.width, self.height)
         )
         parent.addSubview_(self.root)
         self.root.setHidden_(True)
@@ -116,12 +101,14 @@ class WatchSettingsView:
             self.root, "다시 불러오기", self.width - 120, 10, 110, self.actions, "reload:"
         )
         self.reload_button.setHidden_(panel)
-        self.connection = card(self.root, 16, self.height - 66, 552, 58)
+        self.connection = card(self.root, CARD_PADDING, self.height - 66, CARD_WIDTH, 58)
         self.input = NSTextField.alloc().initWithFrame_(frame(16, 16, 426, 26))
         self.input.setPlaceholderString_("Notion 페이지 URL")
         self.connection.addSubview_(self.input)
         self.add_button = button(self.connection, "연결", 450, 16, 86, self.actions, "add:")
-        self.scroll = NSScrollView.alloc().initWithFrame_(frame(16, 48, 552, viewport - 12))
+        self.scroll = NSScrollView.alloc().initWithFrame_(
+            frame(CARD_PADDING, 48, CARD_WIDTH, viewport - 12)
+        )
         self.scroll.setHasVerticalScroller_(True)
         self.scroll.setDrawsBackground_(False)
         self.scroll.setBorderType_(NSNoBorder)
@@ -318,96 +305,18 @@ class WatchSettingsView:
             self.inbox_fields = fields
             self.draw()
 
-    def _inbox_lines(self, row: InboxRow) -> list[NSTextField]:
-        """선택한 항목만 순서대로 만들고 첫 줄 양옆의 조작 공간을 비운다."""
-        lines: list[NSTextField] = []
-        for key in self.inbox_fields:
-            width = self.list_width - (88 if not lines else 56)
-            if key == "title" and row.title:
-                field = _wrapped(row.title, width, size=13, bold=not row.read)
-            elif key == "body" and row.body:
-                field = _wrapped(row.body, width, size=12)
-            elif key == "time":
-                stamp = datetime.fromisoformat(row.occurred_at).astimezone(SEOUL)
-                pattern = "%H:%M" if stamp.date() == datetime.now(SEOUL).date() else "%m.%d %H:%M"
-                field = _wrapped(stamp.strftime(pattern), width, size=11, secondary=True)
-                field.setToolTip_(stamp.strftime("%Y.%m.%d %H:%M"))
-            else:
-                continue
-            lines.append(field)
-        return lines
-
     def draw(self) -> None:
-        """알림 원본과 상태 변경 버튼을 각 행의 실제 식별자에 연결한다."""
-        width = self.list_width
-        layout: list[tuple[PageRow | InboxRow, list[NSTextField], float]] = []
-        for row in self.rows:
-            if isinstance(row, InboxRow):
-                lines = self._inbox_lines(row)
-                content = sum(line.frame()[1][1] for line in lines) + 4 * max(0, len(lines) - 1)
-                # 표시 항목을 모두 숨겨도 원본 열기와 읽음 전환은 계속 제공한다.
-                layout.append((row, lines, max(34, 16 + content)))
-            else:
-                layout.append((row, [], 46))
-        self.content_height = sum(item[2] for item in layout)
-        height = max(self.scroll.frame()[1][1], self.content_height)
-        doc = NSView.alloc().initWithFrame_(frame(0, 0, width, height))
-        self.scroll.setDocumentView_(doc)
-        top = height
-        if layout:
-            card(doc, 0, height - self.content_height, width, self.content_height, glass=self.panel)
-        for index, (row, contents, row_height) in enumerate(layout):
-            bottom = top - row_height
-            if isinstance(row, PageRow):
-                # 입력 카드의 실제 좌표를 사용해 안쪽 여백과 버튼 위치까지 일치시킨다.
-                field_x = self.input.convertRect_toView_(self.input.bounds(), doc)[0][0]
-                (action_x, _), (action_width, _) = self.add_button.convertRect_toView_(
-                    self.add_button.bounds(), doc
-                )
-                label(doc, row.url, field_x, bottom + 13, action_x - field_x - 8).setToolTip_(
-                    row.url
-                )
-                button(
-                    doc, "연결 해제", action_x, bottom + 9, action_width, self.actions, "move:"
-                ).setTag_(index)
-            else:
-                if index:
-                    divider = NSBox.alloc().initWithFrame_(frame(16, top - 1, width - 32, 1))
-                    divider.setBoxType_(NSBoxSeparator)
-                    doc.addSubview_(divider)
-                image = symbol(doc, "bell", 14, top - 27)
-                image.setContentTintColor_(
-                    NSColor.secondaryLabelColor() if row.read else NSColor.labelColor()
-                )
-                cursor = top - 8
-                for field in contents:
-                    fw, fh = field.frame()[1]
-                    field.setFrame_(frame(40, cursor - fh, fw, fh))
-                    doc.addSubview_(field)
-                    cursor -= fh + 4
-                # 알림마다 같은 경로로 원문을 열고 읽음 상태를 변경한다.
-                link = button(doc, "", 0, bottom, width, self.actions, "open:", bordered=False)
-                link.setFrame_(frame(0, bottom, width, row_height))
-                link.setTransparent_(True)
-                link.setTag_(index)
-                open_label = (
-                    f"{row.title} 원본 열기"
-                    if "title" in self.inbox_fields and row.title
-                    else "알림 원본 열기"
-                )
-                link.setAccessibilityLabel_(open_label)
-                link.setToolTip_(open_label)
-                icon_button(
-                    doc,
-                    "envelope" if row.read else "envelope.open",
-                    "안 읽음으로" if row.read else "읽음으로",
-                    width - 42,
-                    top - 30,
-                    self.actions,
-                    "toggle:",
-                ).setTag_(index)
-            top = bottom
-        doc.scrollPoint_((0, max(0, height - self.scroll.frame()[1][1])))
+        """현재 표시 설정과 행을 네이티브 목록에 반영한다."""
+        self.content_height = draw_watch_rows(
+            self.scroll,
+            self.list_width,
+            self.rows,
+            self.inbox_fields,
+            self.actions,
+            self.input,
+            self.add_button,
+            panel=self.panel,
+        )
 
     def add(self) -> None:
         """감시할 주소는 사용자가 입력한 원래 주소로 등록한다."""

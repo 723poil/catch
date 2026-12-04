@@ -20,17 +20,16 @@ from src.presentation.native_views import (
     CARD_TITLE,
     CARD_WIDTH,
     FORM_CONTROL_X,
-    FORM_LABEL_WIDTH,
     FORM_ROW,
     button,
-    card,
     card_height,
     form_control_y,
-    form_dividers,
     form_row_y,
     frame,
     label,
     place_label,
+    row_label,
+    settings_card,
 )
 from src.presentation.registration_status import registration_status
 from src.presentation.settings_badge import SettingsBadge
@@ -153,7 +152,7 @@ class SlackSettingsView:
             document, top, "DM 받을 계정", MEMBER_ROWS
         )
         row = form_row_y(member_height, 0)
-        self._row_label(member, "멤버 ID", row)
+        row_label(member, "멤버 ID", row)
         self.member = self._field(member, row, secure=False)
         self.member.setPlaceholderString_("U로 시작하는 ID")
         # 찾는 곳은 화면 줄 대신 입력칸 도움말로만 알려 준다.
@@ -164,19 +163,19 @@ class SlackSettingsView:
         # 봇 토큰: 저장·삭제, 연결 확인, 본인 테스트 DM.
         bot, bot_height, self._token_badge = self._card(document, top, "봇 토큰", BOT_ROWS)
         row = form_row_y(bot_height, 0)
-        self._row_label(bot, "토큰", row)
+        row_label(bot, "토큰", row)
         self.token = self._field(bot, row, secure=True)
         self._token_save = self._button(bot, "저장", SAVE_X, row, ACTION_WIDTH, "saveToken:")
         self._token_save.setToolTip_("Slack에 토큰을 확인한 뒤 저장합니다.")
         self._delete = self._button(bot, "삭제", DELETE_X, row, ACTION_WIDTH, "delete:")
         self._delete.setToolTip_("봇 토큰만 지웁니다. 멤버 ID는 유지합니다.")
         row = form_row_y(bot_height, 1)
-        self._row_label(bot, "연결된 봇", row)
+        row_label(bot, "연결된 봇", row)
         self._identity = self._value(bot, "", row, width=FIELD_WIDTH)
         self._check = self._button(bot, "연결 확인", SAVE_X, row, WIDE_WIDTH, "check:")
         self._check.setToolTip_("메시지를 보내지 않고 저장된 봇 토큰으로 연결을 확인합니다.")
         row = form_row_y(bot_height, 2)
-        self._row_label(bot, "테스트", row)
+        row_label(bot, "테스트", row)
         self._test = self._button(bot, "테스트 알림", SAVE_X, row, WIDE_WIDTH, "test:")
         self._test.setToolTip_(
             "저장한 멤버 ID로 테스트 DM을 한 건 보냅니다. 봇에 chat:write 권한이 필요합니다."
@@ -186,7 +185,7 @@ class SlackSettingsView:
         # 앱 토큰: 보관만 하며 DM 발송에는 쓰지 않는다.
         app, app_height, self._app_badge = self._card(document, top, "앱 토큰", APP_ROWS)
         row = form_row_y(app_height, 0)
-        caption = self._row_label(app, "토큰", row)
+        caption = row_label(app, "토큰", row)
         caption.setToolTip_("Socket Mode 수신용 xapp- 토큰. DM 알림에는 필요 없고 저장만 합니다.")
         self.app_token = self._field(app, row, secure=True)
         self._app_save = self._button(app, "저장", SAVE_X, row, ACTION_WIDTH, "saveAppToken:")
@@ -200,22 +199,11 @@ class SlackSettingsView:
     ) -> tuple[NSView, float, SettingsBadge]:
         """위쪽 y가 top인 제목 카드와 제목 줄 오른쪽 상태 배지를 만든다."""
         height = card_height(rows)
-        view = NSView.alloc().initWithFrame_(frame(CARD_PADDING, top - height, CARD_WIDTH, height))
-        document.addSubview_(view)
-        card(view, 0, 0, CARD_WIDTH, height)
-        form_dividers(view, height, rows)
+        view = settings_card(document, title, rows, top=top)
         title_y = height - CARD_PADDING - CARD_TITLE
-        heading = label(view, title, 0, 0, 300, size=13, bold=True)
-        place_label(heading, CARD_PADDING, title_y, 300, CARD_TITLE)
         # 배지는 제목 줄(높이 20) 오른쪽 끝에 붙고 글자 폭만큼만 차지한다.
         badge = SettingsBadge(view, CARD_WIDTH - CARD_PADDING - BADGE_SLOT, title_y, BADGE_SLOT)
         return view, height, badge
-
-    def _row_label(self, parent: NSView, text: str, y: float) -> NSTextField:
-        """항목 이름은 왼쪽 칸에서 입력 줄 높이의 가운데에 둔다."""
-        name = label(parent, text, 0, 0, FORM_LABEL_WIDTH - 8)
-        place_label(name, CARD_PADDING, y, FORM_LABEL_WIDTH - 8, FORM_ROW)
-        return name
 
     def _value(
         self,

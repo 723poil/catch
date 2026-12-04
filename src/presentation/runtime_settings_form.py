@@ -11,18 +11,17 @@ from src.application.runtime_settings import parse_runtime_settings
 from src.domain.runtime_settings import RuntimeSettings
 from src.presentation.native_views import (
     CARD_PADDING,
-    CARD_TITLE,
     CARD_WIDTH,
     FORM_CONTROL_X,
-    FORM_LABEL_WIDTH,
     FORM_ROW,
-    card,
     card_height,
     form_control_y,
     form_row_y,
     frame,
     label,
     place_label,
+    row_label,
+    settings_card,
 )
 from src.presentation.runtime_settings_controller import RuntimeSettingsController
 
@@ -30,22 +29,9 @@ from src.presentation.runtime_settings_controller import RuntimeSettingsControll
 PAGE_TOP = 8.0
 # 계정 카드는 ID·목록 범위 두 줄이다.
 ACCOUNT_HEIGHT = card_height(1)
-# 기본 입력칸 높이와 목록 범위 선택 폭이다.
+# 기본 입력칸 높이와 사용자 선택 메뉴 폭이다.
 FIELD_HEIGHT = 22.0
 POLICY_WIDTH = 240.0
-
-
-def card_title(parent: NSView, text: str, height: float) -> None:
-    """카드 제목은 왼쪽 위 안쪽 여백에 같은 크기로 둔다."""
-    title = label(parent, text, CARD_PADDING, 0, 300, size=13, bold=True)
-    place_label(title, CARD_PADDING, height - CARD_PADDING - CARD_TITLE, 300, CARD_TITLE)
-
-
-def row_label(parent: NSView, text: str, row_y: float) -> NSTextField:
-    """항목 이름은 왼쪽 칸에서 입력 줄 높이의 가운데에 둔다."""
-    name = label(parent, text, CARD_PADDING, 0, FORM_LABEL_WIDTH - 8)
-    place_label(name, CARD_PADDING, row_y, FORM_LABEL_WIDTH - 8, FORM_ROW)
-    return name
 
 
 def row_caption(parent: NSView, text: str, row_y: float) -> NSTextField:
@@ -86,17 +72,11 @@ class RuntimeSettingsForm:
         self._person_ids: list[str | None] = []
         self._person_titles: list[str] = []
         self._manual = False
-        # 아래 토큰·링크 카드가 필요하면 문서를 늘리므로 처음에는 보이는 높이로 만든다.
+        # 계정 카드 아래의 연동 설정과 같은 스크롤 문서를 사용한다.
         notion = NSView.alloc().initWithFrame_(frame(0, 0, 584, viewport))
         notion_page.setDocumentView_(notion)
         height = ACCOUNT_HEIGHT
-        section = NSView.alloc().initWithFrame_(
-            frame(CARD_PADDING, viewport - PAGE_TOP - height, CARD_WIDTH, height)
-        )
-        notion.addSubview_(section)
-        card(section, 0, 0, CARD_WIDTH, height)
-        # 설명 줄은 입력 줄이 아니므로 위 두 줄 사이에만 구분선을 긋는다.
-        card_title(section, "내 계정", height)
+        section = settings_card(notion, "내 계정", 1, top=viewport - PAGE_TOP)
 
         row = form_row_y(height, 0)
         row_label(section, "사용자", row)

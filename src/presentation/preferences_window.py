@@ -40,19 +40,16 @@ from src.presentation.mcp_settings_controller import McpSettingsController
 from src.presentation.mcp_settings_view import McpSettingsView
 from src.presentation.native_views import (
     CARD_PADDING,
-    CARD_TITLE,
-    CARD_WIDTH,
     FORM_CONTROL_X,
-    FORM_LABEL_WIDTH,
-    FORM_ROW,
     button,
-    card,
     card_height,
     form_control_y,
     form_row_y,
     frame,
     label,
     place_label,
+    row_label,
+    settings_card,
 )
 from src.presentation.notification_check_view import NotificationCheckView
 from src.presentation.notification_identity_controller import NotificationIdentityController
@@ -73,10 +70,6 @@ from src.presentation.slack_settings_view import SlackSettingsView
 from src.presentation.update_button import UpdateChecks
 from src.presentation.watch_settings_view import WatchSettingsView
 from src.presentation.work_rules_form import WorkRulesEditor, WorkRulesForm
-
-# 화면 페이지 카드 위 여백과 표시 순서 목록의 한 줄 높이다(드래그 손잡이·체크박스가 들어가는 표 행).
-SCREEN_PAGE_TOP = 8.0
-SECTION_ROW = 32.0
 
 
 class PreferencesActions(NSObject):
@@ -351,27 +344,16 @@ class PreferencesWindow:
         height = max(284.0, viewport)
         document = NSView.alloc().initWithFrame_(frame(0, 0, 584, height))
         page.setDocumentView_(document)
-        # 근무 카드: 퇴근 시각과 남은 시간 중 무엇을 크게 보일지 고른다.
-        work_height = card_height(1)
-        self._work_display_card = NSView.alloc().initWithFrame_(
-            frame(CARD_PADDING, height - work_height - 16, CARD_WIDTH, work_height)
-        )
-        document.addSubview_(self._work_display_card)
-        card(self._work_display_card, 0, 0, CARD_WIDTH, work_height)
-        work_title = label(self._work_display_card, "근무 카드", 0, 0, 300, size=13, bold=True)
-        place_label(
-            work_title, CARD_PADDING, work_height - CARD_PADDING - CARD_TITLE, 300, CARD_TITLE
-        )
-        row = form_row_y(work_height, 0)
-        caption = label(self._work_display_card, "퇴근 표시", 0, 0, FORM_LABEL_WIDTH - 8)
-        place_label(caption, CARD_PADDING, row, FORM_LABEL_WIDTH - 8, FORM_ROW)
+        work_card = settings_card(document, "근무 카드", 1, top=height - CARD_PADDING)
+        row = form_row_y(card_height(1), 0)
+        row_label(work_card, "퇴근 표시", row)
         self._departure_display = NSPopUpButton.alloc().initWithFrame_pullsDown_(
             frame(FORM_CONTROL_X - 3, form_control_y(row, 26), 160, 26), False
         )
         self._departure_display.addItemsWithTitles_(["퇴근 시각", "남은 시간"])
         self._departure_display.setTarget_(self._actions)
         self._departure_display.setAction_("departureDisplay:")
-        self._work_display_card.addSubview_(self._departure_display)
+        work_card.addSubview_(self._departure_display)
         document.scrollPoint_((0, max(0, height - viewport)))
 
     def _build_notification_page(

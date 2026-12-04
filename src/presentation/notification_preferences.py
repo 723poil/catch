@@ -17,20 +17,19 @@ from src.application.notifications import NotificationChannel
 from src.presentation.native_views import (
     CARD_GAP,
     CARD_PADDING,
-    CARD_TITLE,
     CARD_WIDTH,
     FORM_CONTROL_X,
-    FORM_LABEL_WIDTH,
     FORM_ROW,
     card,
     card_height,
     form_control_y,
-    form_dividers,
     form_row_y,
     frame,
     icon_button,
     label,
     place_label,
+    row_label,
+    settings_card,
 )
 
 # 페이지 맨 위 카드와 스크롤 영역 위쪽 사이 여백이다.
@@ -51,7 +50,7 @@ def departure_choice_title(offsets: tuple[int, ...]) -> str:
 
 
 def departure_title(minutes: int) -> str:
-    """퇴근 알림 칩의 짧은 이름이다."""
+    """퇴근 알림 시각의 짧은 이름이다."""
     if minutes == 0:
         return "정시"
     if minutes % 60 == 0:
@@ -200,37 +199,30 @@ class NotificationPreferences:
         self._departure_changed = departure_changed
         self._departure_actions = DepartureActions.alloc().init()
         self._departure_actions.owner = self
-        self._page, self._viewport = page, viewport
         self.document = NSView.alloc().initWithFrame_(frame(0, 0, 584, viewport))
         page.setDocumentView_(self.document)
 
         general_rows = 2 if permission else 1
-        self._general = self._card("알림", general_rows)
+        self._general = settings_card(self.document, "알림", general_rows)
         self.enabled = self._switch_row(self._general, "알림 사용", 0, general_rows)
         # 권한 확인 줄은 알림 설정 화면이 제어기와 함께 채운다.
         self.permission_row: tuple[NSView, float] | None = (
             (self._general, form_row_y(card_height(general_rows), 1)) if permission else None
         )
 
-        self._channels_card = self._card("전달 채널", max(1, len(channels)))
+        self._channels_card = settings_card(self.document, "전달 채널", max(1, len(channels)))
         self.channels = {
             channel.key: self._switch_row(self._channels_card, channel.title, index, len(channels))
             for index, channel in enumerate(channels)
         }
 
-        self._departure = self._card("퇴근 알림", 1)
-        departure_label = label(self._departure, "알림 시각", 0, 0, FORM_LABEL_WIDTH - 8)
-        place_label(
-            departure_label,
-            CARD_PADDING,
-            form_row_y(card_height(1), 0),
-            FORM_LABEL_WIDTH - 8,
-            FORM_ROW,
-        )
+        self._departure = settings_card(self.document, "퇴근 알림", 1)
+        departure_row = form_row_y(card_height(1), 0)
+        row_label(self._departure, "알림 시각", departure_row)
         self.departure = NSPopUpButton.alloc().initWithFrame_pullsDown_(
             frame(
                 FORM_CONTROL_X - 3,
-                form_control_y(form_row_y(card_height(1), 0), 26),
+                form_control_y(departure_row, 26),
                 DEPARTURE_WIDTH,
                 26,
             ),
@@ -260,22 +252,10 @@ class NotificationPreferences:
         """알림 사용 여부에 따라 함께 켜고 끄는 퇴근 알림 입력이다."""
         return (self.departure,)
 
-    def _card(self, title: str, rows: int) -> NSView:
-        """제목과 rows줄짜리 카드를 담은 뷰를 만든다. 위치는 배치 때 정한다."""
-        height = card_height(rows)
-        view = NSView.alloc().initWithFrame_(frame(CARD_PADDING, 0, CARD_WIDTH, height))
-        self.document.addSubview_(view)
-        card(view, 0, 0, CARD_WIDTH, height)
-        heading = label(view, title, 0, 0, 300, size=13, bold=True)
-        place_label(heading, CARD_PADDING, height - CARD_PADDING - CARD_TITLE, 300, CARD_TITLE)
-        form_dividers(view, height, rows)
-        return view
-
     def _switch_row(self, parent: NSView, title: str, row: int, rows: int) -> NSSwitch:
         """이름은 왼쪽, 기본 스위치는 카드 오른쪽 여백에 맞춘다."""
         y = form_row_y(card_height(rows), row)
-        caption = label(parent, title, 0, 0, 300)
-        place_label(caption, CARD_PADDING, y, 300, FORM_ROW)
+        row_label(parent, title, y, width=300)
         control = NSSwitch.alloc().initWithFrame_(
             frame(
                 CARD_WIDTH - CARD_PADDING - SWITCH_WIDTH,

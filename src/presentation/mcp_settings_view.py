@@ -27,20 +27,20 @@ from src.presentation.native_views import (
     BUTTON_BEZEL_INSET,
     CARD_GAP,
     CARD_PADDING,
-    CARD_TITLE,
     CARD_WIDTH,
     FORM_CONTROL_X,
-    FORM_LABEL_WIDTH,
     FORM_ROW,
     button,
     card,
     card_height,
+    card_title,
     form_control_y,
     form_dividers,
     form_row_y,
     frame,
     label,
     place_label,
+    row_label,
 )
 from src.presentation.settings_badge import SettingsBadge
 
@@ -186,7 +186,7 @@ class McpSettingsView:
         self._server = self._section()
         height = self._draw_card(self._server, "MCP 서버", 3)
         row = form_row_y(height, 0)
-        self._row_label(self._server, "사용", row)
+        row_label(self._server, "사용", row)
         self._status = SettingsBadge(
             self._server,
             FORM_CONTROL_X,
@@ -207,31 +207,31 @@ class McpSettingsView:
         self.enabled.setAccessibilityLabel_("MCP 사용")
         self._server.addSubview_(self.enabled)
         row = form_row_y(height, 1)
-        self._row_label(self._server, "주소", row)
+        row_label(self._server, "주소", row)
         self.endpoint = NSTextField.textFieldWithString_("")
         self._place_field(self._server, self.endpoint, row)
         self.endpoint.setEditable_(False)
         self.endpoint.setSelectable_(True)
         self._end_button(self._server, "주소 복사", COPY_WIDTH, row, "copyEndpoint:")
         row = form_row_y(height, 2)
-        self._row_label(self._server, "최근 사용", row)
+        row_label(self._server, "최근 사용", row)
         self._recent = self._value(self._server, row)
 
         # 발급 카드: 이름·기간을 고른 뒤 발급하고, 원문은 이 창에서 한 번만 복사한다.
         self._issuing = self._section()
         height = self._draw_card(self._issuing, "토큰 발급", 3)
         row = form_row_y(height, 0)
-        self._row_label(self._issuing, "이름", row)
+        row_label(self._issuing, "이름", row)
         self.name = NSTextField.textFieldWithString_("")
         self._place_field(self._issuing, self.name, row)
         self.name.setPlaceholderString_("예: 업무용")
         self.name.setDelegate_(self._actions)
         row = form_row_y(height, 1)
-        self._row_label(self._issuing, "유효 기간", row)
+        row_label(self._issuing, "유효 기간", row)
         self.period = self._popup(self._issuing, row, [title for title, _ in PERIODS], 2)
         self._issue = self._end_button(self._issuing, "발급", ISSUE_WIDTH, row, "issue:")
         row = form_row_y(height, 2)
-        self._row_label(self._issuing, "새 토큰", row)
+        row_label(self._issuing, "새 토큰", row)
         self.issued = NSSecureTextField.textFieldWithString_("")
         self._place_field(self._issuing, self.issued, row)
         self.issued.setEditable_(False)
@@ -246,7 +246,7 @@ class McpSettingsView:
         self._skill = self._section()
         height = self._draw_card(self._skill, "AI 스킬", 2)
         row = form_row_y(height, 0)
-        self._row_label(self._skill, "설치할 앱", row)
+        row_label(self._skill, "설치할 앱", row)
         self.skill_target = self._popup(
             self._skill, row, [name for name, _ in SKILL_TARGETS], len(SKILL_TARGETS) - 1
         )
@@ -257,7 +257,7 @@ class McpSettingsView:
             "선택한 앱에 업무 조회용 스킬을 설치합니다. MCP 연결은 해당 앱에서 설정하세요."
         )
         row = form_row_y(height, 1)
-        self._row_label(self._skill, "설치 버전", row)
+        row_label(self._skill, "설치 버전", row)
         self._versions = self._value(self._skill, row)
         self.render()
 
@@ -273,14 +273,8 @@ class McpSettingsView:
         view.setFrameSize_((CARD_WIDTH, height))
         card(view, 0, 0, CARD_WIDTH, height)
         form_dividers(view, height, rows)
-        caption = label(view, title, 0, 0, 300, size=13, bold=True)
-        place_label(caption, CARD_PADDING, height - CARD_PADDING - CARD_TITLE, 300, CARD_TITLE)
+        card_title(view, title, height)
         return height
-
-    def _row_label(self, parent: NSView, text: str, y: float) -> None:
-        """항목 이름은 왼쪽 칸에서 입력 줄 높이의 가운데에 둔다."""
-        name = label(parent, text, 0, 0, FORM_LABEL_WIDTH - 8)
-        place_label(name, CARD_PADDING, y, FORM_LABEL_WIDTH - 8, FORM_ROW)
 
     def _value(self, parent: NSView, y: float) -> NSTextField:
         """읽기 전용 값은 입력 칸 세로선에서 시작하고 길면 끝을 줄인다."""
