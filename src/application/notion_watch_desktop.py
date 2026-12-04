@@ -31,10 +31,15 @@ class InboxPage:
 
     items: tuple[InboxRow, ...]
     next_cursor: str | None
+    interval_seconds: int | None = None
 
 
 class WatchClient(Protocol):
     """현재 사용자의 로컬 감시 설정과 알림함을 제공한다."""
+
+    def set_interval(self, seconds: int) -> None:
+        """알림 수집 간격을 초 단위로 저장한다."""
+        ...
 
     def pages(self) -> tuple[PageRow, ...]:
         """등록한 페이지를 조회한다."""

@@ -24,6 +24,8 @@ class AppEnvironment:
     relevance_policy: str = "participation"
     snapshot_max_age_seconds: int = 1200
 
+    watch_interval: int = 900
+
 
 @dataclass(frozen=True)
 class McpEnvironment:
@@ -84,6 +86,7 @@ def app_environment(env: Mapping[str, str]) -> AppEnvironment:
         database_path(db) if db else None,
         policy,
         snapshot_max_age_seconds=int(age),
+        watch_interval=sync_interval(env),
     )
 
 

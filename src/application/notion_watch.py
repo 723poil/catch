@@ -28,6 +28,14 @@ class WatchEvent:
 class WatchInbox(Protocol):
     """페이지 설정과 사용자 알림을 관리하는 저장 계약이다."""
 
+    def interval(self, default: int) -> int | None:
+        """등록 페이지가 있으면 적용할 수집 주기를 반환한다."""
+        ...
+
+    def set_interval(self, seconds: int) -> None:
+        """등록 페이지에 적용할 공통 주기를 저장한다."""
+        ...
+
     def pages(self) -> dict[str, str]:
         """현재 등록한 페이지 ID와 주소를 반환한다."""
         ...

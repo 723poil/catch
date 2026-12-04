@@ -15,7 +15,7 @@ from src.application.errors import SnapshotError, SourceReadError
 from src.bootstrap.app_settings import application_environment
 from src.bootstrap.backup_restore import guard_startup
 from src.bootstrap.backup_transaction import pending_restore
-from src.bootstrap.environment import app_environment, required, sync_interval
+from src.bootstrap.environment import app_environment, required
 from src.bootstrap.instance import application_directory
 from src.bootstrap.local_listener import local_listener
 from src.bootstrap.notion_credentials import load_notion_environment
@@ -135,7 +135,10 @@ async def watch_pages(
     logger = logging.getLogger(__name__)
     while not stop.is_set():
         wake.clear()
+        delay = interval
         try:
+            saved_interval = await asyncio.to_thread(store.interval, interval)
+            delay = saved_interval or interval
             for page_id in await asyncio.to_thread(store.pages):
                 if stop.is_set():
                     return
@@ -151,9 +154,7 @@ async def watch_pages(
                     if error.code == "rate_limited":
                         # 원천이 지정한 대기 중에는 새 페이지 등록도 재시도를 앞당기지 않는다.
                         try:
-                            await asyncio.wait_for(
-                                stop.wait(), timeout=error.retry_after or interval
-                            )
+                            await asyncio.wait_for(stop.wait(), timeout=error.retry_after or delay)
                         except TimeoutError:
                             pass
                         # 제한이 풀리면 다음 등록 페이지도 확인할 기회를 갖는다.
@@ -164,7 +165,7 @@ async def watch_pages(
         except SnapshotError:
             logger.warning("Notion 알림 저장소 확인 실패")
         try:
-            await asyncio.wait_for(wake.wait(), timeout=interval)
+            await asyncio.wait_for(wake.wait(), timeout=delay)
         except TimeoutError:
             continue
 
@@ -175,7 +176,6 @@ async def _run_resident(env: Mapping[str, str]) -> None:
     legacy_token = env.get("NOTION_TOKEN") or None
     env = load_notion_environment(load_runtime_environment(env), keep_api_available=True)
     environment = app_environment(env)
-    interval = sync_interval(env)
     token = environment.notion_token
     path = required(env, "DATABASE_PATH")
     database = Database(path)
@@ -236,7 +236,7 @@ async def _run_resident(env: Mapping[str, str]) -> None:
                             client,
                             token,
                             environment.notion_user_id,
-                            interval,
+                            environment.watch_interval,
                             wake,
                         )
 

@@ -149,6 +149,10 @@ class Callbacks(NSObject):
         """근무 카드에서 별도 출퇴근 기록 창을 연다."""
         self.owner.open_records()
 
+    def interval_(self, sender: object) -> None:
+        """메뉴에서 고른 주기를 저장하고 알림함 상태를 다시 읽는다."""
+        self.owner.change_interval()
+
     def tick_(self, sender: object) -> None:
         """계산·저장 결과를 메인 루프에서 처리한다."""
         self.owner.tick()
@@ -412,6 +416,14 @@ class MenuBarApp:
         self.read_all_button.setRefusesFirstResponder_(False)
         self.read_all_button.setAccessibilityLabel_("알림함의 모든 알림을 읽음으로 표시")
         self.read_all_button.setHidden_(True)
+        self._interval_label = label(self.inbox_header, "수집 주기", 120, 5, 60, size=11)
+        self._interval = self._selector(
+            178, 0, 92, [f"{minutes}분" for minutes in INTERVAL_MINUTES], parent=self.inbox_header
+        )
+        self._interval.setAction_("interval:")
+        self._interval.setAccessibilityLabel_("알림 수집 주기")
+        self._interval.setHidden_(True)
+        self._interval_label.setHidden_(True)
         self.panel_inbox = WatchSettingsView(
             self._view,
             INBOX_HEIGHT - INBOX_FOOTER_HEIGHT,
@@ -423,6 +435,32 @@ class MenuBarApp:
         self._layout_panel()
         self.arrival.setEnabled_(False)
         self.leave.setEnabled_(False)
+
+    def change_interval(self) -> None:
+        """사용자가 선택한 기본 항목만 저장하고 목록 조회와 직렬화한다."""
+        index = self._interval.indexOfSelectedItem()
+        if 0 <= index < len(INTERVAL_MINUTES):
+            seconds = INTERVAL_MINUTES[index] * 60
+            self.panel_inbox.load(lambda: self._watch_client.set_interval(seconds))
+
+    def _update_interval(self) -> None:
+        """알림 등록 페이지가 있을 때만 저장된 주기를 표시한다."""
+        seconds = self.panel_inbox.interval_seconds
+        self._interval.setHidden_(seconds is None)
+        self._interval_label.setHidden_(seconds is None)
+        if seconds is None:
+            return
+        self._interval.setEnabled_(self.panel_inbox.future is None)
+        # 환경이나 기존 설정에 저장된 사용자 지정 간격도 정확하게 표시한다.
+        title = f"{seconds}초" if seconds % 60 else f"{seconds // 60}분"
+        if self._interval.titleOfSelectedItem() == title:
+            return
+        titles = [f"{minutes}분" for minutes in INTERVAL_MINUTES]
+        if title not in titles:
+            titles.append(title)
+        self._interval.removeAllItems()
+        self._interval.addItemsWithTitles_(titles)
+        self._interval.selectItemAtIndex_(titles.index(title))
 
     def _update_read_all(self) -> None:
         """현재 알림함 페이지에 읽지 않은 알림이 있을 때만 조작을 표시한다."""
@@ -675,6 +713,7 @@ class MenuBarApp:
         visible = self._panel.is_visible()
         self.panel_inbox.tick(visible)
         if visible:
+            self._update_interval()
             self._update_read_all()
             self._layout_panel()
         if self._panel_requested and self._panel_requested():

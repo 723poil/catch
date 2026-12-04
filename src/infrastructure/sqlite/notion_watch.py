@@ -50,6 +50,28 @@ class SQLiteWatchStore:
         """공유 DB에 짧은 트랜잭션 단위로 접근한다."""
         self._database = database
 
+    def interval(self, default: int) -> int | None:
+        """등록 페이지가 있으면 저장 주기를, 첫 선택 전에는 환경 기본값을 읽는다."""
+        with self._database.transaction(read_only=True) as connection:
+            row = connection.execute(
+                """SELECT COALESCE((SELECT interval_seconds FROM collection_preferences
+                WHERE id=1), ?) WHERE EXISTS(SELECT 1 FROM notion_watch_pages)""",
+                (default,),
+            ).fetchone()
+            return int(row[0]) if row is not None else None
+
+    def set_interval(self, seconds: int) -> None:
+        """마지막 페이지 해제와 경쟁해도 등록된 페이지가 있을 때만 주기를 저장한다."""
+        with self._database.transaction() as connection:
+            changed = connection.execute(
+                """INSERT INTO collection_preferences(id,interval_seconds)
+                SELECT 1,? WHERE EXISTS(SELECT 1 FROM notion_watch_pages)
+                ON CONFLICT(id) DO UPDATE SET interval_seconds=excluded.interval_seconds""",
+                (seconds,),
+            ).rowcount
+        if not changed:
+            raise KeyError("등록된 알림 페이지가 없습니다.")
+
     def pages(self) -> dict[str, str]:
         """등록된 페이지를 등록 순서대로 조회한다."""
         with self._database.transaction(read_only=True) as connection:

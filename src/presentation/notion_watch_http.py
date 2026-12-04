@@ -34,7 +34,7 @@ async def _fields(request: Request) -> dict[str, object]:
 
 
 def create_watch_router(
-    store: WatchInbox, pages_changed: Callable[[], None] | None = None
+    store: WatchInbox, pages_changed: Callable[[], None] | None = None, default_interval: int = 900
 ) -> APIRouter:
     """조회와 명시적 변경을 구분해 페이지 확인을 요청 경로와 분리한다."""
     router = APIRouter(prefix="/v1/notion-watch")
@@ -71,15 +71,32 @@ def create_watch_router(
             raise HTTPException(404, detail="등록된 페이지를 찾을 수 없습니다.") from None
         return {"removed": True}
 
+    @router.put("/interval")
+    async def change_interval(request: Request) -> dict[str, bool]:
+        """등록된 페이지의 다음 수집부터 새 주기를 적용한다."""
+        fields = await _fields(request)
+        seconds = fields.get("seconds")
+        if set(fields) != {"seconds"} or type(seconds) is not int or not 60 <= seconds <= 86400:
+            raise HTTPException(422, detail="수집 주기를 확인하세요.")
+        try:
+            with _storage_errors():
+                await asyncio.to_thread(store.set_interval, seconds)
+        except KeyError:
+            raise HTTPException(409, detail="등록된 알림 페이지가 없습니다.") from None
+        if pages_changed is not None:
+            pages_changed()
+        return {"saved": True}
+
     @router.get("/inbox")
     def inbox(archived: bool | None = None, before: str | None = None) -> dict[str, object]:
         """알림 조회만으로 읽음 상태나 원천이 변경되지 않게 한다."""
         try:
             with _storage_errors():
                 items, cursor = store.inbox_page(archived, before)
+                interval = store.interval(default_interval)
         except ValueError:
             raise HTTPException(422, detail="알림 조회 위치를 확인하세요.") from None
-        return {"items": items, "next": cursor} if cursor else {"items": items}
+        return {"items": items, "intervalSeconds": interval, **({"next": cursor} if cursor else {})}
 
     @router.post("/inbox/mark-all-read")
     def mark_all_read() -> dict[str, bool]:
