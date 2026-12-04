@@ -71,7 +71,7 @@ class WorkRulesActions(NSObject):
 
     def changed_(self, sender: object) -> None:
         """요일과 계산 옵션은 규칙 초안을 변경한다."""
-        self.owner.controller.edited()
+        self.owner.mark_edited()
 
     def toggleDay_(self, sender: NSButton) -> None:
         """누른 요일만 근무일에서 넣거나 뺀다."""
@@ -92,7 +92,7 @@ class WorkRulesActions(NSObject):
 
     def controlTextDidChange_(self, event: NSNotification) -> None:
         """문자 입력을 저장할 초안으로 표시한다."""
-        self.owner.controller.edited()
+        self.owner.mark_edited()
 
 
 class WorkRulesForm:
@@ -263,7 +263,7 @@ class WorkRulesForm:
         row.start.setStringValue_("")
         row.end.setStringValue_("")
         self._break_count += 1
-        self.controller.edited()
+        self.mark_edited()
         self._layout()
 
     def remove_break(self, index: int) -> None:
@@ -275,7 +275,7 @@ class WorkRulesForm:
             row.start.setStringValue_(following.start.stringValue())
             row.end.setStringValue_(following.end.stringValue())
         self._break_count -= 1
-        self.controller.edited()
+        self.mark_edited()
         self._layout()
 
     def _field(self, parent: NSView, x: float, y: float, width: float, hint: str) -> NSTextField:
@@ -318,7 +318,7 @@ class WorkRulesForm:
             return
         self._workdays ^= {index}
         self._render_days()
-        self.controller.edited()
+        self.mark_edited()
 
     def _render_days(self) -> None:
         """켜진 요일만 강조색 칩으로 그린다."""
@@ -355,6 +355,18 @@ class WorkRulesForm:
         self.count_early.setState_(int(rules.count_early_arrival))
         self.early_half.setState_(int(rules.early_half_departure))
         self._layout()
+
+    def mark_edited(self) -> None:
+        """현재 저장 후보를 확정값과 비교하고 불완전한 입력도 보호한다."""
+        state = self.controller.state
+        if state is None or not self.controller.editable:
+            return
+        try:
+            changed = self.draft() != state.settings.rules
+        except ValueError:
+            # 입력 도중 검증에 실패한 초안도 종료 전에 보호한다.
+            changed = True
+        self.controller.edited(changed)
 
     def draft(self) -> WorkRules:
         """검증된 규칙만 저장과 계산에 사용한다."""

@@ -625,7 +625,12 @@ class MenuBarApp:
         """빠른 연속 선택은 마지막 값으로 모으고 계산은 즉시 갱신한다."""
         if self._base is None:
             return
-        self._dirty = True
+        # 저장 중에는 응답이 도착할 때 최신 선택을 다시 비교한다.
+        self._dirty = (
+            self._selection() != self._base
+            or self._controller.operation == "save"
+            and self._controller.busy
+        )
         self._last_edit = time.monotonic()
         self._forecast()
         self._set_message("")

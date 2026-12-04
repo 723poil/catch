@@ -106,10 +106,10 @@ class SettingsEditor[Value, State: EditableSettingsState]:
         self._saving = False
         self._pending = self._executor.submit(self._client.read)
 
-    def edited(self) -> None:
+    def edited(self, changed: bool = True) -> None:
         """문자 입력은 저장하지 않고 폼의 미저장 상태만 표시한다."""
         if self.editable:
-            self.dirty = True
+            self.dirty = changed
             self.error = None
 
     def save(self, value: Value) -> None:

@@ -58,7 +58,16 @@ class RecordsWindowActions(NSObject):
 
     def changed_(self, sender: object) -> None:
         """시·분·휴가 선택은 자동 저장 없이 초안으로 남긴다."""
-        self.owner.controller.edited()
+        detail = self.owner.controller.detail
+        if detail is not None:
+            item = detail.item
+            leave = item.leave if item.leave in SELECTABLE_LEAVES else SELECTABLE_LEAVES[0]
+            self.owner.controller.edited(
+                self.owner.arrival.value() != item.arrival
+                or self.owner.departure.value() != item.departure
+                or self.owner.leave.indexOfSelectedItem() != SELECTABLE_LEAVES.index(leave)
+                or (self.owner.overtime.state() == 1) != item.overtime
+            )
         self.owner.render()
 
     def cancel_(self, sender: object) -> None:

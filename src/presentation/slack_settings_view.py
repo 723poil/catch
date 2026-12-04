@@ -70,7 +70,10 @@ class SlackActions(NSObject):
             controller.error = None
             controller.error_code = None
         else:
-            controller.edited(token=notification.object() == self.owner.token)
+            controller.edited(
+                token=notification.object() == self.owner.token,
+                member=self.owner.member.stringValue(),
+            )
             controller.token_dirty = bool(self.owner.token.stringValue())
         self.owner.render()
 

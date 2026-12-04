@@ -103,14 +103,14 @@ class SlackSettingsController:
         self._operation = "read"
         self._pending = self._executor.submit(self._client.read, allow_prompt=allow_prompt)
 
-    def edited(self, *, token: bool) -> None:
+    def edited(self, *, token: bool, member: str) -> None:
         """탭 이동에서도 자동 저장 없이 입력 초안을 유지한다."""
         if not self.editable:
             return
         if token:
             self.token_dirty = True
         else:
-            self.member_dirty = True
+            self.member_dirty = self.state is None or member != (self.state.user_id or "")
         self.notice = ""
         self.error = None
         self.error_code = None

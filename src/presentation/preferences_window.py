@@ -121,8 +121,8 @@ class PreferencesActions(NSObject):
 
     def runtimeEdited_(self, sender: object) -> None:
         """입력은 즉시 저장하지 않고 초안 변경으로 표시한다."""
-        if self.owner._runtime_controller is not None:
-            self.owner._runtime_controller.edited()
+        if self.owner._runtime_form is not None:
+            self.owner._runtime_form.mark_edited()
         self.owner.render()
 
     def controlTextDidChange_(self, notification: NSNotification) -> None:
