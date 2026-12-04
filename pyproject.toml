@@ -1,6 +1,6 @@
 [project]
 name = "maeng-mate"
-version = "1.0.1"
+version = "1.0.2"
 description = "개인 PC 상주형 업무 비서"
 license = "MIT"
 license-files = ["LICENSE"]
