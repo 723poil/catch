@@ -99,7 +99,7 @@ from src.presentation.work_rules_form import WorkRulesEditor
 type Preview = Callable[[DayUpdate, WorkRules | None], DepartureResult]
 POPOVER_WIDTH = 480
 PANEL_CHROME_HEIGHT = 212.0
-INBOX_HEIGHT = 200.0
+INBOX_HEIGHT = 244.0
 INBOX_FOOTER_HEIGHT = 42.0
 INTERVAL_MINUTES = (1, 5, 10, 15, 30, 60)
 
