@@ -6,9 +6,6 @@ from dataclasses import replace
 from uuid import uuid4
 
 from AppKit import (
-    NSAlert,
-    NSAlertFirstButtonReturn,
-    NSAlertSecondButtonReturn,
     NSButton,
     NSNoBorder,
     NSPopUpButton,
@@ -16,7 +13,7 @@ from AppKit import (
     NSTextField,
     NSView,
 )
-from Foundation import NSObject
+from Foundation import NSNotification, NSObject
 
 from src.application.todos import Todo, TodoList
 from src.presentation.native_views import button, frame, label
@@ -36,8 +33,21 @@ class TodoActions(NSObject):
     owner: "TodoPanel"
 
     def add_(self, sender: object) -> None:
-        """빈 제목 입력창을 연다."""
-        self.owner.edit(None)
+        """입력 줄에서 Return 또는 확인 버튼으로 저장한다."""
+        self.owner.submit()
+
+    def cancel_(self, sender: object) -> None:
+        """제목 입력이나 삭제 확인을 취소한다."""
+        self.owner.reset_editor()
+        self.owner.draw()
+
+    def controlTextDidChange_(self, notification: NSNotification) -> None:
+        """입력 유무가 바뀌면 취소와 목록 조작 상태를 갱신한다."""
+        if (
+            self.owner.has_draft != self.owner.draft_visible
+            or bool(self.owner.entry.stringValue()) != self.owner.add.isEnabled()
+        ):
+            self.owner.draw()
 
     def rename_(self, sender: NSButton) -> None:
         """선택한 제목을 수정한다."""
@@ -66,7 +76,10 @@ class TodoPanel:
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="todos")
         self.future: Future[tuple[Todo, ...]] | None = None
         self.pending_write = False
-        self.modal = False
+        self.editing: Todo | None = None
+        self.deleting: Todo | None = None
+        self.submitted: Todo | None = None
+        self.draft_visible = False
         self.failed = False
         self.rows: tuple[Todo, ...] = ()
         self.actions = TodoActions.alloc().init()
@@ -90,12 +103,22 @@ class TodoPanel:
         self.filter.setAction_("filter:")
         self.root.addSubview_(self.filter)
         self.status = label(self.root, "", 102, 6, width - 200, secondary=True)
-        self.add = button(self.root, "할 일 추가", width - 86, 2, 82, self.actions, "add:")
+        self.entry = NSTextField.textFieldWithString_("")
+        self.entry.setPlaceholderString_("새 할 일 입력")
+        self.entry.setTarget_(self.actions)
+        self.entry.setAction_("add:")
+        # 탭을 떠나 포커스를 잃는 것만으로는 입력을 저장하지 않는다.
+        self.entry.cell().setSendsActionOnEndEditing_(False)
+        self.entry.setDelegate_(self.actions)
+        self.root.addSubview_(self.entry)
+        self.add = button(self.root, "추가", 0, 0, 56, self.actions, "add:")
+        self.cancel = button(self.root, "취소", 0, 0, 50, self.actions, "cancel:", bordered=False)
+        self.resize(200)
 
     def resize(self, height: float) -> None:
         """패널에서 실제로 쓸 수 있는 높이만 목록에 배분한다."""
         self.root.setFrameSize_((self.width, height))
-        self.scroll.setFrame_(frame(0, 32, self.width, max(1, height - 32)))
+        self.scroll.setFrame_(frame(0, 32, self.width, max(1, height - 70)))
         self.draw()
 
     def load(self, change: Callable[[], None] | None = None) -> None:
@@ -120,6 +143,17 @@ class TodoPanel:
             return
         try:
             self.rows = self.future.result()
+            # 쓰기 응답을 놓친 경우에도 재조회로 같은 항목의 반영을 확인한 뒤 초안을 비운다.
+            saved = self.submitted
+            if saved and any(
+                row.id == saved.id and row.title == saved.title and row.revision > saved.revision
+                for row in self.rows
+            ):
+                if self.editing is None and self.filter.indexOfSelectedItem() == 2:
+                    self.filter.selectItemAtIndex_(1)
+                self.reset_editor()
+            if self.deleting and self.deleting not in self.rows:
+                self.deleting = None
             self.failed = False
             self.status.setStringValue_("")
         except Exception:
@@ -133,46 +167,51 @@ class TodoPanel:
         """편집을 반영한 후 같은 필터로 목록을 불러온다."""
         self.load(lambda: self.client.save(item))
 
-    def edit(self, item: Todo | None) -> None:
-        """제목을 입력하고 확인했을 때만 저장한다."""
-        alert = NSAlert.alloc().init()
-        alert.setMessageText_("할 일 추가" if item is None else "할 일 수정")
-        field = NSTextField.textFieldWithString_(item.title if item else "")
-        field.setPlaceholderString_("할 일 제목")
-        field.setFrame_(frame(0, 0, 300, 26))
-        alert.setAccessoryView_(field)
-        alert.addButtonWithTitle_("추가" if item is None else "저장")
-        alert.addButtonWithTitle_("취소")
-        alert.window().setInitialFirstResponder_(field)
-        self.modal = True
+    @property
+    def has_draft(self) -> bool:
+        """탭을 오가도 아직 확정하지 않은 입력을 보존한다."""
+        return bool(self.editing or self.entry.stringValue())
+
+    def reset_editor(self) -> None:
+        """확정 또는 명시적 취소 뒤 입력 줄을 새 항목 상태로 돌린다."""
+        self.editing = self.deleting = self.submitted = None
+        self.entry.setStringValue_("")
+        self.status.setStringValue_("")
+
+    def edit(self, item: Todo) -> None:
+        """목록 위 입력 줄에 선택한 제목을 담고 편집 초점을 옮긴다."""
+        self.editing = item
+        self.entry.setStringValue_(item.title)
+        self.draw()
+        window = self.root.window()
+        if window is not None:
+            window.makeFirstResponder_(self.entry)
+
+    def submit(self) -> None:
+        """추가·수정은 확인 버튼이나 Return에서만 저장한다."""
+        if self.future or self.failed or self.deleting:
+            return
+        title = self.entry.stringValue().strip()
         try:
-            while alert.runModal() == NSAlertFirstButtonReturn:
-                title = field.stringValue().strip()
-                try:
-                    value = replace(item, title=title) if item else Todo(uuid4(), title, False, 0)
-                except ValueError as error:
-                    alert.setInformativeText_(str(error))
-                    continue
-                if item is None and self.filter.indexOfSelectedItem() == 2:
-                    self.filter.selectItemAtIndex_(1)
-                self.save(value)
-                break
-        finally:
-            self.modal = False
+            if self.editing:
+                value = replace(self.editing, title=title)
+            else:
+                # 결과를 확인하기 전 다시 시도해도 신규 항목을 중복 생성하지 않는다.
+                key = self.submitted.id if self.submitted else uuid4()
+                value = Todo(key, title, False, 0)
+        except ValueError as error:
+            self.status.setStringValue_(str(error))
+            return
+        self.submitted = value
+        self.save(value)
 
     def delete(self, item: Todo) -> None:
-        """제목을 보고 실제 삭제를 확인한다."""
-        alert = NSAlert.alloc().init()
-        alert.setMessageText_("할 일을 삭제할까요?")
-        alert.setInformativeText_(item.title)
-        alert.addButtonWithTitle_("취소")
-        alert.addButtonWithTitle_("삭제")
-        self.modal = True
-        try:
-            if alert.runModal() == NSAlertSecondButtonReturn:
-                self.load(lambda: self.client.remove(item.id, item.revision))
-        finally:
-            self.modal = False
+        """선택한 행 안에서 한 번 더 확인해야 삭제한다."""
+        if self.deleting == item:
+            self.load(lambda: self.client.remove(item.id, item.revision))
+        else:
+            self.deleting = item
+            self.draw()
 
     def draw(self) -> None:
         """선택한 상태의 항목만 표시하고 목록 변경 중 중복 입력을 막는다."""
@@ -188,7 +227,18 @@ class TodoPanel:
         width = self.width - 18
         self.document.setFrameSize_((width, height))
         editable = self.future is None and not self.failed
-        self.add.setEnabled_(editable)
+        self.draft_visible = self.has_draft
+        self.entry.setEnabled_(editable and self.deleting is None)
+        self.add.setEnabled_(editable and bool(self.entry.stringValue()) and self.deleting is None)
+        self.add.setTitle_("저장" if self.editing else "추가")
+        self.cancel.setHidden_(not self.draft_visible)
+        self.cancel.setEnabled_(self.future is None)
+        self.filter.setEnabled_(self.deleting is None)
+        top = self.root.bounds()[1][1] - 32
+        field_width = self.width - (130 if self.draft_visible else 76)
+        self.entry.setFrame_(frame(8, top, field_width, 25))
+        self.cancel.setFrame_(frame(self.width - 116, top, 50, 26))
+        self.add.setFrame_(frame(self.width - 62, top, 56, 26))
         if not rows and editable:
             message = ("할 일이 없습니다.", "미완료 할 일이 없습니다.", "완료한 할 일이 없습니다.")[
                 selection
@@ -203,9 +253,21 @@ class TodoPanel:
             self.document.addSubview_(check)
             rename = button(self.document, "수정", width - 112, y, 52, self.actions, "rename:")
             remove = button(self.document, "삭제", width - 56, y, 52, self.actions, "delete:")
+            confirming = self.deleting == item
+            if confirming:
+                remove.setTitle_("삭제 확인")
+                remove.setFrame_(frame(width - 79, y, 75, 26))
+                rename.setTitle_("취소")
+                rename.setAction_("cancel:")
+                rename.setFrame_(frame(width - 130, y, 49, 26))
+                check.setFrame_(frame(8, y, width - 144, 28))
             for control in (check, rename, remove):
                 control.setTag_(index)
-                control.setEnabled_(editable)
+                control.setEnabled_(
+                    editable and not self.draft_visible and (not self.deleting or confirming)
+                )
+            if confirming:
+                check.setEnabled_(False)
 
     def close(self) -> None:
         """진행 중인 요청이 끝나면 작업 스레드를 정리한다."""
