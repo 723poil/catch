@@ -7,6 +7,9 @@ from uuid import uuid4
 
 from AppKit import (
     NSButton,
+    NSColor,
+    NSFocusRingTypeNone,
+    NSFont,
     NSNoBorder,
     NSPopUpButton,
     NSScrollView,
@@ -16,7 +19,7 @@ from AppKit import (
 from Foundation import NSNotification, NSObject
 
 from src.application.todos import Todo, TodoList
-from src.presentation.native_views import button, frame, label
+from src.presentation.native_views import button, frame, icon_button, label, symbol
 
 
 class TodoDocument(NSView):
@@ -32,6 +35,10 @@ class TodoActions(NSObject):
 
     owner: "TodoPanel"
 
+    def compose_(self, sender: object) -> None:
+        """추가를 누르면 새 제목 행을 펼친다."""
+        self.owner.edit(None)
+
     def add_(self, sender: object) -> None:
         """입력 줄에서 Return 또는 확인 버튼으로 저장한다."""
         self.owner.submit()
@@ -42,12 +49,8 @@ class TodoActions(NSObject):
         self.owner.draw()
 
     def controlTextDidChange_(self, notification: NSNotification) -> None:
-        """입력 유무가 바뀌면 취소와 목록 조작 상태를 갱신한다."""
-        if (
-            self.owner.has_draft != self.owner.draft_visible
-            or bool(self.owner.entry.stringValue()) != self.owner.add.isEnabled()
-        ):
-            self.owner.draw()
+        """제목을 입력한 동안 확인 버튼만 갱신해 편집 초점을 보존한다."""
+        self.owner.add.setEnabled_(bool(self.owner.entry.stringValue().strip()))
 
     def rename_(self, sender: NSButton) -> None:
         """선택한 제목을 수정한다."""
@@ -79,7 +82,7 @@ class TodoPanel:
         self.editing: Todo | None = None
         self.deleting: Todo | None = None
         self.submitted: Todo | None = None
-        self.draft_visible = False
+        self.editor_open = False
         self.failed = False
         self.rows: tuple[Todo, ...] = ()
         self.actions = TodoActions.alloc().init()
@@ -104,21 +107,30 @@ class TodoPanel:
         self.root.addSubview_(self.filter)
         self.status = label(self.root, "", 102, 6, width - 200, secondary=True)
         self.entry = NSTextField.textFieldWithString_("")
-        self.entry.setPlaceholderString_("새 할 일 입력")
+        self.entry.setPlaceholderString_("할 일 제목")
+        self.entry.setBezeled_(False)
+        self.entry.setBordered_(False)
+        self.entry.setDrawsBackground_(False)
+        self.entry.setFocusRingType_(NSFocusRingTypeNone)
+        self.entry.setFont_(NSFont.systemFontOfSize_(13))
         self.entry.setTarget_(self.actions)
         self.entry.setAction_("add:")
         # 탭을 떠나 포커스를 잃는 것만으로는 입력을 저장하지 않는다.
         self.entry.cell().setSendsActionOnEndEditing_(False)
         self.entry.setDelegate_(self.actions)
         self.root.addSubview_(self.entry)
-        self.add = button(self.root, "추가", 0, 0, 56, self.actions, "add:")
+        self.compose = button(
+            self.root, "＋ 할 일 추가", width - 94, 2, 88, self.actions, "compose:", bordered=False
+        )
+        self.compose.setContentTintColor_(NSColor.controlAccentColor())
+        self.marker = symbol(self.root, "circle", 8, 0)
+        self.add = button(self.root, "추가", 0, 0, 56, self.actions, "add:", bordered=False)
         self.cancel = button(self.root, "취소", 0, 0, 50, self.actions, "cancel:", bordered=False)
         self.resize(200)
 
     def resize(self, height: float) -> None:
         """패널에서 실제로 쓸 수 있는 높이만 목록에 배분한다."""
         self.root.setFrameSize_((self.width, height))
-        self.scroll.setFrame_(frame(0, 32, self.width, max(1, height - 70)))
         self.draw()
 
     def load(self, change: Callable[[], None] | None = None) -> None:
@@ -174,14 +186,16 @@ class TodoPanel:
 
     def reset_editor(self) -> None:
         """확정 또는 명시적 취소 뒤 입력 줄을 새 항목 상태로 돌린다."""
+        self.editor_open = False
         self.editing = self.deleting = self.submitted = None
         self.entry.setStringValue_("")
         self.status.setStringValue_("")
 
-    def edit(self, item: Todo) -> None:
+    def edit(self, item: Todo | None) -> None:
         """목록 위 입력 줄에 선택한 제목을 담고 편집 초점을 옮긴다."""
+        self.editor_open = True
         self.editing = item
-        self.entry.setStringValue_(item.title)
+        self.entry.setStringValue_(item.title if item else "")
         self.draw()
         window = self.root.window()
         if window is not None:
@@ -189,7 +203,7 @@ class TodoPanel:
 
     def submit(self) -> None:
         """추가·수정은 확인 버튼이나 Return에서만 저장한다."""
-        if self.future or self.failed or self.deleting:
+        if not self.editor_open or self.future or self.failed or self.deleting:
             return
         title = self.entry.stringValue().strip()
         try:
@@ -223,23 +237,34 @@ class TodoPanel:
             for index, item in enumerate(self.rows)
             if selection == 0 or item.done == (selection == 2)
         ]
+        # 편집할 때만 제목 한 줄의 높이를 확보해 평소 목록에는 빈자리가 남지 않는다.
+        panel_height = self.root.bounds()[1][1]
+        self.scroll.setFrame_(
+            frame(0, 32, self.width, max(1, panel_height - 32 - (32 if self.editor_open else 0)))
+        )
         height = max(self.scroll.contentView().bounds()[1][1], len(rows) * 32)
         width = self.width - 18
         self.document.setFrameSize_((width, height))
         editable = self.future is None and not self.failed
-        self.draft_visible = self.has_draft
+        self.compose.setHidden_(self.editor_open)
+        self.compose.setEnabled_(editable and self.deleting is None)
+        self.entry.setHidden_(not self.editor_open)
+        self.add.setHidden_(not self.editor_open)
         self.entry.setEnabled_(editable and self.deleting is None)
-        self.add.setEnabled_(editable and bool(self.entry.stringValue()) and self.deleting is None)
+        self.add.setEnabled_(
+            editable and bool(self.entry.stringValue().strip()) and self.deleting is None
+        )
         self.add.setTitle_("저장" if self.editing else "추가")
-        self.cancel.setHidden_(not self.draft_visible)
+        self.cancel.setHidden_(not self.editor_open)
         self.cancel.setEnabled_(self.future is None)
         self.filter.setEnabled_(self.deleting is None)
-        top = self.root.bounds()[1][1] - 32
-        field_width = self.width - (130 if self.draft_visible else 76)
-        self.entry.setFrame_(frame(8, top, field_width, 25))
+        top = panel_height - 30
+        self.marker.setHidden_(not self.editor_open)
+        self.marker.setFrame_(frame(8, top + 5, 16, 16))
+        self.entry.setFrame_(frame(27, top + 3, self.width - 153, 20))
         self.cancel.setFrame_(frame(self.width - 116, top, 50, 26))
         self.add.setFrame_(frame(self.width - 62, top, 56, 26))
-        if not rows and editable:
+        if not rows and editable and not self.editor_open:
             message = ("할 일이 없습니다.", "미완료 할 일이 없습니다.", "완료한 할 일이 없습니다.")[
                 selection
             ]
@@ -247,24 +272,40 @@ class TodoPanel:
         for position, (index, item) in enumerate(rows):
             y = position * 32
             check = NSButton.checkboxWithTitle_target_action_(item.title, self.actions, "toggle:")
-            check.setFrame_(frame(8, y, width - 122, 28))
+            check.setFrame_(frame(8, y, width - 82, 28))
             check.setState_(item.done)
             check.setToolTip_(item.title)
             self.document.addSubview_(check)
-            rename = button(self.document, "수정", width - 112, y, 52, self.actions, "rename:")
-            remove = button(self.document, "삭제", width - 56, y, 52, self.actions, "delete:")
             confirming = self.deleting == item
             if confirming:
-                remove.setTitle_("삭제 확인")
-                remove.setFrame_(frame(width - 79, y, 75, 26))
-                rename.setTitle_("취소")
-                rename.setAction_("cancel:")
-                rename.setFrame_(frame(width - 130, y, 49, 26))
+                rename = button(
+                    self.document,
+                    "취소",
+                    width - 130,
+                    y,
+                    49,
+                    self.actions,
+                    "cancel:",
+                    bordered=False,
+                )
+                remove = button(
+                    self.document, "삭제 확인", width - 79, y, 75, self.actions, "delete:"
+                )
                 check.setFrame_(frame(8, y, width - 144, 28))
+            else:
+                # 긴 제목을 먼저 읽을 수 있도록 보조 동작은 작은 시스템 아이콘으로 모은다.
+                rename = icon_button(
+                    self.document, "pencil", "수정", width - 64, y, self.actions, "rename:"
+                )
+                remove = icon_button(
+                    self.document, "trash", "삭제", width - 32, y, self.actions, "delete:"
+                )
+                for action in (rename, remove):
+                    action.setContentTintColor_(NSColor.secondaryLabelColor())
             for control in (check, rename, remove):
                 control.setTag_(index)
                 control.setEnabled_(
-                    editable and not self.draft_visible and (not self.deleting or confirming)
+                    editable and not self.editor_open and (not self.deleting or confirming)
                 )
             if confirming:
                 check.setEnabled_(False)
