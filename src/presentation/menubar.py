@@ -21,11 +21,11 @@ from AppKit import (
     NSFontWeightMedium,
     NSFontWeightSemibold,
     NSImage,
-    NSImageView,
     NSMenu,
     NSMenuItem,
     NSPopUpButton,
     NSScreen,
+    NSSegmentedControl,
     NSStatusBar,
     NSTextAlignmentRight,
     NSVariableStatusItemLength,
@@ -51,6 +51,7 @@ from src.application.notion_watch_desktop import InboxRow, WatchClient
 from src.application.preferences import PreferencesClient
 from src.application.runtime_settings_service import RestartOperation, RuntimeSettingsClient
 from src.application.slack_settings import SlackSettingsClient
+from src.application.todos import TodoList
 from src.application.work_records import WorkRecordsClient
 from src.application.work_rules_settings import WorkRulesClient
 from src.application.workday import LEAVE_LABELS, SELECTABLE_LEAVES
@@ -83,6 +84,7 @@ from src.presentation.preferences_sidebar import SettingsPage
 from src.presentation.preferences_window import PreferencesWindow
 from src.presentation.runtime_settings_controller import RuntimeSettingsController, SettingsEditor
 from src.presentation.slack_settings_controller import SlackSettingsController
+from src.presentation.todo_panel import TodoPanel
 from src.presentation.update_button import UpdateChecks
 from src.presentation.watch_settings_view import WatchSettingsView
 from src.presentation.work_records_controller import WorkRecordsController
@@ -133,6 +135,10 @@ class Callbacks(NSObject):
         self.owner.open_main()
         return False
 
+    def panelTab_(self, sender: object) -> None:
+        """선택한 탭의 목록으로 전환한다."""
+        self.owner.show_active_tab()
+
     def readAll_(self, sender: object) -> None:
         """알림함의 읽지 않은 항목을 모두 읽음 처리한다."""
         self.owner.panel_inbox.mark_all_read()
@@ -160,7 +166,7 @@ class Callbacks(NSObject):
     def refresh_(self, sender: object) -> None:
         """명시적으로 마지막 저장값과 목록을 다시 읽는다."""
         self.owner.refresh(manual=True)
-        self.owner.panel_inbox.load()
+        self.owner.show_active_tab()
 
     def changed_(self, sender: object) -> None:
         """선택 변경은 즉시 계산하고 잠시 뒤 자동 저장한다."""
@@ -197,6 +203,7 @@ class MenuBarApp:
         notification_branding: NotificationBranding | None = None,
         work_records_client: WorkRecordsClient | None = None,
         watch_client: WatchClient,
+        todos: TodoList,
         slack_settings_client: SlackSettingsClient | None = None,
         work_rules_client: WorkRulesClient | None = None,
         open_url: Callable[[str], None] = open_browser_url,
@@ -315,11 +322,11 @@ class MenuBarApp:
         self._view = NSView.alloc().initWithFrame_(frame(0, 0, POPOVER_WIDTH, 660))
         self._glass = glass_container(self._view, POPOVER_WIDTH, 660)
         self._panel = GlassPanel(self._glass, POPOVER_WIDTH, 660)
-        self._build(mark)
+        self._build(todos)
         self._timer: NSTimer | None = None
         self.refresh()
 
-    def _build(self, mark: NSImage) -> None:
+    def _build(self, todos: TodoList) -> None:
         """알림함과 설정 버튼 아래에 오늘의 근무 입력을 배치한다."""
         view = self._view
         self._date = label(view, "오늘", 22, 615, POPOVER_WIDTH - 202, size=14)
@@ -400,18 +407,22 @@ class MenuBarApp:
         # 상단 근무 입력을 고정하고 알림 목록만 별도로 스크롤한다.
         self.inbox_header = NSView.alloc().initWithFrame_(frame(30, 0, POPOVER_WIDTH - 62, 30))
         self._view.addSubview_(self.inbox_header)
-        # 메뉴바와 같은 템플릿 이미지를 써서 현재 외관에 맞는 단색으로 표시한다.
-        emblem = NSImageView.alloc().initWithFrame_(frame(0, 6, 18, 18))
-        emblem.setImage_(mark)
-        emblem.setContentTintColor_(NSColor.labelColor())
-        self.inbox_header.addSubview_(emblem)
-        label(self.inbox_header, "알림함", 25, 5, 90, size=14, bold=True)
+        self.tabs = NSSegmentedControl.alloc().initWithFrame_(frame(0, 2, 127, 26))
+        self.tabs.setSegmentCount_(2)
+        for index, title in enumerate(("알림함", "할 일")):
+            self.tabs.setLabel_forSegment_(title, index)
+            self.tabs.setWidth_forSegment_(60, index)
+        self.tabs.setSelectedSegment_(0)
+        self.tabs.setTarget_(self._callbacks)
+        self.tabs.setAction_("panelTab:")
+        self.tabs.setToolTip_("메뉴바 목록 전환")
+        self.inbox_header.addSubview_(self.tabs)
         self.read_all_button = button(
             self.inbox_header, "모두 읽음", 0, 3, 80, self._callbacks, "readAll:", bordered=False
         )
         self.read_all_button.setFont_(NSFont.systemFontOfSize_(12))
         width = math.ceil(self.read_all_button.fittingSize()[0])
-        self.read_all_button.setFrame_(frame(95, 3, width, 25))
+        self.read_all_button.setFrame_(frame(130, 3, width, 25))
         self.read_all_button.setContentTintColor_(NSColor.secondaryLabelColor())
         self.read_all_button.setRefusesFirstResponder_(False)
         self.read_all_button.setAccessibilityLabel_("알림함의 모든 알림을 읽음으로 표시")
@@ -441,10 +452,23 @@ class MenuBarApp:
             self._open_url,
             panel=True,
         )
+        self.todos = TodoPanel(self._view, todos, self.panel_inbox.width)
         self._panel_height = 0.0
         self._layout_panel()
         self.arrival.setEnabled_(False)
         self.leave.setEnabled_(False)
+
+    def show_active_tab(self) -> None:
+        """같은 본문 영역에서 선택한 목록만 표시하고 새로 읽는다."""
+        todo = self.tabs.selectedSegment() == 1
+        self.todos.root.setHidden_(not todo)
+        self.panel_inbox.root.setHidden_(todo)
+        if todo:
+            self.todos.load()
+        else:
+            self.panel_inbox.show("inbox")
+        self._update_interval()
+        self._update_read_all()
 
     def change_interval(self) -> None:
         """사용자가 선택한 기본 항목만 저장하고 목록 조회와 직렬화한다."""
@@ -455,7 +479,7 @@ class MenuBarApp:
 
     def _update_interval(self) -> None:
         """알림 등록 페이지가 있을 때만 저장된 주기를 표시한다."""
-        seconds = self.panel_inbox.interval_seconds
+        seconds = self.panel_inbox.interval_seconds if self.tabs.selectedSegment() == 0 else None
         self._interval.setHidden_(seconds is None)
         self._interval_label.setHidden_(seconds is None)
         if seconds is None:
@@ -475,7 +499,7 @@ class MenuBarApp:
     def _update_read_all(self) -> None:
         """현재 알림함 페이지에 읽지 않은 알림이 있을 때만 조작을 표시한다."""
         unread = any(isinstance(row, InboxRow) and not row.read for row in self.panel_inbox.rows)
-        self.read_all_button.setHidden_(not unread)
+        self.read_all_button.setHidden_(not unread or self.tabs.selectedSegment() == 1)
         self.read_all_button.setEnabled_(self.panel_inbox.future is None)
 
     def _layout_panel(self) -> None:
@@ -492,6 +516,7 @@ class MenuBarApp:
         if height == self._panel_height and self._body.isHidden() == hidden:
             self.panel_inbox.resize_panel(height - chrome_height)
             return
+        self.todos.resize(height - chrome_height)
         self._body.setHidden_(hidden)
         self._panel_height = height
         self._panel.resize(POPOVER_WIDTH, height)
@@ -570,7 +595,7 @@ class MenuBarApp:
         if not self._panel.is_visible():
             self._panel.show(self._status_item.button())
             if self._panel.is_visible():
-                self.panel_inbox.show("inbox")
+                self.show_active_tab()
             self._next_refresh = 0
 
     def _selection(self) -> DayUpdate | None:
@@ -726,7 +751,8 @@ class MenuBarApp:
         ):
             self._forecast()
         visible = self._panel.is_visible()
-        self.panel_inbox.tick(visible)
+        self.todos.tick()
+        self.panel_inbox.tick(visible and self.tabs.selectedSegment() == 0)
         if visible:
             self._update_interval()
             self._update_read_all()
@@ -905,7 +931,7 @@ class MenuBarApp:
     def open_main(self) -> None:
         """Finder와 메뉴바 버튼에서 같은 알림함을 연다."""
         if self._panel.is_visible():
-            self.panel_inbox.show("inbox")
+            self.show_active_tab()
         else:
             self.show_panel()
 
@@ -951,7 +977,7 @@ class MenuBarApp:
         preferences = self._preferences_controller
         if preferences.dirty or (preferences.busy and not preferences.loading):
             return True
-        if self.panel_inbox.update_pending:
+        if self.panel_inbox.update_pending or self.todos.pending_write or self.todos.modal:
             return True
         if self._settings_window is not None:
             return self._settings_window.update_pending()
@@ -975,6 +1001,7 @@ class MenuBarApp:
     def close(self) -> None:
         """타이머·작업자·상태 아이템을 정리한다."""
         self._panel.close()
+        self.todos.close()
         self.panel_inbox.close()
         if self._timer:
             self._timer.invalidate()

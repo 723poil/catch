@@ -10,13 +10,13 @@ from src.infrastructure.sqlite.schema_versions import (
     NOTIFICATION_TABLE,
     RETIRE_NOTION_JOBS,
     V20_INDEXES,
-    V20_TABLES,
+    V22_TABLES,
 )
 from src.infrastructure.sqlite.watch_page_registry import migrate_watch_links
 
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
-TABLES = V20_TABLES
+TABLES = V22_TABLES
 INDEXES = V20_INDEXES
 
 

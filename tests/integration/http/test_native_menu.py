@@ -27,6 +27,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
     from src.infrastructure.sqlite.day_records import SQLiteDayStore
     from src.infrastructure.sqlite.preferences import SQLitePreferences
     from src.infrastructure.sqlite.schema import migrate
+    from src.infrastructure.sqlite.todos import SQLiteTodos
     from src.presentation.menubar import MenuBarApp
     from src.presentation.preferences_sidebar import SettingsPage
     from tests.fixtures.preferences import WatchFixture
@@ -71,6 +72,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         partial(preview_departure, policy=FlexibleDeparturePolicy()),
         preferences_client=SQLitePreferences(db),
         watch_client=watch,
+        todos=SQLiteTodos(db),
         open_url=opened.append,
         today=lambda: now().date().isoformat(),
     )
@@ -83,6 +85,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
             or app._preferences_controller.busy
             or app._preferences_controller.dirty
             or app._dirty
+            or app.todos.future is not None
             or app.panel_inbox.future is not None
             or (
                 app._settings_window is not None
@@ -117,6 +120,20 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         )
         assert window.rows == (watch.row,)
         panel_height = app._view.frame()[1][1]
+        # 두 탭은 같은 크기를 사용하며 전환으로 알림의 읽음 상태를 바꾸지 않는다.
+        original_frame = app._view.frame()
+        app.tabs.setSelectedSegment_(1)
+        app.show_active_tab()
+        settle()
+        assert window.root.isHidden() and not app.todos.root.isHidden()
+        assert app.todos.root.frame() == window.root.frame()
+        assert app._view.frame() == original_frame
+        assert app._interval.isHidden() and app.read_all_button.isHidden()
+        app.tabs.setSelectedSegment_(0)
+        app.show_active_tab()
+        settle()
+        assert not window.root.isHidden() and app.todos.root.isHidden()
+        assert app._view.frame() == original_frame
         assert window.root.frame()[1][1] == 200
         for control in window.scroll.documentView().subviews():
             if isinstance(control, NSButton):

@@ -1,0 +1,47 @@
+"""개인 할 일을 알림 수집과 독립된 SQLite 테이블에 저장한다."""
+
+from uuid import UUID
+
+from src.application.todos import Todo, TodoConflict
+from src.infrastructure.sqlite.connection import Database
+
+
+class SQLiteTodos:
+    """항목 단위 버전 비교와 변경을 같은 트랜잭션 안에서 처리한다."""
+
+    def __init__(self, database: Database) -> None:
+        """서버에서 준비한 업무 DB를 받는다."""
+        self.database = database
+
+    def items(self) -> tuple[Todo, ...]:
+        """완료 상태별 최신 등록순으로 개인 목록을 읽는다."""
+        with self.database.transaction(read_only=True) as connection:
+            return tuple(
+                Todo(UUID(row["id"]), row["title"], bool(row["done"]), row["revision"])
+                for row in connection.execute("SELECT * FROM todos ORDER BY done, rowid DESC")
+            )
+
+    def save(self, item: Todo) -> None:
+        """기존 버전이 맞을 때만 제목과 완료 상태를 함께 확정한다."""
+        with self.database.transaction() as connection:
+            if item.revision == 0:
+                result = connection.execute(
+                    "INSERT INTO todos(id,title,done,revision) VALUES(?,?,?,1) ON CONFLICT DO NOTHING",
+                    (str(item.id), item.title, item.done),
+                )
+            else:
+                result = connection.execute(
+                    "UPDATE todos SET title=?,done=?,revision=revision+1 WHERE id=? AND revision=?",
+                    (item.title, item.done, str(item.id), item.revision),
+                )
+        if result.rowcount != 1:
+            raise TodoConflict
+
+    def remove(self, key: UUID, revision: int) -> None:
+        """이미 변경된 행은 삭제하지 않는다."""
+        with self.database.transaction() as connection:
+            result = connection.execute(
+                "DELETE FROM todos WHERE id=? AND revision=?", (str(key), revision)
+            )
+        if result.rowcount != 1:
+            raise TodoConflict
