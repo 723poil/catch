@@ -27,6 +27,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
     from src.infrastructure.sqlite.day_records import SQLiteDayStore
     from src.infrastructure.sqlite.preferences import SQLitePreferences
     from src.infrastructure.sqlite.schema import migrate
+    from src.infrastructure.sqlite.todos import SQLiteTodos
     from src.presentation.menubar import MenuBarApp
     from src.presentation.preferences_sidebar import SettingsPage
     from tests.fixtures.preferences import WatchFixture
@@ -71,6 +72,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         partial(preview_departure, policy=FlexibleDeparturePolicy()),
         preferences_client=SQLitePreferences(db),
         watch_client=watch,
+        todos=SQLiteTodos(db),
         open_url=opened.append,
         today=lambda: now().date().isoformat(),
     )
@@ -83,6 +85,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
             or app._preferences_controller.busy
             or app._preferences_controller.dirty
             or app._dirty
+            or app.todos.future is not None
             or app.panel_inbox.future is not None
             or (
                 app._settings_window is not None
@@ -117,6 +120,27 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         )
         assert window.rows == (watch.row,)
         panel_height = app._view.frame()[1][1]
+        # 두 탭은 같은 크기를 사용하며 전환으로 알림의 읽음 상태를 바꾸지 않는다.
+        # 패널 좌표에서 날짜와 탭의 시작점, 수집 주기의 오른쪽 여백을 확인한다.
+        (tab_left, _), _ = app.tabs.convertRect_toView_(app.tabs.bounds(), app._view)
+        (interval_left, _), (interval_width, _) = app._interval.convertRect_toView_(
+            app._interval.bounds(), app._view
+        )
+        assert tab_left == app._date.frame()[0][0]
+        assert interval_left + interval_width == app._view.bounds()[1][0] - 32
+        original_frame = app._view.frame()
+        app.tabs.setSelectedSegment_(1)
+        app.show_active_tab()
+        settle()
+        assert window.root.isHidden() and not app.todos.root.isHidden()
+        assert app.todos.root.frame() == window.root.frame()
+        assert app._view.frame() == original_frame
+        assert app._interval.isHidden() and app.read_all_button.isHidden()
+        app.tabs.setSelectedSegment_(0)
+        app.show_active_tab()
+        settle()
+        assert not window.root.isHidden() and app.todos.root.isHidden()
+        assert app._view.frame() == original_frame
         assert window.root.frame()[1][1] == 200
         for control in window.scroll.documentView().subviews():
             if isinstance(control, NSButton):
@@ -168,6 +192,29 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         settings = app._settings_window
         assert settings is not None and settings.watch_view is not None
         assert not app._panel.is_visible()
+        # 근무 카드를 접어도 두 목록은 같은 공간을 쓰고 설정을 다시 열어 복구할 수 있다.
+        settings._sidebar.select(SettingsPage.SCREEN)
+        settings._show_work_card.performClick_(None)
+        settle()
+        assert not SQLitePreferences(db).read().show_work_card
+        settings.close()
+        app.open_main()
+        settle()
+        assert app._body.isHidden()
+        collapsed = app._view.frame()
+        assert collapsed[1][0] == original_frame[1][0] and collapsed[1][1] < panel_height
+        app.tabs.setSelectedSegment_(1)
+        app.show_active_tab()
+        settle()
+        assert app._view.frame() == collapsed and app.todos.root.frame() == window.root.frame()
+        app.tabs.setSelectedSegment_(0)
+        app.show_active_tab()
+        app.open_settings(page=SettingsPage.SCREEN)
+        settings._show_work_card.performClick_(None)
+        settle()
+        assert SQLitePreferences(db).read().show_work_card and not app._body.isHidden()
+        assert app._view.frame() == original_frame
+        settings._sidebar.select(SettingsPage.WATCH)
         pages = settings.watch_view
         settle()
         pages.input.setStringValue_(watch.url)

@@ -54,6 +54,7 @@ class Preferences:
     muted_source_notifications: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     departure_display: DepartureDisplay = "time"
     inbox_fields: tuple[str, ...] = INBOX_FIELDS
+    show_work_card: bool = True
 
     @property
     def departure_offsets(self) -> tuple[int, ...]:

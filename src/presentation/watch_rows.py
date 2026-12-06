@@ -4,8 +4,6 @@ from datetime import datetime
 from math import ceil
 
 from AppKit import (
-    NSBox,
-    NSBoxSeparator,
     NSButton,
     NSColor,
     NSFont,
@@ -19,15 +17,18 @@ from src.application.notion_watch_desktop import InboxRow, PageRow
 from src.domain.work_dates import SEOUL
 from src.presentation.native_views import (
     CARD_PADDING,
+    LIST_METADATA_SIZE,
+    LIST_TITLE_SIZE,
+    LIST_TITLE_X,
     button,
     card,
     frame,
     icon_button,
     label,
+    separator,
     symbol,
 )
 
-_TEXT_X = 40.0
 _LINE_GAP = 4.0
 
 
@@ -47,15 +48,17 @@ def _inbox_lines(row: InboxRow, fields: tuple[str, ...], list_width: float) -> l
     """선택한 항목만 순서대로 만들고 첫 줄 양옆의 조작 공간을 비운다."""
     lines: list[NSTextField] = []
     for key in fields:
-        width = list_width - _TEXT_X - (48 if not lines else CARD_PADDING)
+        width = list_width - LIST_TITLE_X - (48 if not lines else CARD_PADDING)
         if key == "title" and row.title:
-            field = _wrapped(row.title, width, size=13, bold=not row.read)
+            field = _wrapped(row.title, width, size=LIST_TITLE_SIZE, bold=not row.read)
         elif key == "body" and row.body:
             field = _wrapped(row.body, width, size=12)
         elif key == "time":
             stamp = datetime.fromisoformat(row.occurred_at).astimezone(SEOUL)
             pattern = "%H:%M" if stamp.date() == datetime.now(SEOUL).date() else "%m.%d %H:%M"
-            field = _wrapped(stamp.strftime(pattern), width, size=11, secondary=True)
+            field = _wrapped(
+                stamp.strftime(pattern), width, size=LIST_METADATA_SIZE, secondary=True
+            )
             field.setToolTip_(stamp.strftime("%Y.%m.%d %H:%M"))
         else:
             continue
@@ -94,17 +97,13 @@ def _draw_inbox(
     width = doc.frame()[1][0]
     row_height = top - bottom
     if index:
-        divider = NSBox.alloc().initWithFrame_(
-            frame(CARD_PADDING, top - 1, width - 2 * CARD_PADDING, 1)
-        )
-        divider.setBoxType_(NSBoxSeparator)
-        doc.addSubview_(divider)
+        separator(doc, top - 1, x=CARD_PADDING, width=width - 2 * CARD_PADDING)
     image = symbol(doc, "bell", 14, top - 27)
     image.setContentTintColor_(NSColor.secondaryLabelColor() if row.read else NSColor.labelColor())
     cursor = top - 8
     for field in contents:
         fw, fh = field.frame()[1]
-        field.setFrame_(frame(_TEXT_X, cursor - fh, fw, fh))
+        field.setFrame_(frame(LIST_TITLE_X, cursor - fh, fw, fh))
         doc.addSubview_(field)
         cursor -= fh + _LINE_GAP
     # 알림마다 같은 경로로 원문을 열고 읽음 상태를 변경한다.

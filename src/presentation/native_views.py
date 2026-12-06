@@ -66,7 +66,7 @@ def button(
 ) -> NSButton:
     """실제 macOS 버튼을 콜백과 연결한다."""
     view = NSButton.buttonWithTitle_target_action_(value, target, action)
-    view.setFrame_(frame(x, y, width, 26))
+    view.setFrame_(frame(x, y, width, BUTTON_HEIGHT))
     view.setFont_(NSFont.systemFontOfSize_(12))
     view.setBordered_(bordered)
     parent.addSubview_(view)
@@ -77,7 +77,7 @@ def icon_button(
     parent: NSView, name: str, title: str, x: float, y: float, target: NSObject, action: str
 ) -> NSButton:
     """시스템 아이콘 버튼의 도움말과 VoiceOver 이름을 동작에 맞춘다."""
-    control = button(parent, "", x, y, 30, target, action, bordered=False)
+    control = button(parent, "", x, y, ICON_BUTTON_WIDTH, target, action, bordered=False)
     control.setImage_(NSImage.imageWithSystemSymbolName_accessibilityDescription_(name, title))
     control.setToolTip_(title)
     control.setAccessibilityLabel_(title)
@@ -156,10 +156,7 @@ def card_height(rows: int) -> float:
 
 def form_divider(parent: NSView, y: float) -> NSBox:
     """카드 안쪽 여백 사이를 가로지르는 줄 구분선이다."""
-    divider = NSBox.alloc().initWithFrame_(frame(CARD_PADDING, y, CARD_WIDTH - 2 * CARD_PADDING, 1))
-    divider.setBoxType_(NSBoxSeparator)
-    parent.addSubview_(divider)
-    return divider
+    return separator(parent, y, x=CARD_PADDING, width=CARD_WIDTH - 2 * CARD_PADDING)
 
 
 def form_dividers(parent: NSView, height: float, rows: int) -> None:
@@ -198,6 +195,11 @@ def settings_card(parent: NSView, title: str, rows: int, *, top: float | None = 
 
 # 테두리 버튼·선택 메뉴의 기본 프레임 높이다.
 BUTTON_HEIGHT = 26.0
+ICON_BUTTON_WIDTH = 30.0
+# 메뉴바 목록은 상태 아이콘 뒤 같은 위치에서 제목을 시작한다.
+LIST_TITLE_X = 40.0
+LIST_TITLE_SIZE = 13.0
+LIST_METADATA_SIZE = 11.0
 
 
 def form_control_y(row_y: float, control_height: float) -> float:
@@ -226,11 +228,12 @@ def symbol(parent: NSView, name: str, x: float, y: float) -> NSImageView:
     return view
 
 
-def separator(parent: NSView, y: float) -> None:
+def separator(parent: NSView, y: float, *, x: float = 20, width: float = 360) -> NSBox:
     """시스템 구분선을 얇게 배치한다."""
-    view = NSBox.alloc().initWithFrame_(frame(20, y, 360, 1))
+    view = NSBox.alloc().initWithFrame_(frame(x, y, width, 1))
     view.setBoxType_(NSBoxSeparator)
     parent.addSubview_(view)
+    return view
 
 
 def glass_container(content: NSView, width: float, height: float) -> NSGlassEffectView:

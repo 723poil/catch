@@ -52,6 +52,7 @@ from src.infrastructure.preferences_api import PreferencesApi
 from src.infrastructure.runtime_settings_api import RuntimeSettingsApi
 from src.infrastructure.slack_notification_api import SlackNotificationApi
 from src.infrastructure.slack_settings_api import SlackSettingsApi
+from src.infrastructure.todo_api import TodoApi
 from src.infrastructure.work_records_api import WorkRecordsApi
 from src.infrastructure.work_rules_api import WorkRulesApi
 
@@ -165,6 +166,7 @@ def run_menubar(env: Mapping[str, str]) -> None:
             notification_branding=notification_app,
             work_records_client=WorkRecordsApi(environment.api_url, environment.api_token),
             work_rules_client=WorkRulesApi(environment.api_url, environment.api_token),
+            todos=TodoApi(environment.api_url, environment.api_token),
             watch_client=NotionWatchApi(environment.api_url, environment.api_token),
             slack_settings_client=SlackSettingsApi(environment.api_url, environment.api_token),
             runtime_settings_client=RuntimeSettingsApi(environment.api_url, environment.api_token),

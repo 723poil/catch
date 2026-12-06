@@ -120,8 +120,11 @@ def build_api(
     )
     if environment.database:
         from src.infrastructure.sqlite.notion_watch import SQLiteWatchStore
+        from src.infrastructure.sqlite.todos import SQLiteTodos
         from src.presentation.notion_watch_http import create_watch_router
+        from src.presentation.todo_http import create_todo_router
 
+        app.include_router(create_todo_router(SQLiteTodos(Database(environment.database))))
         app.include_router(
             create_watch_router(
                 SQLiteWatchStore(Database(environment.database)),
