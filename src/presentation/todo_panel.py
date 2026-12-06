@@ -137,9 +137,14 @@ class TodoPanel:
         )
         self.compose.setContentTintColor_(NSColor.labelColor())
         self.marker = symbol(self.root, "circle", 8, 0)
-        self.add = icon_button(self.root, "checkmark", "제목 저장", 0, 0, self.actions, "add:")
-        self.add.setContentTintColor_(NSColor.controlAccentColor())
-        self.cancel = icon_button(self.root, "xmark", "편집 취소", 0, 0, self.actions, "cancel:")
+        self.add = icon_button(
+            self.root, "checkmark.circle.fill", "제목 저장", 0, 0, self.actions, "add:"
+        )
+        self.add.setContentTintColor_(NSColor.labelColor())
+        self.cancel = icon_button(
+            self.root, "xmark.circle", "편집 취소", 0, 0, self.actions, "cancel:"
+        )
+        self.cancel.setContentTintColor_(NSColor.secondaryLabelColor())
         self.resize(200)
 
     def resize(self, height: float) -> None:
