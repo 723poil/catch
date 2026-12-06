@@ -27,7 +27,13 @@ from Foundation import NSNotification, NSObject
 
 from src.application.todos import Todo, TodoList
 from src.presentation.native_views import (
+    BUTTON_BEZEL_INSET,
+    BUTTON_HEIGHT,
     CARD_PADDING,
+    ICON_BUTTON_WIDTH,
+    LIST_METADATA_SIZE,
+    LIST_TITLE_SIZE,
+    LIST_TITLE_X,
     button,
     frame,
     icon_button,
@@ -38,8 +44,6 @@ from src.presentation.native_views import (
 from src.presentation.todo_calendar import TodoCalendar
 
 ROW_HEIGHT = 36
-TITLE_X = 40
-ICON_WIDTH = 30
 
 
 class TodoDocument(NSView):
@@ -154,7 +158,7 @@ class TodoPanel:
         self.entry.setBordered_(False)
         self.entry.setDrawsBackground_(False)
         self.entry.setFocusRingType_(NSFocusRingTypeNone)
-        self.entry.setFont_(NSFont.systemFontOfSize_(13))
+        self.entry.setFont_(NSFont.systemFontOfSize_(LIST_TITLE_SIZE))
         self.entry.setTarget_(self.actions)
         self.entry.setAction_("add:")
         # 탭을 떠나 포커스를 잃는 것만으로는 입력을 저장하지 않는다.
@@ -342,7 +346,7 @@ class TodoPanel:
         self.document.setFrameSize_((self.scroll.contentView().bounds()[1][0], height))
         width = self.scroll.contentView().bounds()[1][0]
         self.document.setFrameSize_((width, height))
-        action_x = width - CARD_PADDING - ICON_WIDTH + 6
+        action_x = width - CARD_PADDING - ICON_BUTTON_WIDTH + BUTTON_BEZEL_INSET
         editable = self.future is None and not self.failed
         self._layout_editor(edit_position, action_x, editable)
         if not rows and editable and not self.editor_open:
@@ -368,7 +372,7 @@ class TodoPanel:
 
     def _layout_editor(self, edit_position: int | None, action_x: float, editable: bool) -> None:
         """작성 중인 행만 편집기로 전환하고 제목·작업일·확인 버튼의 위치를 맞춘다."""
-        self.compose.setFrame_(frame(action_x, 2, ICON_WIDTH, 26))
+        self.compose.setFrame_(frame(action_x, 2, ICON_BUTTON_WIDTH, BUTTON_HEIGHT))
         self.compose.setHidden_(self.editor_open)
         self.compose.setEnabled_(editable)
         self.date_button.setHidden_(not self.editor_open)
@@ -380,14 +384,16 @@ class TodoPanel:
         self.cancel.setHidden_(not self.editor_open)
         self.cancel.setEnabled_(self.future is None)
         self.filter.setEnabled_(not self.editor_open)
-        top = (edit_position or 0) * ROW_HEIGHT + (ROW_HEIGHT - 26) / 2
+        top = (edit_position or 0) * ROW_HEIGHT + (ROW_HEIGHT - BUTTON_HEIGHT) / 2
         self.marker.setHidden_(not self.editor_open)
         self.marker.setFrame_(frame(16, top + 5, 16, 16))
-        picker_x = action_x - ICON_WIDTH - 96
+        picker_x = action_x - ICON_BUTTON_WIDTH - 96
         self.date_button.setFrame_(frame(picker_x, top, 92, 26))
-        self.entry.setFrame_(frame(TITLE_X, top + 3, picker_x - TITLE_X - 4, 20))
-        self.cancel.setFrame_(frame(action_x - ICON_WIDTH, top, ICON_WIDTH, 26))
-        self.add.setFrame_(frame(action_x, top, ICON_WIDTH, 26))
+        self.entry.setFrame_(frame(LIST_TITLE_X, top + 3, picker_x - LIST_TITLE_X - 4, 20))
+        self.cancel.setFrame_(
+            frame(action_x - ICON_BUTTON_WIDTH, top, ICON_BUTTON_WIDTH, BUTTON_HEIGHT)
+        )
+        self.add.setFrame_(frame(action_x, top, ICON_BUTTON_WIDTH, BUTTON_HEIGHT))
 
     def _draw_row(
         self,
@@ -401,9 +407,11 @@ class TodoPanel:
         show_divider: bool,
     ) -> None:
         """확정된 항목의 상태·제목·작업일·삭제 동작을 같은 행에 연결한다."""
-        y = row_top + (ROW_HEIGHT - 26) / 2
+        y = row_top + (ROW_HEIGHT - BUTTON_HEIGHT) / 2
         if show_divider:
-            separator(self.document, row_top, x=TITLE_X, width=width - TITLE_X - CARD_PADDING)
+            separator(
+                self.document, row_top, x=LIST_TITLE_X, width=width - LIST_TITLE_X - CARD_PADDING
+            )
         state_action = "미완료로 변경" if item.done else "완료로 표시"
         check = icon_button(
             self.document,
@@ -421,15 +429,17 @@ class TodoPanel:
         title = button(
             self.document,
             item.title,
-            TITLE_X,
+            LIST_TITLE_X,
             y,
-            (action_x - 84) - TITLE_X,
+            (action_x - 84) - LIST_TITLE_X,
             self.actions,
             "rename:",
             bordered=False,
         )
         title.setFont_(
-            NSFont.systemFontOfSize_(13) if item.done else NSFont.boldSystemFontOfSize_(13)
+            NSFont.systemFontOfSize_(LIST_TITLE_SIZE)
+            if item.done
+            else NSFont.boldSystemFontOfSize_(LIST_TITLE_SIZE)
         )
         title.setAlignment_(NSTextAlignmentLeft)
         title.setToolTip_(item.title)
@@ -446,7 +456,7 @@ class TodoPanel:
             "reschedule:",
             bordered=False,
         )
-        work_day.setFont_(NSFont.systemFontOfSize_(11))
+        work_day.setFont_(NSFont.systemFontOfSize_(LIST_METADATA_SIZE))
         work_day.setContentTintColor_(NSColor.secondaryLabelColor())
         work_day.setAccessibilityLabel_(f"{item.title}, 작업일 {item.day.isoformat()} 변경")
         remove = icon_button(self.document, "trash", "삭제", action_x, y, self.actions, "delete:")

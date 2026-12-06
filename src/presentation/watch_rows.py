@@ -17,6 +17,9 @@ from src.application.notion_watch_desktop import InboxRow, PageRow
 from src.domain.work_dates import SEOUL
 from src.presentation.native_views import (
     CARD_PADDING,
+    LIST_METADATA_SIZE,
+    LIST_TITLE_SIZE,
+    LIST_TITLE_X,
     button,
     card,
     frame,
@@ -26,7 +29,6 @@ from src.presentation.native_views import (
     symbol,
 )
 
-_TEXT_X = 40.0
 _LINE_GAP = 4.0
 
 
@@ -46,15 +48,17 @@ def _inbox_lines(row: InboxRow, fields: tuple[str, ...], list_width: float) -> l
     """선택한 항목만 순서대로 만들고 첫 줄 양옆의 조작 공간을 비운다."""
     lines: list[NSTextField] = []
     for key in fields:
-        width = list_width - _TEXT_X - (48 if not lines else CARD_PADDING)
+        width = list_width - LIST_TITLE_X - (48 if not lines else CARD_PADDING)
         if key == "title" and row.title:
-            field = _wrapped(row.title, width, size=13, bold=not row.read)
+            field = _wrapped(row.title, width, size=LIST_TITLE_SIZE, bold=not row.read)
         elif key == "body" and row.body:
             field = _wrapped(row.body, width, size=12)
         elif key == "time":
             stamp = datetime.fromisoformat(row.occurred_at).astimezone(SEOUL)
             pattern = "%H:%M" if stamp.date() == datetime.now(SEOUL).date() else "%m.%d %H:%M"
-            field = _wrapped(stamp.strftime(pattern), width, size=11, secondary=True)
+            field = _wrapped(
+                stamp.strftime(pattern), width, size=LIST_METADATA_SIZE, secondary=True
+            )
             field.setToolTip_(stamp.strftime("%Y.%m.%d %H:%M"))
         else:
             continue
@@ -99,7 +103,7 @@ def _draw_inbox(
     cursor = top - 8
     for field in contents:
         fw, fh = field.frame()[1]
-        field.setFrame_(frame(_TEXT_X, cursor - fh, fw, fh))
+        field.setFrame_(frame(LIST_TITLE_X, cursor - fh, fw, fh))
         doc.addSubview_(field)
         cursor -= fh + _LINE_GAP
     # 알림마다 같은 경로로 원문을 열고 읽음 상태를 변경한다.
