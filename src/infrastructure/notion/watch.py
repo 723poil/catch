@@ -171,7 +171,7 @@ class _Observation:
                     url.split("#")[0] + "#" + cid.replace("-", ""),
                     text(comment.get("last_edited_time")),
                     page_title,
-                    "댓글에서 나를 멘션했습니다",
+                    "댓글 멘션",
                 )
             if payload.get("has_more") is False:
                 return
@@ -226,7 +226,7 @@ class _Observation:
                         url,
                         edited,
                         page_title,
-                        "본문에서 나를 멘션했습니다",
+                        "본문 멘션",
                     )
             if kind == "table_row":
                 for index, cell in enumerate(array(payload.get("cells"))):
@@ -236,7 +236,7 @@ class _Observation:
                         url,
                         edited,
                         page_title,
-                        "표에서 나를 멘션했습니다",
+                        "표 멘션",
                     )
             if type(block.get("has_children")) is not bool:
                 raise SourceError("invalid_response")
@@ -282,7 +282,7 @@ class _Observation:
                     url,
                     edited,
                     title,
-                    "페이지 속성에서 나를 멘션했습니다",
+                    "페이지 속성 멘션",
                 )
         if assigned:
             self.events[f"assigned:{pid}"] = WatchEvent(
