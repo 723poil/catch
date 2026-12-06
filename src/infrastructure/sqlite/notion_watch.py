@@ -20,10 +20,8 @@ def _digest(value: str) -> str:
     return sha256(value.encode()).hexdigest()
 
 
-def _assignment_body(event: WatchEvent, stored: str | None, current: dict[str, str]) -> str:
+def _assignment_body(event: WatchEvent, stored: str, current: dict[str, str]) -> str:
     """변경된 속성만 제한된 길이로 표시하고 이전 값이나 원문은 보관하지 않는다."""
-    if stored is None:
-        return event.body + "\n사람 속성에 내 계정이 지정되었습니다."
     previous: object = json.loads(stored)
     if not isinstance(previous, dict):
         raise ValueError("속성 기준값을 확인하세요.")
@@ -34,9 +32,9 @@ def _assignment_body(event: WatchEvent, stored: str | None, current: dict[str, s
     ]
     removed = len(previous.keys() - current.keys())
     if removed:
-        changes.append(f"속성 {removed}개가 삭제되었습니다.")
+        changes.append(f"속성 {removed}개 삭제")
     if not changes:
-        return event.body + "\n페이지 내용이 업데이트되었습니다."
+        return event.body
     details = changes[:5]
     if len(changes) > len(details):
         details.append(f"외 {len(changes) - len(details)}개 변경")
@@ -239,8 +237,12 @@ def _record_observation(
     inbox_id = shared[0] if shared else None
     if page["initialized"] and inbox_id is None:
         if key.startswith("assigned:"):
-            old_properties = old["property_hashes"] if old is not None else None
-            event = replace(event, body=_assignment_body(event, old_properties, properties))
+            if old is None:
+                event = replace(event, title="담당자 지정")
+            else:
+                event = replace(
+                    event, body=_assignment_body(event, old["property_hashes"], properties)
+                )
         inbox_id = _insert_event(connection, page["id"], page["registration"], event)
     connection.execute(
         """INSERT INTO notion_watch_versions(page_id,item_hash,version_hash,inbox_id,property_hashes) VALUES(?,?,?,?,?)
