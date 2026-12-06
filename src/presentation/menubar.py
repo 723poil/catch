@@ -12,18 +12,22 @@ from AppKit import (
     NSApplication,
     NSApplicationActivationPolicyRegular,
     NSBezelStyleRounded,
+    NSBezierPath,
     NSColor,
     NSControlSizeRegular,
     NSDatePicker,
     NSDatePickerElementFlagHourMinute,
     NSDatePickerStyleTextField,
     NSFont,
+    NSFontAttributeName,
     NSFontWeightMedium,
     NSFontWeightSemibold,
+    NSForegroundColorAttributeName,
     NSImage,
     NSMenu,
     NSMenuItem,
     NSPopUpButton,
+    NSRectFill,
     NSScreen,
     NSSegmentedControl,
     NSStatusBar,
@@ -35,6 +39,7 @@ from Foundation import (
     NSDate,
     NSLocale,
     NSObject,
+    NSString,
     NSTimer,
     NSTimeZone,
 )
@@ -119,6 +124,38 @@ def remaining_label(departure: datetime, now: datetime) -> str | None:
 def clock_label(value: datetime | None) -> str:
     """표시 시점은 서울 시간으로 통일한다."""
     return value.astimezone(SEOUL).strftime("%H:%M") if value else "—"
+
+
+class MenuPanelTabs(NSSegmentedControl):
+    """기본 탭 선택과 키보드 동작을 유지하며 하나의 외곽선 안에 두 탭을 그린다."""
+
+    def drawRect_(self, dirty: tuple[tuple[float, float], tuple[float, float]]) -> None:
+        """선택 면은 중앙에서 직선으로 만나고 양 끝만 공통 모양으로 자른다."""
+        (_, _), (width, height) = self.bounds()
+        segment = width / 2
+        outer = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            frame(0, 1, width, height - 2), 5, 5
+        )
+        outer.addClip()
+        NSColor.labelColor().colorWithAlphaComponent_(0.09).setFill()
+        outer.fill()
+        selected = self.selectedSegment()
+        NSColor.controlAccentColor().setFill()
+        NSRectFill(frame(selected * segment, 1, segment, height - 2))
+        for index in range(2):
+            title = NSString.stringWithString_(self.labelForSegment_(index))
+            attributes: dict[str, object] = {
+                NSFontAttributeName: NSFont.systemFontOfSize_weight_(13, NSFontWeightSemibold),
+                NSForegroundColorAttributeName: (
+                    NSColor.selectedMenuItemTextColor()
+                    if index == selected
+                    else NSColor.labelColor()
+                ),
+            }
+            w, h = title.sizeWithAttributes_(attributes)
+            title.drawAtPoint_withAttributes_(
+                (index * segment + (segment - w) / 2, (height - h) / 2), attributes
+            )
 
 
 class Callbacks(NSObject):
@@ -411,7 +448,7 @@ class MenuBarApp:
             frame(header_left, 0, POPOVER_WIDTH - header_left - 32, 30)
         )
         self._view.addSubview_(self.inbox_header)
-        self.tabs = NSSegmentedControl.alloc().initWithFrame_(frame(0, 2, 127, 26))
+        self.tabs = MenuPanelTabs.alloc().initWithFrame_(frame(0, 2, 120, 26))
         self.tabs.setSegmentCount_(2)
         for index, title in enumerate(("알림함", "할 일")):
             self.tabs.setLabel_forSegment_(title, index)
