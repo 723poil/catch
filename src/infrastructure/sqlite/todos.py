@@ -14,13 +14,22 @@ class SQLiteTodos:
         """서버에서 준비한 업무 DB를 받는다."""
         self.database = database
 
-    def items(self, day: date) -> tuple[Todo, ...]:
+    def items(self, day: date | None = None) -> tuple[Todo, ...]:
         """완료 상태별 최신 등록순으로 개인 목록을 읽는다."""
+        query = "SELECT * FROM todos"
+        if day is not None:
+            query += " WHERE day=?"
         with self.database.transaction(read_only=True) as connection:
             return tuple(
-                Todo(UUID(row["id"]), row["title"], bool(row["done"]), row["revision"], day)
+                Todo(
+                    UUID(row["id"]),
+                    row["title"],
+                    bool(row["done"]),
+                    row["revision"],
+                    date.fromisoformat(row["day"]),
+                )
                 for row in connection.execute(
-                    "SELECT * FROM todos WHERE day=? ORDER BY done, rowid DESC", (day.isoformat(),)
+                    query + " ORDER BY done, rowid DESC", (day.isoformat(),) if day else ()
                 )
             )
 

@@ -30,7 +30,7 @@ class Todo:
 class TodoList(Protocol):
     """버전 0은 신규 항목이며 저장된 항목의 버전은 양수다."""
 
-    def items(self, day: date) -> tuple[Todo, ...]:
+    def items(self, day: date | None = None) -> tuple[Todo, ...]:
         """미완료 항목부터 저장 순서로 조회한다."""
         ...
 

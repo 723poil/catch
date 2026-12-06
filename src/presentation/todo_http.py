@@ -21,7 +21,7 @@ def create_todo_router(store: TodoList) -> APIRouter:
     def items(day: date | None = None) -> tuple[Todo, ...]:
         """읽기 전용 트랜잭션에서 현재 목록을 반환한다."""
         try:
-            return store.items(day or datetime.now(SEOUL).date())
+            return store.items(day)
         except SnapshotError:
             raise HTTPException(503, "할 일을 읽지 못했습니다.") from None
 

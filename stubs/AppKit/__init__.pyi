@@ -18,6 +18,7 @@ NSNoTitle: int
 NSNoBorder: int
 NSControlSizeLarge: int
 NSControlSizeRegular: int
+NSDatePickerStyleClockAndCalendar: int
 NSDatePickerStyleTextFieldAndStepper: int
 NSDatePickerStyleTextField: int
 NSFontWeightSemibold: float
