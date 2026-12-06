@@ -1,5 +1,7 @@
 """팝오버의 시스템 글꼴·색상·아이콘과 기본 컨트롤을 만든다."""
 
+from math import ceil
+
 from AppKit import (
     NSAppearance,
     NSAppearanceNameAqua,
@@ -33,6 +35,23 @@ def place_label(view: NSTextField, x: float, y: float, width: float, height: flo
     view.setFrame_(frame(x, y + (height - text_height) / 2, width, text_height))
 
 
+def _style_label(field: NSTextField, size: float, bold: bool, secondary: bool) -> None:
+    """한 줄과 여러 줄 레이블에 같은 시스템 글꼴과 의미 색상을 적용한다."""
+    field.setFont_(NSFont.boldSystemFontOfSize_(size) if bold else NSFont.systemFontOfSize_(size))
+    field.setTextColor_(NSColor.secondaryLabelColor() if secondary else NSColor.labelColor())
+
+
+def wrapped_label(
+    value: str, width: float, *, size: float, bold: bool = False, secondary: bool = False
+) -> NSTextField:
+    """실제 표시 폭에서 줄바꿈한 높이를 올림해 마지막 줄까지 확보한다."""
+    field = NSTextField.wrappingLabelWithString_(value)
+    _style_label(field, size, bold, secondary)
+    height = ceil(field.cell().cellSizeForBounds_(frame(0, 0, width, 10000))[1])
+    field.setFrame_(frame(0, 0, width, height))
+    return field
+
+
 def label(
     parent: NSView,
     value: str,
@@ -46,8 +65,7 @@ def label(
 ) -> NSTextField:
     """기본 시스템 글꼴과 의미 색상을 사용한다."""
     view = NSTextField.labelWithString_(value)
-    view.setFont_(NSFont.boldSystemFontOfSize_(size) if bold else NSFont.systemFontOfSize_(size))
-    view.setTextColor_(NSColor.secondaryLabelColor() if secondary else NSColor.labelColor())
+    _style_label(view, size, bold, secondary)
     place_label(view, x, y, width, size + 7)
     parent.addSubview_(view)
     return view

@@ -9,7 +9,7 @@ from hashlib import sha256
 from uuid import uuid4
 
 from src.application.notion_links import notion_link
-from src.application.notion_watch import WatchEvent
+from src.application.notion_watch import ASSIGNMENT, WatchEvent
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.preference_document import read_preferences
 from src.infrastructure.sqlite.watch_page_registry import register_watch_page, watch_page_link
@@ -20,10 +20,8 @@ def _digest(value: str) -> str:
     return sha256(value.encode()).hexdigest()
 
 
-def _assignment_body(event: WatchEvent, stored: str | None, current: dict[str, str]) -> str:
+def _assignment_body(event: WatchEvent, stored: str, current: dict[str, str]) -> str:
     """변경된 속성만 제한된 길이로 표시하고 이전 값이나 원문은 보관하지 않는다."""
-    if stored is None:
-        return event.body + "\n사람 속성에 내 계정이 지정되었습니다."
     previous: object = json.loads(stored)
     if not isinstance(previous, dict):
         raise ValueError("속성 기준값을 확인하세요.")
@@ -34,12 +32,12 @@ def _assignment_body(event: WatchEvent, stored: str | None, current: dict[str, s
     ]
     removed = len(previous.keys() - current.keys())
     if removed:
-        changes.append(f"속성 {removed}개가 삭제되었습니다.")
+        changes.append(f"속성 {removed}개 삭제")
     if not changes:
-        return event.body + "\n페이지 내용이 업데이트되었습니다."
-    details = changes[:5]
-    if len(changes) > len(details):
-        details.append(f"외 {len(changes) - len(details)}개 변경")
+        return event.body
+    details = changes[:1]
+    if len(changes) > 1 or removed > 1:
+        details.append("...")
     return "\n".join((event.body, *details))
 
 
@@ -118,6 +116,8 @@ class SQLiteWatchStore:
         checkpoint: str | None,
         observations: dict[str, WatchEvent],
         user_id: str,
+        *,
+        properties_only: bool = False,
     ) -> None:
         """동일 토큰의 완성된 관측만 기준과 알림함에 원자적으로 적용한다."""
         with self._database.transaction() as connection:
@@ -125,7 +125,7 @@ class SQLiteWatchStore:
                 "SELECT id,initialized,registration,user_hash FROM notion_watch_pages WHERE id=? AND checkpoint=? AND user_hash=?",
                 (page_id, checkpoint, _digest(user_id.replace("-", "").lower())),
             ).fetchone()
-            if page is None:
+            if page is None or (properties_only and not page["initialized"]):
                 return
             previous = {
                 row["item_hash"]: row
@@ -134,11 +134,21 @@ class SQLiteWatchStore:
                     (page_id,),
                 )
             }
+            before = connection.total_changes
             for key, event in observations.items():
                 item_hash = _digest(key)
                 _record_observation(
                     connection, page, key, item_hash, event, previous.pop(item_hash, None)
                 )
+            if properties_only:
+                # 미확인 항목의 삭제는 전체 순회의 책임이다. 변경이 있을 때만
+                # 이전에 시작한 전체 순회가 최신 속성을 덮지 못하게 세대를 바꾼다.
+                if connection.total_changes != before:
+                    connection.execute(
+                        "UPDATE notion_watch_pages SET checkpoint=? WHERE id=?",
+                        (uuid4().hex, page_id),
+                    )
+                return
             # 완전한 관측에서 사라진 연결은 다음 재등장 때 새 멘션으로 인식한다.
             connection.executemany(
                 "DELETE FROM notion_watch_versions WHERE page_id=? AND item_hash=?",
@@ -227,8 +237,12 @@ def _record_observation(
     inbox_id = shared[0] if shared else None
     if page["initialized"] and inbox_id is None:
         if key.startswith("assigned:"):
-            old_properties = old["property_hashes"] if old is not None else None
-            event = replace(event, body=_assignment_body(event, old_properties, properties))
+            if old is None:
+                event = replace(event, title=ASSIGNMENT)
+            else:
+                event = replace(
+                    event, body=_assignment_body(event, old["property_hashes"], properties)
+                )
         inbox_id = _insert_event(connection, page["id"], page["registration"], event)
     connection.execute(
         """INSERT INTO notion_watch_versions(page_id,item_hash,version_hash,inbox_id,property_hashes) VALUES(?,?,?,?,?)

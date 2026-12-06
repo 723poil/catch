@@ -78,6 +78,7 @@ class WatchSettingsView:
         open_url: Callable[[str], None],
         *,
         panel: bool = False,
+        progress_label: NSTextField | None = None,
     ) -> None:
         """설정 창의 본문과 아래쪽 조작 영역을 사용한다."""
         self.client, self.open_url = client, open_url
@@ -85,6 +86,7 @@ class WatchSettingsView:
         self.content_height = 0.0
         self.inbox_fields: tuple[str, ...] = ("title", "body", "time")
         self.panel = panel
+        self.progress_label = progress_label
         self.width = (
             parent.frame()[1][0] - 2 * CARD_PADDING if panel else CARD_WIDTH + 2 * CARD_PADDING
         )
@@ -243,7 +245,15 @@ class WatchSettingsView:
         self.future = self.executor.submit(fetch)
         self._mutating = mutation is not None
         if not background:
-            self.status.setStringValue_("저장 중…" if mutation else "불러오는 중…")
+            message = "저장 중…" if mutation else "불러오는 중…"
+            if self.progress_label is None:
+                self.status.setStringValue_(message)
+            else:
+                # 메뉴바 목록 위에 진행 문구를 겹쳐 그리지 않는다.
+                self.status.setStringValue_("")
+                self.progress_label.setStringValue_(message)
+            self.status.setAlignment_(0)
+            self.status.setFrame_(frame(20, 14, 238, 20))
         self.older_button.setEnabled_(False)
         self.newer_button.setEnabled_(False)
         self.reload_button.setEnabled_(False)
@@ -251,9 +261,6 @@ class WatchSettingsView:
         self.input.setEnabled_(False)
         if self.pages_empty_icon is not None:
             self.pages_empty_icon.setHidden_(True)
-        if not background:
-            self.status.setAlignment_(0)
-            self.status.setFrame_(frame(20, 14, 238, 20))
 
     def tick(self, visible: bool) -> None:
         """완료 결과를 메인 스레드에 반영하고 열린 알림함만 다시 조회한다."""
@@ -263,6 +270,8 @@ class WatchSettingsView:
             return
         if not self.future.done():
             return
+        if self.progress_label is not None:
+            self.progress_label.setStringValue_("")
         previous = self.rows
         try:
             rows, next_cursor, interval = self.future.result()

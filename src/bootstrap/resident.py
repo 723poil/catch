@@ -24,7 +24,7 @@ from src.bootstrap.storage import require_migrated_database
 from src.bootstrap.wiring import build_api
 from src.bootstrap.work_rules import build_work_rules
 from src.bootstrap.work_settings import load_work_settings
-from src.infrastructure.notion.watch import observe
+from src.infrastructure.notion.watch import WatchReadApi, observe
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.notion_watch import SQLiteWatchStore
 
@@ -125,11 +125,12 @@ async def wait_for_restore_commit(committed: asyncio.Event, stop: asyncio.Event)
 async def watch_pages(
     stop: asyncio.Event,
     store: SQLiteWatchStore,
-    client: httpx.AsyncClient,
-    token: str,
     user_id: str,
     interval: int,
     wake: asyncio.Event,
+    api: WatchReadApi,
+    *,
+    properties_only: bool = False,
 ) -> None:
     """등록된 페이지별로 조회가 끝난 결과만 기록하고 중단 신호를 기다린다."""
     logger = logging.getLogger(__name__)
@@ -146,9 +147,16 @@ async def watch_pages(
                 if checkpoint is None:
                     continue
                 try:
-                    events = await observe(client, token, user_id, page_id)
+                    events = await observe(api, user_id, page_id, properties_only=properties_only)
                     # 네트워크 조회 중 페이지 설정이 바뀌면 오래된 결과를 반영하지 않는다.
-                    await asyncio.to_thread(store.record, page_id, checkpoint, events, user_id)
+                    await asyncio.to_thread(
+                        store.record,
+                        page_id,
+                        checkpoint,
+                        events,
+                        user_id,
+                        properties_only=properties_only,
+                    )
                 except SourceReadError as error:
                     logger.warning("Notion 페이지 확인 실패 (%s)", error.code)
                     if error.code == "rate_limited":
@@ -182,6 +190,13 @@ async def _run_resident(env: Mapping[str, str]) -> None:
     await require_migrated_database(database)
     stop = asyncio.Event()
     wake = asyncio.Event()
+    property_wake = asyncio.Event()
+
+    def wake_collectors() -> None:
+        """등록이나 주기 변경을 두 수집기에 독립적으로 알린다."""
+        wake.set()
+        property_wake.set()
+
     committed = asyncio.Event() if pending_restore(application_directory()) else None
     # 단독 API와 동일하게 포트 확보 뒤에만 설정·오늘 기록·예약을 보정한다.
     with local_listener(environment.port) as listener:
@@ -193,7 +208,7 @@ async def _run_resident(env: Mapping[str, str]) -> None:
                 environment,
                 settings,
                 notion_legacy_token=legacy_token,
-                pages_changed=wake.set,
+                pages_changed=wake_collectors,
                 work_rules_service=rules_service,
                 restore_committed=committed.is_set if committed is not None else None,
             )
@@ -212,7 +227,7 @@ async def _run_resident(env: Mapping[str, str]) -> None:
             def request_stop() -> None:
                 """신호 처리에서 새 수집과 API 요청을 함께 중지한다."""
                 stop.set()
-                wake.set()
+                wake_collectors()
                 server.should_exit = True
 
             with ExitStack() as cleanup:
@@ -230,15 +245,24 @@ async def _run_resident(env: Mapping[str, str]) -> None:
                     if not token or not environment.notion_user_id or stop_event.is_set():
                         await stop_event.wait()
                     else:
-                        await watch_pages(
-                            stop_event,
-                            store,
-                            client,
-                            token,
-                            environment.notion_user_id,
-                            environment.watch_interval,
-                            wake,
-                        )
+                        # 두 순회가 요청 간격을 공유해 빠른 확인이 전체 순회 뒤에 밀리지 않게 한다.
+                        api = WatchReadApi(token, client)
+                        async with asyncio.TaskGroup() as group:
+                            for signal_event, properties_only in (
+                                (wake, False),
+                                (property_wake, True),
+                            ):
+                                group.create_task(
+                                    watch_pages(
+                                        stop_event,
+                                        store,
+                                        environment.notion_user_id,
+                                        environment.watch_interval,
+                                        signal_event,
+                                        api,
+                                        properties_only=properties_only,
+                                    )
+                                )
 
                 await supervise(server, collect_when_ready, stop)
 

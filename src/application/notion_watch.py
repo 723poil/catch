@@ -3,6 +3,14 @@
 from dataclasses import dataclass, field
 from typing import Protocol
 
+# 수집 결과와 알림 목록은 같은 제목을 사용하고 아이콘은 화면에서 선택한다.
+COMMENT_MENTION = "댓글 멘션"
+BODY_MENTION = "본문 멘션"
+TABLE_MENTION = "표 멘션"
+PROPERTY_MENTION = "페이지 속성 멘션"
+PAGE_UPDATE = "페이지 업데이트"
+ASSIGNMENT = "담당자 지정"
+
 
 @dataclass(frozen=True)
 class WatchProperty:

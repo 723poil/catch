@@ -6,9 +6,15 @@ import json
 import random
 from urllib.parse import quote, unquote, urlencode
 
-import httpx
-
-from src.application.notion_watch import WatchEvent, WatchProperty
+from src.application.notion_watch import (
+    BODY_MENTION,
+    COMMENT_MENTION,
+    PAGE_UPDATE,
+    PROPERTY_MENTION,
+    TABLE_MENTION,
+    WatchEvent,
+    WatchProperty,
+)
 from src.infrastructure.notion.errors import SourceError
 from src.infrastructure.notion.read_api import NotionReadApi
 from src.infrastructure.notion.source import needs_property_fetch
@@ -30,7 +36,7 @@ def _object(raw: object, kind: str) -> dict[str, object]:
     return value
 
 
-class _WatchReadApi(NotionReadApi):
+class WatchReadApi(NotionReadApi):
     """긴 페이지에서 제한에 걸린 요청은 현재 커서에서 이어 간다."""
 
     async def request(self, path: str, body: dict[str, object] | None) -> dict[str, object]:
@@ -120,8 +126,9 @@ def _property_hint(name: str, prop: dict[str, object]) -> WatchProperty | None:
 class _Observation:
     """한 번의 순회에서만 방문 목록과 알림 후보를 유지한다."""
 
-    def __init__(self, api: NotionReadApi, user_id: str) -> None:
+    def __init__(self, api: NotionReadApi, user_id: str, *, properties_only: bool = False) -> None:
         """개인 식별자는 Notion UUID 표기 차이만 정규화한다."""
+        self.properties_only = properties_only
         self.api = api
         self.user_id = user_id.replace("-", "").lower()
         self.events: dict[str, WatchEvent] = {}
@@ -172,7 +179,7 @@ class _Observation:
                     url.split("#")[0] + "#" + cid.replace("-", ""),
                     text(comment.get("last_edited_time")),
                     page_title,
-                    "댓글에서 나를 멘션했습니다",
+                    COMMENT_MENTION,
                 )
             if payload.get("has_more") is False:
                 return
@@ -227,7 +234,7 @@ class _Observation:
                         url,
                         edited,
                         page_title,
-                        "본문에서 나를 멘션했습니다",
+                        BODY_MENTION,
                     )
             if kind == "table_row":
                 for index, cell in enumerate(array(payload.get("cells"))):
@@ -237,7 +244,7 @@ class _Observation:
                         url,
                         edited,
                         page_title,
-                        "표에서 나를 멘션했습니다",
+                        TABLE_MENTION,
                     )
             if type(block.get("has_children")) is not bool:
                 raise SourceError("invalid_response")
@@ -283,12 +290,12 @@ class _Observation:
                     url,
                     edited,
                     title,
-                    "페이지 속성에서 나를 멘션했습니다",
+                    PROPERTY_MENTION,
                 )
         if assigned:
             self.events[f"assigned:{pid}"] = WatchEvent(
                 version=edited,
-                title="내가 연결된 페이지가 업데이트되었습니다",
+                title=PAGE_UPDATE,
                 body=title,
                 url=url,
                 occurred_at=edited,
@@ -298,16 +305,22 @@ class _Observation:
                     if (hint := _property_hint(name, prop)) is not None
                 ),
             )
+        # 빠른 확인에서는 행 속성만 확정하고 본문과 댓글은 전체 순회가 맡는다.
+        if self.properties_only:
+            return
         await self.comments(pid, url, title)
         await self.children(pid, url, title)
 
 
 async def observe(
-    client: httpx.AsyncClient, token: str, user_id: str, page_id: str
+    api: NotionReadApi,
+    user_id: str,
+    page_id: str,
+    *,
+    properties_only: bool = False,
 ) -> dict[str, WatchEvent]:
-    """모든 페이지와 댓글 조회가 성공한 경우에만 완전한 관측을 반환한다."""
-    api = _WatchReadApi(token, client)
-    snapshot = _Observation(api, user_id)
+    """선택한 범위의 조회가 모두 성공한 뒤에만 관측 결과를 반환한다."""
+    snapshot = _Observation(api, user_id, properties_only=properties_only)
     try:
         root = await api.request(f"/pages/{_segment(page_id)}", None)
     except SourceError as error:

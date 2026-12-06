@@ -1,18 +1,24 @@
 """연결 페이지와 알림을 측정하고 네이티브 스크롤 문서에 배치한다."""
 
 from datetime import datetime
-from math import ceil
 
 from AppKit import (
     NSButton,
     NSColor,
-    NSFont,
     NSScrollView,
     NSTextField,
     NSView,
 )
 from Foundation import NSObject
 
+from src.application.notion_watch import (
+    ASSIGNMENT,
+    BODY_MENTION,
+    COMMENT_MENTION,
+    PAGE_UPDATE,
+    PROPERTY_MENTION,
+    TABLE_MENTION,
+)
 from src.application.notion_watch_desktop import InboxRow, PageRow
 from src.domain.work_dates import SEOUL
 from src.presentation.native_views import (
@@ -27,21 +33,26 @@ from src.presentation.native_views import (
     label,
     separator,
     symbol,
+    wrapped_label,
 )
 
 _LINE_GAP = 4.0
-
-
-def _wrapped(
-    value: str, width: float, *, size: float, bold: bool = False, secondary: bool = False
-) -> NSTextField:
-    """실제 표시 폭에서 줄바꿈한 높이를 올림해 마지막 줄까지 확보한다."""
-    field = NSTextField.wrappingLabelWithString_(value)
-    field.setFont_(NSFont.boldSystemFontOfSize_(size) if bold else NSFont.systemFontOfSize_(size))
-    field.setTextColor_(NSColor.secondaryLabelColor() if secondary else NSColor.labelColor())
-    height = ceil(field.cell().cellSizeForBounds_(frame(0, 0, width, 10000))[1])
-    field.setFrame_(frame(0, 0, width, height))
-    return field
+_SYMBOLS = {
+    COMMENT_MENTION: "bubble.left",
+    BODY_MENTION: "doc.text",
+    TABLE_MENTION: "tablecells",
+    PROPERTY_MENTION: "tag",
+    PAGE_UPDATE: "pencil",
+    ASSIGNMENT: "person",
+}
+_LEGACY_TITLES = {
+    "💬 댓글 멘션": COMMENT_MENTION,
+    "📄 본문 멘션": BODY_MENTION,
+    "▦ 표 멘션": TABLE_MENTION,
+    "🏷️ 페이지 속성 멘션": PROPERTY_MENTION,
+    "✏️ 페이지 업데이트": PAGE_UPDATE,
+    "👤 담당자 지정": ASSIGNMENT,
+}
 
 
 def _inbox_lines(row: InboxRow, fields: tuple[str, ...], list_width: float) -> list[NSTextField]:
@@ -50,13 +61,18 @@ def _inbox_lines(row: InboxRow, fields: tuple[str, ...], list_width: float) -> l
     for key in fields:
         width = list_width - LIST_TITLE_X - (48 if not lines else CARD_PADDING)
         if key == "title" and row.title:
-            field = _wrapped(row.title, width, size=LIST_TITLE_SIZE, bold=not row.read)
+            field = wrapped_label(
+                _LEGACY_TITLES.get(row.title, row.title),
+                width,
+                size=LIST_TITLE_SIZE,
+                bold=not row.read,
+            )
         elif key == "body" and row.body:
-            field = _wrapped(row.body, width, size=12)
+            field = wrapped_label(row.body, width, size=12)
         elif key == "time":
             stamp = datetime.fromisoformat(row.occurred_at).astimezone(SEOUL)
             pattern = "%H:%M" if stamp.date() == datetime.now(SEOUL).date() else "%m.%d %H:%M"
-            field = _wrapped(
+            field = wrapped_label(
                 stamp.strftime(pattern), width, size=LIST_METADATA_SIZE, secondary=True
             )
             field.setToolTip_(stamp.strftime("%Y.%m.%d %H:%M"))
@@ -98,7 +114,8 @@ def _draw_inbox(
     row_height = top - bottom
     if index:
         separator(doc, top - 1, x=CARD_PADDING, width=width - 2 * CARD_PADDING)
-    image = symbol(doc, "bell", 14, top - 27)
+    title = _LEGACY_TITLES.get(row.title, row.title)
+    image = symbol(doc, _SYMBOLS.get(title, "bell"), 14, top - 27)
     image.setContentTintColor_(NSColor.secondaryLabelColor() if row.read else NSColor.labelColor())
     cursor = top - 8
     for field in contents:
@@ -111,12 +128,12 @@ def _draw_inbox(
     link.setFrame_(frame(0, bottom, width, row_height))
     link.setTransparent_(True)
     link.setTag_(index)
-    open_label = f"{row.title} 원본 열기" if "title" in fields and row.title else "알림 원본 열기"
+    open_label = f"{title} 원본 열기" if "title" in fields and row.title else "알림 원본 열기"
     link.setAccessibilityLabel_(open_label)
     link.setToolTip_(open_label)
     icon_button(
         doc,
-        "envelope" if row.read else "envelope.open",
+        "envelope.open" if row.read else "envelope",
         "안 읽음으로" if row.read else "읽음으로",
         width - 42,
         top - 30,
