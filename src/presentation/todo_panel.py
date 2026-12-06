@@ -161,6 +161,7 @@ class TodoPanel:
         controller = NSViewController.alloc().init()
         controller.setView_(content)
         self.calendar = NSPopover.alloc().init()
+        self.calendar.setAnimates_(False)
         self.calendar.setContentViewController_(controller)
         self.calendar.setContentSize_((width_cal + 20, height_cal + 52))
         self.calendar.setBehavior_(NSPopoverBehaviorTransient)
