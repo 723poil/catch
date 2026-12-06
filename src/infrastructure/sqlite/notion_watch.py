@@ -118,6 +118,8 @@ class SQLiteWatchStore:
         checkpoint: str | None,
         observations: dict[str, WatchEvent],
         user_id: str,
+        *,
+        properties_only: bool = False,
     ) -> None:
         """동일 토큰의 완성된 관측만 기준과 알림함에 원자적으로 적용한다."""
         with self._database.transaction() as connection:
@@ -125,7 +127,7 @@ class SQLiteWatchStore:
                 "SELECT id,initialized,registration,user_hash FROM notion_watch_pages WHERE id=? AND checkpoint=? AND user_hash=?",
                 (page_id, checkpoint, _digest(user_id.replace("-", "").lower())),
             ).fetchone()
-            if page is None:
+            if page is None or (properties_only and not page["initialized"]):
                 return
             previous = {
                 row["item_hash"]: row
@@ -134,11 +136,21 @@ class SQLiteWatchStore:
                     (page_id,),
                 )
             }
+            before = connection.total_changes
             for key, event in observations.items():
                 item_hash = _digest(key)
                 _record_observation(
                     connection, page, key, item_hash, event, previous.pop(item_hash, None)
                 )
+            if properties_only:
+                # 미확인 항목의 삭제는 전체 순회의 책임이다. 변경이 있을 때만
+                # 이전에 시작한 전체 순회가 최신 속성을 덮지 못하게 세대를 바꾼다.
+                if connection.total_changes != before:
+                    connection.execute(
+                        "UPDATE notion_watch_pages SET checkpoint=? WHERE id=?",
+                        (uuid4().hex, page_id),
+                    )
+                return
             # 완전한 관측에서 사라진 연결은 다음 재등장 때 새 멘션으로 인식한다.
             connection.executemany(
                 "DELETE FROM notion_watch_versions WHERE page_id=? AND item_hash=?",
