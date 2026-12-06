@@ -4,8 +4,6 @@ from datetime import datetime
 from math import ceil
 
 from AppKit import (
-    NSBox,
-    NSBoxSeparator,
     NSButton,
     NSColor,
     NSFont,
@@ -24,6 +22,7 @@ from src.presentation.native_views import (
     frame,
     icon_button,
     label,
+    separator,
     symbol,
 )
 
@@ -94,11 +93,7 @@ def _draw_inbox(
     width = doc.frame()[1][0]
     row_height = top - bottom
     if index:
-        divider = NSBox.alloc().initWithFrame_(
-            frame(CARD_PADDING, top - 1, width - 2 * CARD_PADDING, 1)
-        )
-        divider.setBoxType_(NSBoxSeparator)
-        doc.addSubview_(divider)
+        separator(doc, top - 1, x=CARD_PADDING, width=width - 2 * CARD_PADDING)
     image = symbol(doc, "bell", 14, top - 27)
     image.setContentTintColor_(NSColor.secondaryLabelColor() if row.read else NSColor.labelColor())
     cursor = top - 8

@@ -9,8 +9,6 @@ from uuid import uuid4
 from AppKit import (
     NSAlert,
     NSAlertSecondButtonReturn,
-    NSBox,
-    NSBoxSeparator,
     NSButton,
     NSColor,
     NSControlSizeSmall,
@@ -28,7 +26,15 @@ from AppKit import (
 from Foundation import NSNotification, NSObject
 
 from src.application.todos import Todo, TodoList
-from src.presentation.native_views import CARD_PADDING, button, frame, icon_button, label, symbol
+from src.presentation.native_views import (
+    CARD_PADDING,
+    button,
+    frame,
+    icon_button,
+    label,
+    separator,
+    symbol,
+)
 from src.presentation.todo_calendar import TodoCalendar
 
 ROW_HEIGHT = 36
@@ -397,11 +403,7 @@ class TodoPanel:
         """확정된 항목의 상태·제목·작업일·삭제 동작을 같은 행에 연결한다."""
         y = row_top + (ROW_HEIGHT - 26) / 2
         if show_divider:
-            divider = NSBox.alloc().initWithFrame_(
-                frame(TITLE_X, row_top, width - TITLE_X - CARD_PADDING, 1)
-            )
-            divider.setBoxType_(NSBoxSeparator)
-            self.document.addSubview_(divider)
+            separator(self.document, row_top, x=TITLE_X, width=width - TITLE_X - CARD_PADDING)
         state_action = "미완료로 변경" if item.done else "완료로 표시"
         check = icon_button(
             self.document,
