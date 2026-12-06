@@ -15,7 +15,7 @@ class SQLiteTodos:
         self.database = database
 
     def items(self, day: date | None = None) -> tuple[Todo, ...]:
-        """완료 상태별 최신 등록순으로 개인 목록을 읽는다."""
+        """미완료부터 작업일 오름차순으로 읽고 같은 날짜는 최근 등록순으로 정렬한다."""
         query = "SELECT * FROM todos"
         if day is not None:
             query += " WHERE day=?"
@@ -29,7 +29,7 @@ class SQLiteTodos:
                     date.fromisoformat(row["day"]),
                 )
                 for row in connection.execute(
-                    query + " ORDER BY done, rowid DESC", (day.isoformat(),) if day else ()
+                    query + " ORDER BY done ASC, day ASC, rowid DESC", (day.isoformat(),) if day else ()
                 )
             )
 
