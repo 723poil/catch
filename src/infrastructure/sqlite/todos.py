@@ -34,8 +34,8 @@ class SQLiteTodos:
                 )
             else:
                 result = connection.execute(
-                    "UPDATE todos SET title=?,done=?,revision=revision+1 WHERE id=? AND revision=? AND day=?",
-                    (item.title, item.done, str(item.id), item.revision, item.day.isoformat()),
+                    "UPDATE todos SET title=?,done=?,day=?,revision=revision+1 WHERE id=? AND revision=?",
+                    (item.title, item.done, item.day.isoformat(), str(item.id), item.revision),
                 )
         if result.rowcount != 1:
             raise TodoConflict

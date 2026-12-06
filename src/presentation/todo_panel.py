@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime, time
 from uuid import uuid4
 
 from AppKit import (
@@ -12,6 +12,9 @@ from AppKit import (
     NSButton,
     NSColor,
     NSControlSizeSmall,
+    NSDatePicker,
+    NSDatePickerElementFlagYearMonthDay,
+    NSDatePickerStyleTextFieldAndStepper,
     NSFocusRingTypeNone,
     NSFont,
     NSNoBorder,
@@ -22,9 +25,10 @@ from AppKit import (
     NSTextField,
     NSView,
 )
-from Foundation import NSNotification, NSObject
+from Foundation import NSDate, NSLocale, NSNotification, NSObject, NSTimeZone
 
 from src.application.todos import Todo, TodoList
+from src.domain.work_dates import SEOUL
 from src.presentation.native_views import CARD_PADDING, button, frame, icon_button, label, symbol
 
 ROW_HEIGHT = 36
@@ -44,6 +48,17 @@ class TodoActions(NSObject):
     """버튼이 가리키는 행과 편집 동작을 연결한다."""
 
     owner: "TodoPanel"
+
+    def dayChanged_(self, sender: NSDatePicker) -> None:
+        """목록에서만 날짜를 즉시 전환하고 편집 중 선택은 저장 전까지 초안으로 둔다."""
+        if not self.owner.editor_open:
+            self.owner.set_day(self.owner.picked_day())
+
+    def today_(self, sender: object) -> None:
+        """날짜 선택을 오늘로 되돌린다."""
+        self.owner.show_date(self.owner.today)
+        if not self.owner.editor_open:
+            self.owner.set_day(self.owner.today)
 
     def compose_(self, sender: object) -> None:
         """추가를 누르면 새 제목 행을 펼친다."""
@@ -85,7 +100,7 @@ class TodoPanel:
 
     def __init__(self, parent: NSView, client: TodoList, width: float, day: date) -> None:
         """목록은 내부에서 스크롤하며 헤더와 필터는 고정한다."""
-        self.day = self.request_day = day
+        self.today = self.day = self.request_day = day
         self.client = client
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="todos")
         self.future: Future[tuple[Todo, ...]] | None = None
@@ -120,7 +135,23 @@ class TodoPanel:
         self.filter.setTarget_(self.actions)
         self.filter.setAction_("filter:")
         self.root.addSubview_(self.filter)
-        self.status = label(self.root, "", 102, 6, width - 200, secondary=True)
+        self.date_label = label(self.root, "목록 날짜", 100, 5, 54, secondary=True)
+        self.picker = NSDatePicker.alloc().initWithFrame_(frame(158, 2, 134, 26))
+        self.picker.setDatePickerStyle_(NSDatePickerStyleTextFieldAndStepper)
+        self.picker.setDatePickerElements_(NSDatePickerElementFlagYearMonthDay)
+        self.picker.setLocale_(NSLocale.localeWithLocaleIdentifier_("ko_KR"))
+        self.picker.setTimeZone_(NSTimeZone.timeZoneWithName_(SEOUL.key))
+        self.picker.setControlSize_(NSControlSizeSmall)
+        self.picker.setTarget_(self.actions)
+        self.picker.setAction_("dayChanged:")
+        self.root.addSubview_(self.picker)
+        self.show_date(day)
+        self.today_button = button(
+            self.root, "오늘", 294, 2, 43, self.actions, "today:", bordered=False
+        )
+        self.status = label(
+            self.root, "", CARD_PADDING, 32, width - 2 * CARD_PADDING, secondary=True
+        )
         self.entry = NSTextField.textFieldWithString_("")
         self.entry.setPlaceholderString_("할 일 제목")
         self.entry.setBezeled_(False)
@@ -154,11 +185,29 @@ class TodoPanel:
         self.root.setFrameSize_((self.width, height))
         self.draw()
 
+    def picked_day(self) -> date:
+        """컨트롤이 표시한 서울 달력 날짜를 읽는다."""
+        return datetime.fromtimestamp(self.picker.dateValue().timeIntervalSince1970(), SEOUL).date()
+
+    def show_date(self, day: date) -> None:
+        """시간대 차이로 날짜가 밀리지 않도록 서울 정오를 표시한다."""
+        stamp = datetime.combine(day, time(12), SEOUL).timestamp()
+        self.picker.setDateValue_(NSDate.dateWithTimeIntervalSince1970_(stamp))
+
+    def advance_today(self, day: date) -> None:
+        """오늘 목록을 보던 경우만 자정에 이동하고 직접 고른 날짜와 편집값은 보존한다."""
+        follow = self.day == self.today
+        self.today = day
+        if follow:
+            self.set_day(day)
+
     def set_day(self, day: date) -> None:
         """서울 날짜가 바뀌면 전날 행을 접고 진행 중 쓰기의 결과를 먼저 기다린다."""
         if self.day == day:
             return
         self.day = day
+        if not self.editor_open:
+            self.show_date(day)
         self.rows = ()
         self.deleting = None
         self.draw()
@@ -197,6 +246,8 @@ class TodoPanel:
             ):
                 if self.editing is None and self.filter.indexOfSelectedItem() == 2:
                     self.filter.selectItemAtIndex_(1)
+                self.day = saved.day
+                self.rows = result
                 self.reset_editor()
             elif saved and self.request_day != self.day:
                 # 전날 쓰기가 반영되지 않았으면 초안은 남기고 오늘 목록으로 돌아간다.
@@ -227,6 +278,7 @@ class TodoPanel:
     def reset_editor(self) -> None:
         """확정 또는 명시적 취소 뒤 입력 줄을 새 항목 상태로 돌린다."""
         self.editor_open = False
+        self.show_date(self.day)
         self.editing = self.deleting = self.submitted = None
         self.entry.setStringValue_("")
         self.status.setStringValue_("")
@@ -235,6 +287,7 @@ class TodoPanel:
         """목록 위 입력 줄에 선택한 제목을 담고 편집 초점을 옮긴다."""
         self.editor_open = True
         self.editing = item
+        self.show_date(item.day if item else self.day)
         self.entry.setStringValue_(item.title if item else "")
         self.draw()
         window = self.root.window()
@@ -248,11 +301,11 @@ class TodoPanel:
         title = self.entry.stringValue().strip()
         try:
             if self.editing:
-                value = replace(self.editing, title=title)
+                value = replace(self.editing, title=title, day=self.picked_day())
             else:
                 # 결과를 확인하기 전 다시 시도해도 신규 항목을 중복 생성하지 않는다.
                 key = self.submitted.id if self.submitted else uuid4()
-                value = Todo(key, title, False, 0, self.day)
+                value = Todo(key, title, False, 0, self.picked_day())
         except ValueError as error:
             self.status.setStringValue_(str(error))
             return
@@ -279,12 +332,13 @@ class TodoPanel:
         ]
         # 편집할 때만 제목 한 줄의 높이를 확보해 평소 목록에는 빈자리가 남지 않는다.
         panel_height = self.root.bounds()[1][1]
+        footer = 54 if self.status.stringValue() else 32
         self.scroll.setFrame_(
             frame(
                 0,
-                32,
+                footer,
                 self.width,
-                max(1, panel_height - 32 - (ROW_HEIGHT if self.editor_open else 0)),
+                max(1, panel_height - footer - (ROW_HEIGHT if self.editor_open else 0)),
             )
         )
         height = max(self.scroll.contentView().bounds()[1][1], len(rows) * ROW_HEIGHT)
@@ -297,13 +351,9 @@ class TodoPanel:
         editable = self.future is None and not self.failed
         self.compose.setHidden_(self.editor_open)
         self.compose.setEnabled_(editable and self.deleting is None)
-        if (
-            self.editing
-            and self.editing.day != self.day
-            and not self.failed
-            and self.future is None
-        ):
-            self.status.setStringValue_(f"{self.editing.day.isoformat()} 할 일 수정 중")
+        self.date_label.setStringValue_("작업일" if self.editor_open else "목록 날짜")
+        self.picker.setEnabled_(self.future is None and self.deleting is None)
+        self.today_button.setEnabled_(self.future is None and self.deleting is None)
         self.entry.setHidden_(not self.editor_open)
         self.add.setHidden_(not self.editor_open)
         self.entry.setEnabled_(editable and self.deleting is None)

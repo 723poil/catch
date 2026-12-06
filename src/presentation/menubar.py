@@ -761,7 +761,7 @@ class MenuBarApp:
     def _reset_workday(self, day: str) -> None:
         """날짜가 바뀌면 전날 입력 초안과 예상만 비우고 저장 기록은 보존한다."""
         self._display_day = day
-        self.todos.set_day(date.fromisoformat(day))
+        self.todos.advance_today(date.fromisoformat(day))
         self._dirty = self._save_blocked = False
         self._base = None
         self._controller.draft = None

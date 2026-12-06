@@ -23,6 +23,7 @@ NSDatePickerStyleTextField: int
 NSFontWeightSemibold: float
 NSFontWeightMedium: float
 NSFocusRingTypeNone: int
+NSDatePickerElementFlagYearMonthDay: int
 NSDatePickerElementFlagHourMinute: int
 NSBezelStyleRounded: int
 
