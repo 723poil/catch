@@ -116,7 +116,7 @@ def _draw_inbox(
     link.setToolTip_(open_label)
     icon_button(
         doc,
-        "envelope" if row.read else "envelope.open",
+        "envelope.open" if row.read else "envelope",
         "안 읽음으로" if row.read else "읽음으로",
         width - 42,
         top - 30,
