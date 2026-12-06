@@ -13,6 +13,7 @@ from AppKit import (
     NSNoBorder,
     NSPopUpButton,
     NSScrollView,
+    NSTextAlignmentLeft,
     NSTextField,
     NSView,
 )
@@ -119,13 +120,14 @@ class TodoPanel:
         self.entry.cell().setSendsActionOnEndEditing_(False)
         self.entry.setDelegate_(self.actions)
         self.root.addSubview_(self.entry)
-        self.compose = button(
-            self.root, "＋ 할 일 추가", width - 94, 2, 88, self.actions, "compose:", bordered=False
+        self.compose = icon_button(
+            self.root, "plus.circle.fill", "할 일 추가", width - 38, 2, self.actions, "compose:"
         )
         self.compose.setContentTintColor_(NSColor.controlAccentColor())
         self.marker = symbol(self.root, "circle", 8, 0)
-        self.add = button(self.root, "추가", 0, 0, 56, self.actions, "add:", bordered=False)
-        self.cancel = button(self.root, "취소", 0, 0, 50, self.actions, "cancel:", bordered=False)
+        self.add = icon_button(self.root, "checkmark", "제목 저장", 0, 0, self.actions, "add:")
+        self.add.setContentTintColor_(NSColor.controlAccentColor())
+        self.cancel = icon_button(self.root, "xmark", "편집 취소", 0, 0, self.actions, "cancel:")
         self.resize(200)
 
     def resize(self, height: float) -> None:
@@ -254,16 +256,15 @@ class TodoPanel:
         self.add.setEnabled_(
             editable and bool(self.entry.stringValue().strip()) and self.deleting is None
         )
-        self.add.setTitle_("저장" if self.editing else "추가")
         self.cancel.setHidden_(not self.editor_open)
         self.cancel.setEnabled_(self.future is None)
         self.filter.setEnabled_(self.deleting is None)
         top = panel_height - 30
         self.marker.setHidden_(not self.editor_open)
         self.marker.setFrame_(frame(8, top + 5, 16, 16))
-        self.entry.setFrame_(frame(27, top + 3, self.width - 153, 20))
-        self.cancel.setFrame_(frame(self.width - 116, top, 50, 26))
-        self.add.setFrame_(frame(self.width - 62, top, 56, 26))
+        self.entry.setFrame_(frame(27, top + 3, self.width - 104, 20))
+        self.cancel.setFrame_(frame(self.width - 70, top, 30, 26))
+        self.add.setFrame_(frame(self.width - 38, top, 30, 26))
         if not rows and editable and not self.editor_open:
             message = ("할 일이 없습니다.", "미완료 할 일이 없습니다.", "완료한 할 일이 없습니다.")[
                 selection
@@ -271,14 +272,41 @@ class TodoPanel:
             label(self.document, message, 12, 8, width - 20, secondary=True)
         for position, (index, item) in enumerate(rows):
             y = position * 32
-            check = NSButton.checkboxWithTitle_target_action_(item.title, self.actions, "toggle:")
-            check.setFrame_(frame(8, y, width - 82, 28))
-            check.setState_(item.done)
-            check.setToolTip_(item.title)
-            self.document.addSubview_(check)
+            state_action = "미완료로 변경" if item.done else "완료로 표시"
+            check = icon_button(
+                self.document,
+                "checkmark.circle.fill" if item.done else "circle",
+                state_action,
+                0,
+                y,
+                self.actions,
+                "toggle:",
+            )
+            check.setAccessibilityLabel_(f"{item.title}, {state_action}")
+            check.setContentTintColor_(
+                NSColor.controlAccentColor() if item.done else NSColor.secondaryLabelColor()
+            )
             confirming = self.deleting == item
+            title = button(
+                self.document,
+                item.title,
+                28,
+                y,
+                width - (162 if confirming else 65),
+                self.actions,
+                "rename:",
+                bordered=False,
+            )
+            title.setFont_(NSFont.systemFontOfSize_(13))
+            title.setAlignment_(NSTextAlignmentLeft)
+            title.setToolTip_(item.title)
+            title.setAccessibilityLabel_(f"{item.title}, 제목 수정")
+            if item.done:
+                title.setContentTintColor_(NSColor.secondaryLabelColor())
+            title.setTag_(index)
+            title.setEnabled_(editable and not self.editor_open and self.deleting is None)
             if confirming:
-                rename = button(
+                cancel = button(
                     self.document,
                     "취소",
                     width - 130,
@@ -291,18 +319,14 @@ class TodoPanel:
                 remove = button(
                     self.document, "삭제 확인", width - 79, y, 75, self.actions, "delete:"
                 )
-                check.setFrame_(frame(8, y, width - 144, 28))
+                cancel.setEnabled_(editable)
             else:
                 # 긴 제목을 먼저 읽을 수 있도록 보조 동작은 작은 시스템 아이콘으로 모은다.
-                rename = icon_button(
-                    self.document, "pencil", "수정", width - 64, y, self.actions, "rename:"
-                )
                 remove = icon_button(
                     self.document, "trash", "삭제", width - 32, y, self.actions, "delete:"
                 )
-                for action in (rename, remove):
-                    action.setContentTintColor_(NSColor.secondaryLabelColor())
-            for control in (check, rename, remove):
+                remove.setContentTintColor_(NSColor.secondaryLabelColor())
+            for control in (check, remove):
                 control.setTag_(index)
                 control.setEnabled_(
                     editable and not self.editor_open and (not self.deleting or confirming)

@@ -492,6 +492,7 @@ class NSEvent(NSObject):
     @classmethod
     def removeMonitor_(cls, monitor: object) -> None: ...
 
+NSTextAlignmentLeft: int
 NSTextAlignmentCenter: int
 
 NSControlSizeSmall: int
