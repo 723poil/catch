@@ -1,12 +1,10 @@
 """연결 페이지와 알림을 측정하고 네이티브 스크롤 문서에 배치한다."""
 
 from datetime import datetime
-from math import ceil
 
 from AppKit import (
     NSButton,
     NSColor,
-    NSFont,
     NSScrollView,
     NSTextField,
     NSView,
@@ -35,6 +33,7 @@ from src.presentation.native_views import (
     label,
     separator,
     symbol,
+    wrapped_label,
 )
 
 _LINE_GAP = 4.0
@@ -56,36 +55,24 @@ _LEGACY_TITLES = {
 }
 
 
-def _wrapped(
-    value: str, width: float, *, size: float, bold: bool = False, secondary: bool = False
-) -> NSTextField:
-    """실제 표시 폭에서 줄바꿈한 높이를 올림해 마지막 줄까지 확보한다."""
-    field = NSTextField.wrappingLabelWithString_(value)
-    field.setFont_(NSFont.boldSystemFontOfSize_(size) if bold else NSFont.systemFontOfSize_(size))
-    field.setTextColor_(NSColor.secondaryLabelColor() if secondary else NSColor.labelColor())
-    height = ceil(field.cell().cellSizeForBounds_(frame(0, 0, width, 10000))[1])
-    field.setFrame_(frame(0, 0, width, height))
-    return field
-
-
 def _inbox_lines(row: InboxRow, fields: tuple[str, ...], list_width: float) -> list[NSTextField]:
     """선택한 항목만 순서대로 만들고 첫 줄 양옆의 조작 공간을 비운다."""
     lines: list[NSTextField] = []
     for key in fields:
         width = list_width - LIST_TITLE_X - (48 if not lines else CARD_PADDING)
         if key == "title" and row.title:
-            field = _wrapped(
+            field = wrapped_label(
                 _LEGACY_TITLES.get(row.title, row.title),
                 width,
                 size=LIST_TITLE_SIZE,
                 bold=not row.read,
             )
         elif key == "body" and row.body:
-            field = _wrapped(row.body, width, size=12)
+            field = wrapped_label(row.body, width, size=12)
         elif key == "time":
             stamp = datetime.fromisoformat(row.occurred_at).astimezone(SEOUL)
             pattern = "%H:%M" if stamp.date() == datetime.now(SEOUL).date() else "%m.%d %H:%M"
-            field = _wrapped(
+            field = wrapped_label(
                 stamp.strftime(pattern), width, size=LIST_METADATA_SIZE, secondary=True
             )
             field.setToolTip_(stamp.strftime("%Y.%m.%d %H:%M"))
