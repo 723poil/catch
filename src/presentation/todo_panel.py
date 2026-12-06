@@ -6,13 +6,17 @@ from dataclasses import replace
 from uuid import uuid4
 
 from AppKit import (
+    NSBox,
+    NSBoxSeparator,
     NSButton,
     NSColor,
+    NSControlSizeSmall,
     NSFocusRingTypeNone,
     NSFont,
     NSNoBorder,
     NSPopUpButton,
     NSScrollView,
+    NSTextAlignmentCenter,
     NSTextAlignmentLeft,
     NSTextField,
     NSView,
@@ -20,7 +24,11 @@ from AppKit import (
 from Foundation import NSNotification, NSObject
 
 from src.application.todos import Todo, TodoList
-from src.presentation.native_views import button, frame, icon_button, label, symbol
+from src.presentation.native_views import CARD_PADDING, button, frame, icon_button, label, symbol
+
+ROW_HEIGHT = 36
+TITLE_X = 40
+ICON_WIDTH = 30
 
 
 class TodoDocument(NSView):
@@ -100,7 +108,11 @@ class TodoPanel:
         self.root.addSubview_(self.scroll)
         self.document = TodoDocument.alloc().initWithFrame_(frame(0, 0, width, 168))
         self.scroll.setDocumentView_(self.document)
-        self.filter = NSPopUpButton.alloc().initWithFrame_pullsDown_(frame(4, 2, 88, 26), False)
+        self.filter = NSPopUpButton.alloc().initWithFrame_pullsDown_(
+            frame(CARD_PADDING - 4, 2, 78, 26), False
+        )
+        self.filter.setControlSize_(NSControlSizeSmall)
+        self.filter.setFont_(NSFont.systemFontOfSize_(12))
         self.filter.addItemsWithTitles_(["전체", "미완료", "완료"])
         self.filter.setAccessibilityLabel_("할 일 상태 필터")
         self.filter.setTarget_(self.actions)
@@ -121,9 +133,9 @@ class TodoPanel:
         self.entry.setDelegate_(self.actions)
         self.root.addSubview_(self.entry)
         self.compose = icon_button(
-            self.root, "plus.circle.fill", "할 일 추가", width - 38, 2, self.actions, "compose:"
+            self.root, "plus.circle", "할 일 추가", width - 38, 2, self.actions, "compose:"
         )
-        self.compose.setContentTintColor_(NSColor.controlAccentColor())
+        self.compose.setContentTintColor_(NSColor.labelColor())
         self.marker = symbol(self.root, "circle", 8, 0)
         self.add = icon_button(self.root, "checkmark", "제목 저장", 0, 0, self.actions, "add:")
         self.add.setContentTintColor_(NSColor.controlAccentColor())
@@ -242,11 +254,20 @@ class TodoPanel:
         # 편집할 때만 제목 한 줄의 높이를 확보해 평소 목록에는 빈자리가 남지 않는다.
         panel_height = self.root.bounds()[1][1]
         self.scroll.setFrame_(
-            frame(0, 32, self.width, max(1, panel_height - 32 - (32 if self.editor_open else 0)))
+            frame(
+                0,
+                32,
+                self.width,
+                max(1, panel_height - 32 - (ROW_HEIGHT if self.editor_open else 0)),
+            )
         )
-        height = max(self.scroll.contentView().bounds()[1][1], len(rows) * 32)
-        width = self.width - 18
+        height = max(self.scroll.contentView().bounds()[1][1], len(rows) * ROW_HEIGHT)
+        # 실제 클립 너비로 스크롤바 공간을 반영하고, 목록과 도구 행의 오른쪽 축을 공유한다.
+        self.document.setFrameSize_((self.scroll.contentView().bounds()[1][0], height))
+        width = self.scroll.contentView().bounds()[1][0]
         self.document.setFrameSize_((width, height))
+        action_x = width - CARD_PADDING - ICON_WIDTH + 6
+        self.compose.setFrame_(frame(action_x, 2, ICON_WIDTH, 26))
         editable = self.future is None and not self.failed
         self.compose.setHidden_(self.editor_open)
         self.compose.setEnabled_(editable and self.deleting is None)
@@ -259,45 +280,62 @@ class TodoPanel:
         self.cancel.setHidden_(not self.editor_open)
         self.cancel.setEnabled_(self.future is None)
         self.filter.setEnabled_(self.deleting is None)
-        top = panel_height - 30
+        top = panel_height - ROW_HEIGHT + (ROW_HEIGHT - 26) / 2
         self.marker.setHidden_(not self.editor_open)
-        self.marker.setFrame_(frame(8, top + 5, 16, 16))
-        self.entry.setFrame_(frame(27, top + 3, self.width - 104, 20))
-        self.cancel.setFrame_(frame(self.width - 70, top, 30, 26))
-        self.add.setFrame_(frame(self.width - 38, top, 30, 26))
+        self.marker.setFrame_(frame(16, top + 5, 16, 16))
+        self.entry.setFrame_(frame(TITLE_X, top + 3, action_x - ICON_WIDTH - TITLE_X, 20))
+        self.cancel.setFrame_(frame(action_x - ICON_WIDTH, top, ICON_WIDTH, 26))
+        self.add.setFrame_(frame(action_x, top, ICON_WIDTH, 26))
         if not rows and editable and not self.editor_open:
             message = ("할 일이 없습니다.", "미완료 할 일이 없습니다.", "완료한 할 일이 없습니다.")[
                 selection
             ]
-            label(self.document, message, 12, 8, width - 20, secondary=True)
+            empty = label(
+                self.document,
+                message,
+                CARD_PADDING,
+                (height - 19) / 2,
+                width - 2 * CARD_PADDING,
+                secondary=True,
+            )
+            empty.setAlignment_(NSTextAlignmentCenter)
         for position, (index, item) in enumerate(rows):
-            y = position * 32
+            row_top = position * ROW_HEIGHT
+            y = row_top + (ROW_HEIGHT - 26) / 2
+            if position:
+                divider = NSBox.alloc().initWithFrame_(
+                    frame(TITLE_X, row_top, width - TITLE_X - CARD_PADDING, 1)
+                )
+                divider.setBoxType_(NSBoxSeparator)
+                self.document.addSubview_(divider)
             state_action = "미완료로 변경" if item.done else "완료로 표시"
             check = icon_button(
                 self.document,
                 "checkmark.circle.fill" if item.done else "circle",
                 state_action,
-                0,
+                9,
                 y,
                 self.actions,
                 "toggle:",
             )
             check.setAccessibilityLabel_(f"{item.title}, {state_action}")
             check.setContentTintColor_(
-                NSColor.controlAccentColor() if item.done else NSColor.secondaryLabelColor()
+                NSColor.secondaryLabelColor() if item.done else NSColor.labelColor()
             )
             confirming = self.deleting == item
             title = button(
                 self.document,
                 item.title,
-                28,
+                TITLE_X,
                 y,
-                width - (162 if confirming else 65),
+                (width - 134 if confirming else action_x) - TITLE_X,
                 self.actions,
                 "rename:",
                 bordered=False,
             )
-            title.setFont_(NSFont.systemFontOfSize_(13))
+            title.setFont_(
+                NSFont.systemFontOfSize_(13) if item.done else NSFont.boldSystemFontOfSize_(13)
+            )
             title.setAlignment_(NSTextAlignmentLeft)
             title.setToolTip_(item.title)
             title.setAccessibilityLabel_(f"{item.title}, 제목 수정")
@@ -323,7 +361,7 @@ class TodoPanel:
             else:
                 # 긴 제목을 먼저 읽을 수 있도록 보조 동작은 작은 시스템 아이콘으로 모은다.
                 remove = icon_button(
-                    self.document, "trash", "삭제", width - 32, y, self.actions, "delete:"
+                    self.document, "trash", "삭제", action_x, y, self.actions, "delete:"
                 )
                 remove.setContentTintColor_(NSColor.secondaryLabelColor())
             for control in (check, remove):
