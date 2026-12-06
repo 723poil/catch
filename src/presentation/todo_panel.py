@@ -148,6 +148,7 @@ class TodoPanel:
         self.picker.setLocale_(NSLocale.localeWithLocaleIdentifier_("ko_KR"))
         self.picker.setTimeZone_(NSTimeZone.timeZoneWithName_(SEOUL.key))
         self.picker.setControlSize_(NSControlSizeSmall)
+        self.picker.setFocusRingType_(NSFocusRingTypeNone)
         self.picker.setToolTip_("작업일 변경")
         self.date_button = button(
             self.document, "", 0, 0, 92, self.actions, "calendar:", bordered=False
@@ -211,6 +212,10 @@ class TodoPanel:
         self.calendar.showRelativeToRect_ofView_preferredEdge_(
             self.date_button.bounds(), self.date_button, NSMinYEdge
         )
+        # 달력을 열자마자 그리드 전체에 키보드 초점이 잡히는 것을 방지한다.
+        window = self.picker.window()
+        if window is not None:
+            window.makeFirstResponder_(None)
 
     def picked_day(self) -> date:
         """컨트롤이 표시한 서울 달력 날짜를 읽는다."""
