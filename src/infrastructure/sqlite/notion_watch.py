@@ -238,7 +238,7 @@ def _record_observation(
     if page["initialized"] and inbox_id is None:
         if key.startswith("assigned:"):
             if old is None:
-                event = replace(event, title="담당자 지정")
+                event = replace(event, title="👤 담당자 지정")
             else:
                 event = replace(
                     event, body=_assignment_body(event, old["property_hashes"], properties)
