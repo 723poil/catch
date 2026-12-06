@@ -252,6 +252,8 @@ class WatchSettingsView:
                 # 메뉴바 목록 위에 진행 문구를 겹쳐 그리지 않는다.
                 self.status.setStringValue_("")
                 self.progress_label.setStringValue_(message)
+            self.status.setAlignment_(0)
+            self.status.setFrame_(frame(20, 14, 238, 20))
         self.older_button.setEnabled_(False)
         self.newer_button.setEnabled_(False)
         self.reload_button.setEnabled_(False)
@@ -259,9 +261,6 @@ class WatchSettingsView:
         self.input.setEnabled_(False)
         if self.pages_empty_icon is not None:
             self.pages_empty_icon.setHidden_(True)
-        if not background:
-            self.status.setAlignment_(0)
-            self.status.setFrame_(frame(20, 14, 238, 20))
 
     def tick(self, visible: bool) -> None:
         """완료 결과를 메인 스레드에 반영하고 열린 알림함만 다시 조회한다."""
