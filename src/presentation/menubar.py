@@ -471,6 +471,16 @@ class MenuBarApp:
         # 선택기는 헤더 오른쪽에 붙이고 레이블은 선택값의 글자 높이에 맞춘다.
         selector_width = 92
         selector_x = self.inbox_header.frame()[1][0] - selector_width
+        progress_x = 130 + width + 4
+        self.inbox_progress = label(
+            self.inbox_header,
+            "",
+            progress_x,
+            8,
+            selector_x - 65 - progress_x,
+            size=11,
+            secondary=True,
+        )
         self._interval_label = label(
             self.inbox_header, "수집 주기", selector_x - 65, 8, 60, size=12
         )
@@ -492,6 +502,7 @@ class MenuBarApp:
             self._watch_client,
             self._open_url,
             panel=True,
+            progress_label=self.inbox_progress,
         )
         self.todos = TodoPanel(
             self._view, todos, self.panel_inbox.width, date.fromisoformat(self._display_day)
@@ -506,6 +517,7 @@ class MenuBarApp:
         todo = self.tabs.selectedSegment() == 1
         self.todos.root.setHidden_(not todo)
         self.panel_inbox.root.setHidden_(todo)
+        self.inbox_progress.setHidden_(todo)
         if todo:
             self.todos.load()
         else:
