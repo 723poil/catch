@@ -287,7 +287,7 @@ class _Observation:
         if assigned:
             self.events[f"assigned:{pid}"] = WatchEvent(
                 version=edited,
-                title="내가 연결된 페이지가 업데이트되었습니다",
+                title="페이지 업데이트",
                 body=title,
                 url=url,
                 occurred_at=edited,
