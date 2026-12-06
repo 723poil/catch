@@ -1,5 +1,6 @@
 """메뉴바에서 개인 할 일 API에 연결한다."""
 
+from datetime import date
 from uuid import UUID
 
 from src.application.todos import Todo
@@ -13,17 +14,17 @@ class TodoApi:
         """검증된 서비스 주소와 토큰을 받는다."""
         self.address, self.token = address, token
 
-    def items(self) -> tuple[Todo, ...]:
+    def items(self, day: date) -> tuple[Todo, ...]:
         """검증된 목록만 화면의 마지막 성공 결과로 반영한다."""
         with local_client(self.address, self.token, timeout=3) as client:
-            response = client.get("/v1/todos")
+            response = client.get("/v1/todos", params={"day": day.isoformat()})
             response.raise_for_status()
             raw: object = response.json()
         if not isinstance(raw, list):
             raise ValueError
         rows = []
         for row in raw:
-            if not isinstance(row, dict):
+            if not isinstance(row, dict) or row.get("day") != day.isoformat():
                 raise ValueError
             key, title, done, rev = (row.get(name) for name in ("id", "title", "done", "revision"))
             if (
@@ -34,7 +35,7 @@ class TodoApi:
                 or rev < 1
             ):
                 raise ValueError
-            rows.append(Todo(UUID(key), title, done, rev))
+            rows.append(Todo(UUID(key), title, done, rev, day))
         return tuple(rows)
 
     def save(self, item: Todo) -> None:
@@ -42,7 +43,12 @@ class TodoApi:
         with local_client(self.address, self.token, timeout=3) as client:
             client.put(
                 f"/v1/todos/{item.id}",
-                json={"title": item.title, "done": item.done, "revision": item.revision},
+                json={
+                    "title": item.title,
+                    "done": item.done,
+                    "revision": item.revision,
+                    "day": item.day.isoformat(),
+                },
             ).raise_for_status()
 
     def remove(self, key: UUID, revision: int) -> None:

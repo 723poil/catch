@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
+from datetime import date
 from uuid import uuid4
 
 from AppKit import (
@@ -82,8 +83,9 @@ class TodoActions(NSObject):
 class TodoPanel:
     """할 일 조회와 쓰기를 직렬화하고 확정 목록을 메인 스레드에서 표시한다."""
 
-    def __init__(self, parent: NSView, client: TodoList, width: float) -> None:
+    def __init__(self, parent: NSView, client: TodoList, width: float, day: date) -> None:
         """목록은 내부에서 스크롤하며 헤더와 필터는 고정한다."""
+        self.day = self.request_day = day
         self.client = client
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="todos")
         self.future: Future[tuple[Todo, ...]] | None = None
@@ -152,16 +154,28 @@ class TodoPanel:
         self.root.setFrameSize_((self.width, height))
         self.draw()
 
+    def set_day(self, day: date) -> None:
+        """서울 날짜가 바뀌면 전날 행을 접고 진행 중 쓰기의 결과를 먼저 기다린다."""
+        if self.day == day:
+            return
+        self.day = day
+        self.rows = ()
+        self.deleting = None
+        self.draw()
+        self.load()
+
     def load(self, change: Callable[[], None] | None = None) -> None:
         """쓰기 결과가 불명확할 때는 재전송 없이 새 조회로 확인한다."""
         if self.future is not None:
             return
 
+        day = self.request_day = self.submitted.day if self.submitted else self.day
+
         def request() -> tuple[Todo, ...]:
             """변경이 성공한 뒤 확정된 전체 목록을 반환한다."""
             if change is not None:
                 change()
-            return self.client.items()
+            return self.client.items(day)
 
         self.pending_write = change is not None
         self.future = self.worker.submit(request)
@@ -173,16 +187,20 @@ class TodoPanel:
         if self.future is None or not self.future.done():
             return
         try:
-            self.rows = self.future.result()
+            result = self.future.result()
+            self.rows = result if self.request_day == self.day else ()
             # 쓰기 응답을 놓친 경우에도 재조회로 같은 항목의 반영을 확인한 뒤 초안을 비운다.
             saved = self.submitted
             if saved and any(
                 row.id == saved.id and row.title == saved.title and row.revision > saved.revision
-                for row in self.rows
+                for row in result
             ):
                 if self.editing is None and self.filter.indexOfSelectedItem() == 2:
                     self.filter.selectItemAtIndex_(1)
                 self.reset_editor()
+            elif saved and self.request_day != self.day:
+                # 전날 쓰기가 반영되지 않았으면 초안은 남기고 오늘 목록으로 돌아간다.
+                self.submitted = None
             if self.deleting and self.deleting not in self.rows:
                 self.deleting = None
             self.failed = False
@@ -192,7 +210,10 @@ class TodoPanel:
             self.status.setStringValue_("목록을 확인하려면 새로고침하세요.")
         self.future = None
         self.pending_write = False
-        self.draw()
+        if self.request_day != self.day and self.submitted is None:
+            self.load()
+        else:
+            self.draw()
 
     def save(self, item: Todo) -> None:
         """편집을 반영한 후 같은 필터로 목록을 불러온다."""
@@ -231,7 +252,7 @@ class TodoPanel:
             else:
                 # 결과를 확인하기 전 다시 시도해도 신규 항목을 중복 생성하지 않는다.
                 key = self.submitted.id if self.submitted else uuid4()
-                value = Todo(key, title, False, 0)
+                value = Todo(key, title, False, 0, self.day)
         except ValueError as error:
             self.status.setStringValue_(str(error))
             return
@@ -276,6 +297,13 @@ class TodoPanel:
         editable = self.future is None and not self.failed
         self.compose.setHidden_(self.editor_open)
         self.compose.setEnabled_(editable and self.deleting is None)
+        if (
+            self.editing
+            and self.editing.day != self.day
+            and not self.failed
+            and self.future is None
+        ):
+            self.status.setStringValue_(f"{self.editing.day.isoformat()} 할 일 수정 중")
         self.entry.setHidden_(not self.editor_open)
         self.add.setHidden_(not self.editor_open)
         self.entry.setEnabled_(editable and self.deleting is None)

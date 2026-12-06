@@ -144,6 +144,22 @@ TODO_TABLE = """CREATE TABLE IF NOT EXISTS todos(
     done INTEGER NOT NULL CHECK(done IN (0,1)), revision INTEGER NOT NULL CHECK(revision>=1))"""
 V22_TABLES = (*V20_TABLES, TODO_TABLE)
 
+DATED_TODO_TABLE = """CREATE TABLE IF NOT EXISTS todos(
+    id TEXT PRIMARY KEY, title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 200),
+    done INTEGER NOT NULL CHECK(done IN (0,1)), revision INTEGER NOT NULL CHECK(revision>=1),
+    day TEXT NOT NULL CHECK(length(day)=10))"""
+V23_TABLES = (*V20_TABLES, DATED_TODO_TABLE)
+V23_INDEXES = (*V20_INDEXES, "CREATE INDEX IF NOT EXISTS todos_day_order ON todos(day,done)")
+# 예전 항목에는 작성 시각이 없어 최초 이전일의 서울 날짜에 한 번만 배정한다.
+DATE_EXISTING_TODOS = (
+    "ALTER TABLE todos RENAME TO undated_todos",
+    DATED_TODO_TABLE,
+    """INSERT INTO todos(rowid,id,title,done,revision,day)
+       SELECT rowid,id,title,done,revision,date('now','+9 hours') FROM undated_todos""",
+    "DROP TABLE undated_todos",
+    V23_INDEXES[-1],
+)
+
 PORTABLE_SCHEMAS = {
     17: (*V17_TABLES, *V17_INDEXES),
     18: (*V18_TABLES, *V17_INDEXES),
@@ -151,6 +167,7 @@ PORTABLE_SCHEMAS = {
     20: (*V20_TABLES, *V20_INDEXES),
     21: (*V20_TABLES, *V20_INDEXES),
     22: (*V22_TABLES, *V20_INDEXES),
+    23: (*V23_TABLES, *V23_INDEXES),
 }
 # 키는 변환이 끝난 뒤 기록할 버전이다.
 PORTABLE_UPGRADES = {
@@ -159,4 +176,5 @@ PORTABLE_UPGRADES = {
     20: (*WATCH_TABLES, WATCH_INDEX, *RETIRE_NOTION_JOBS),
     21: (),
     22: (TODO_TABLE,),
+    23: DATE_EXISTING_TODOS,
 }

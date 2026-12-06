@@ -6,18 +6,19 @@ import sqlite3
 from src.application.errors import SnapshotError
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.schema_versions import (
+    DATE_EXISTING_TODOS,
     DELIVERIES_TABLE,
     NOTIFICATION_TABLE,
     RETIRE_NOTION_JOBS,
-    V20_INDEXES,
-    V22_TABLES,
+    V23_INDEXES,
+    V23_TABLES,
 )
 from src.infrastructure.sqlite.watch_page_registry import migrate_watch_links
 
-SCHEMA_VERSION = 22
+SCHEMA_VERSION = 23
 
-TABLES = V22_TABLES
-INDEXES = V20_INDEXES
+TABLES = V23_TABLES
+INDEXES = V23_INDEXES
 
 
 async def migrate(database: Database) -> None:
@@ -38,6 +39,9 @@ def _migrate(database: Database) -> None:
             version = connection.execute("SELECT MAX(version) FROM schema_versions").fetchone()[0]
             if version is not None and version > SCHEMA_VERSION:
                 raise SnapshotError("database_version_newer")
+        if version == 22:
+            for statement in DATE_EXISTING_TODOS:
+                connection.execute(statement)
         for statement in TABLES:
             connection.execute(statement)
         upgrade_notification_jobs(connection)

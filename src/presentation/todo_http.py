@@ -2,12 +2,14 @@
 
 import asyncio
 import json
+from datetime import date, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from src.application.errors import SnapshotError
 from src.application.todos import Todo, TodoConflict, TodoList
+from src.domain.work_dates import SEOUL
 from src.presentation.request_body import read_limited_body
 
 
@@ -16,10 +18,10 @@ def create_todo_router(store: TodoList) -> APIRouter:
     router = APIRouter(prefix="/v1/todos")
 
     @router.get("")
-    def items() -> tuple[Todo, ...]:
+    def items(day: date | None = None) -> tuple[Todo, ...]:
         """읽기 전용 트랜잭션에서 현재 목록을 반환한다."""
         try:
-            return store.items()
+            return store.items(day or datetime.now(SEOUL).date())
         except SnapshotError:
             raise HTTPException(503, "할 일을 읽지 못했습니다.") from None
 
@@ -29,7 +31,10 @@ def create_todo_router(store: TodoList) -> APIRouter:
         body = await read_limited_body(request, max_bytes=4096, too_large="할 일이 너무 깁니다.")
         try:
             raw: object = json.loads(body)
-            if not isinstance(raw, dict) or set(raw) != {"title", "done", "revision"}:
+            if not isinstance(raw, dict) or set(raw) not in (
+                {"title", "done", "revision"},
+                {"title", "done", "revision", "day"},
+            ):
                 raise ValueError
             title, done, revision = raw["title"], raw["done"], raw["revision"]
             if (
@@ -38,7 +43,13 @@ def create_todo_router(store: TodoList) -> APIRouter:
                 or type(revision) is not int
             ):
                 raise ValueError
-            await asyncio.to_thread(store.save, Todo(key, title.strip(), done, revision))
+            raw_day = raw.get("day", datetime.now(SEOUL).date().isoformat())
+            if not isinstance(raw_day, str):
+                raise ValueError
+            day = date.fromisoformat(raw_day)
+            if raw_day != day.isoformat():
+                raise ValueError
+            await asyncio.to_thread(store.save, Todo(key, title.strip(), done, revision, day))
         except (ValueError, UnicodeError):
             raise HTTPException(422, "할 일 입력을 확인하세요.") from None
         except TodoConflict:

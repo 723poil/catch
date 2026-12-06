@@ -1,6 +1,7 @@
 """개인 할 일의 화면·저장 계약과 입력 검증이다."""
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Protocol
 from uuid import UUID
 
@@ -13,6 +14,7 @@ class Todo:
     title: str
     done: bool
     revision: int
+    day: date
 
     def __post_init__(self) -> None:
         """빈 제목과 제어 문자, 유효하지 않은 버전은 저장 전에 거부한다."""
@@ -28,7 +30,7 @@ class Todo:
 class TodoList(Protocol):
     """버전 0은 신규 항목이며 저장된 항목의 버전은 양수다."""
 
-    def items(self) -> tuple[Todo, ...]:
+    def items(self, day: date) -> tuple[Todo, ...]:
         """미완료 항목부터 저장 순서로 조회한다."""
         ...
 
