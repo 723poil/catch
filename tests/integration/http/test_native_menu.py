@@ -185,6 +185,29 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         settings = app._settings_window
         assert settings is not None and settings.watch_view is not None
         assert not app._panel.is_visible()
+        # 근무 카드를 접어도 두 목록은 같은 공간을 쓰고 설정을 다시 열어 복구할 수 있다.
+        settings._sidebar.select(SettingsPage.SCREEN)
+        settings._show_work_card.performClick_(None)
+        settle()
+        assert not SQLitePreferences(db).read().show_work_card
+        settings.close()
+        app.open_main()
+        settle()
+        assert app._body.isHidden()
+        collapsed = app._view.frame()
+        assert collapsed[1][0] == original_frame[1][0] and collapsed[1][1] < panel_height
+        app.tabs.setSelectedSegment_(1)
+        app.show_active_tab()
+        settle()
+        assert app._view.frame() == collapsed and app.todos.root.frame() == window.root.frame()
+        app.tabs.setSelectedSegment_(0)
+        app.show_active_tab()
+        app.open_settings(page=SettingsPage.SCREEN)
+        settings._show_work_card.performClick_(None)
+        settle()
+        assert SQLitePreferences(db).read().show_work_card and not app._body.isHidden()
+        assert app._view.frame() == original_frame
+        settings._sidebar.select(SettingsPage.WATCH)
         pages = settings.watch_view
         settle()
         pages.input.setStringValue_(watch.url)
