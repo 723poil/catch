@@ -30,6 +30,22 @@ from src.presentation.native_views import (
 )
 
 _LINE_GAP = 4.0
+_SYMBOLS = {
+    "댓글 멘션": "bubble.left",
+    "본문 멘션": "doc.text",
+    "표 멘션": "tablecells",
+    "페이지 속성 멘션": "tag",
+    "페이지 업데이트": "pencil",
+    "담당자 지정": "person",
+}
+_LEGACY_TITLES = {
+    "💬 댓글 멘션": "댓글 멘션",
+    "📄 본문 멘션": "본문 멘션",
+    "▦ 표 멘션": "표 멘션",
+    "🏷️ 페이지 속성 멘션": "페이지 속성 멘션",
+    "✏️ 페이지 업데이트": "페이지 업데이트",
+    "👤 담당자 지정": "담당자 지정",
+}
 
 
 def _wrapped(
@@ -50,7 +66,12 @@ def _inbox_lines(row: InboxRow, fields: tuple[str, ...], list_width: float) -> l
     for key in fields:
         width = list_width - LIST_TITLE_X - (48 if not lines else CARD_PADDING)
         if key == "title" and row.title:
-            field = _wrapped(row.title, width, size=LIST_TITLE_SIZE, bold=not row.read)
+            field = _wrapped(
+                _LEGACY_TITLES.get(row.title, row.title),
+                width,
+                size=LIST_TITLE_SIZE,
+                bold=not row.read,
+            )
         elif key == "body" and row.body:
             field = _wrapped(row.body, width, size=12)
         elif key == "time":
@@ -98,7 +119,8 @@ def _draw_inbox(
     row_height = top - bottom
     if index:
         separator(doc, top - 1, x=CARD_PADDING, width=width - 2 * CARD_PADDING)
-    image = symbol(doc, "bell", 14, top - 27)
+    title = _LEGACY_TITLES.get(row.title, row.title)
+    image = symbol(doc, _SYMBOLS.get(title, "bell"), 14, top - 27)
     image.setContentTintColor_(NSColor.secondaryLabelColor() if row.read else NSColor.labelColor())
     cursor = top - 8
     for field in contents:
@@ -111,7 +133,7 @@ def _draw_inbox(
     link.setFrame_(frame(0, bottom, width, row_height))
     link.setTransparent_(True)
     link.setTag_(index)
-    open_label = f"{row.title} 원본 열기" if "title" in fields and row.title else "알림 원본 열기"
+    open_label = f"{title} 원본 열기" if "title" in fields and row.title else "알림 원본 열기"
     link.setAccessibilityLabel_(open_label)
     link.setToolTip_(open_label)
     icon_button(
