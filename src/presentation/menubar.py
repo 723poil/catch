@@ -482,12 +482,17 @@ class MenuBarApp:
         """근무 카드와 알림함을 고정 높이로 배치한다."""
         anchor = self._status_item.button().window()
         monitor = anchor.screen() if anchor is not None else NSScreen.mainScreen()
-        target_height = PANEL_CHROME_HEIGHT + INBOX_HEIGHT
+        # 카드가 비운 공간만큼 패널을 줄여 알림함 높이를 유지한다.
+        hidden_height = 0 if self._preferences.show_work_card else 126
+        chrome_height = PANEL_CHROME_HEIGHT - hidden_height
+        target_height = chrome_height + INBOX_HEIGHT
         # 알림 개수와 읽음 변경은 패널 크기를 바꾸지 않고 작은 화면에서만 줄인다.
         height = min(target_height, monitor.visibleFrame()[1][1] - 22) if monitor else target_height
-        if height == self._panel_height:
-            self.panel_inbox.resize_panel(height - PANEL_CHROME_HEIGHT)
+        hidden = not self._preferences.show_work_card
+        if height == self._panel_height and self._body.isHidden() == hidden:
+            self.panel_inbox.resize_panel(height - chrome_height)
             return
+        self._body.setHidden_(hidden)
         self._panel_height = height
         self._panel.resize(POPOVER_WIDTH, height)
         self._view.setFrameSize_((POPOVER_WIDTH, height))
@@ -495,8 +500,8 @@ class MenuBarApp:
             (x, y), size = original
             control.setFrame_(frame(x, y + height - 651, *size))
         self._body.setFrame_(frame(0, height - 169, POPOVER_WIDTH, 126))
-        self.inbox_header.setFrame_(frame(30, height - 197, POPOVER_WIDTH - 62, 30))
-        self.panel_inbox.resize_panel(height - PANEL_CHROME_HEIGHT)
+        self.inbox_header.setFrame_(frame(30, height - 197 + hidden_height, POPOVER_WIDTH - 62, 30))
+        self.panel_inbox.resize_panel(height - chrome_height)
 
     def _selector(
         self, x: float, y: float, width: float, titles: list[str], *, parent: NSView | None = None
@@ -762,6 +767,7 @@ class MenuBarApp:
             confirmed = self._preferences_controller.confirmed
             if confirmed is not None:
                 self._preferences = confirmed
+                self._layout_panel()
                 self.panel_inbox.set_inbox_fields(confirmed.inbox_fields)
                 self._render()
         if self._identity_controller is not None:

@@ -70,6 +70,7 @@ def preferences_payload(value: Preferences) -> dict[str, object]:
         "mutedSourceNotifications": {
             key: list(events) for key, events in value.muted_source_notifications.items()
         },
+        "showWorkCard": value.show_work_card,
         "departureDisplay": value.departure_display,
         "inboxFields": list(value.inbox_fields),
     }
@@ -113,6 +114,7 @@ def parse_preferences(
             "notificationIdentity",
             "calendar",
             "mutedSourceNotifications",
+            "showWorkCard",
             "departureDisplay",
             "inboxFields",
         }
@@ -188,6 +190,9 @@ def parse_preferences(
         inbox_fields = selected_values(value["inboxFields"], INBOX_FIELDS)
         if not inbox_fields:
             raise ValueError("알림에 표시할 항목을 하나 이상 선택하세요.")
+    visible = value.get("showWorkCard", current.show_work_card if current else True)
+    if not isinstance(visible, bool):
+        raise ValueError("근무 카드 표시 설정을 확인하세요.")
     return Preferences(
         revision,
         tuple(parsed),
@@ -203,6 +208,7 @@ def parse_preferences(
         muted,
         display,
         inbox_fields,
+        visible,
     )
 
 

@@ -8,6 +8,7 @@ from AppKit import (
     NSApplication,
     NSBox,
     NSBoxCustom,
+    NSButton,
     NSColor,
     NSNoBorder,
     NSNoTitle,
@@ -80,6 +81,13 @@ class PreferencesActions(NSObject):
     def changed_(self, sender: object) -> None:
         """선택 변경을 자동 저장 초안으로 전달한다."""
         self.owner.changed()
+
+    def workCardVisibility_(self, sender: NSButton) -> None:
+        """근무 카드 표시 선택을 자동 저장한다."""
+        value = self.owner.controller.value
+        if value is not None:
+            self.owner.controller.change(replace(value, show_work_card=bool(sender.state())))
+            self.owner.render()
 
     def departureDisplay_(self, sender: object) -> None:
         """근무 카드의 퇴근 표시 방식을 자동 저장 초안으로 전달한다."""
@@ -344,8 +352,14 @@ class PreferencesWindow:
         height = max(284.0, viewport)
         document = NSView.alloc().initWithFrame_(frame(0, 0, 584, height))
         page.setDocumentView_(document)
-        work_card = settings_card(document, "근무 카드", 1, top=height - CARD_PADDING)
-        row = form_row_y(card_height(1), 0)
+        work_card = settings_card(document, "근무 카드", 2, top=height - CARD_PADDING)
+        row = form_row_y(card_height(2), 0)
+        self._show_work_card = NSButton.checkboxWithTitle_target_action_(
+            "메뉴바에 근무 카드 표시", self._actions, "workCardVisibility:"
+        )
+        self._show_work_card.setFrame_(frame(FORM_CONTROL_X, form_control_y(row, 24), 220, 24))
+        work_card.addSubview_(self._show_work_card)
+        row = form_row_y(card_height(2), 1)
         row_label(work_card, "퇴근 표시", row)
         self._departure_display = NSPopUpButton.alloc().initWithFrame_pullsDown_(
             frame(FORM_CONTROL_X - 3, form_control_y(row, 26), 160, 26), False
@@ -766,7 +780,9 @@ class PreferencesWindow:
             return
         self._render_state = state
         editable = value is not None and controller.error is None and not controller.loading
-        self._departure_display.setEnabled_(editable)
+        self._show_work_card.setEnabled_(editable)
+        self._show_work_card.setState_(bool(value and value.show_work_card))
+        self._departure_display.setEnabled_(editable and bool(value and value.show_work_card))
         if value is not None:
             self._departure_display.selectItemAtIndex_(
                 DEPARTURE_DISPLAYS.index(value.departure_display)
