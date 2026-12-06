@@ -62,7 +62,7 @@ class TodoActions(NSObject):
         self.owner.submit()
 
     def cancel_(self, sender: object) -> None:
-        """제목 입력이나 삭제 확인을 취소한다."""
+        """편집 중인 제목과 작업일을 원래 값으로 되돌린다."""
         self.owner.reset_editor()
         self.owner.draw()
 
@@ -210,8 +210,7 @@ class TodoPanel:
         if self.future is None or not self.future.done():
             return
         try:
-            result = self.future.result()
-            self.rows = result
+            self.rows = self.future.result()
             # 쓰기 응답을 놓친 경우에도 재조회로 같은 항목의 반영을 확인한 뒤 초안을 비운다.
             saved = self.submitted
             if saved and any(
@@ -219,7 +218,7 @@ class TodoPanel:
                 and row.title == saved.title
                 and row.day == saved.day
                 and row.revision > saved.revision
-                for row in result
+                for row in self.rows
             ):
                 if self.editing is None and self.filter.indexOfSelectedItem() == 2:
                     self.filter.selectItemAtIndex_(1)
@@ -415,8 +414,6 @@ class TodoPanel:
             title.setAccessibilityLabel_(f"{item.title}, 제목 수정")
             if item.done:
                 title.setContentTintColor_(NSColor.secondaryLabelColor())
-            title.setTag_(index)
-            title.setEnabled_(editable and not self.editor_open)
             work_day = button(
                 self.document,
                 item.day.isoformat(),
@@ -430,13 +427,11 @@ class TodoPanel:
             work_day.setFont_(NSFont.systemFontOfSize_(11))
             work_day.setContentTintColor_(NSColor.secondaryLabelColor())
             work_day.setAccessibilityLabel_(f"{item.title}, 작업일 {item.day.isoformat()} 변경")
-            work_day.setTag_(index)
-            work_day.setEnabled_(title.isEnabled())
             remove = icon_button(
                 self.document, "trash", "삭제", action_x, y, self.actions, "delete:"
             )
             remove.setContentTintColor_(NSColor.secondaryLabelColor())
-            for control in (check, remove):
+            for control in (check, title, work_day, remove):
                 control.setTag_(index)
                 control.setEnabled_(editable and not self.editor_open)
 
