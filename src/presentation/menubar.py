@@ -405,7 +405,11 @@ class MenuBarApp:
             (x, y), size = control.frame()
             control.setFrame_(frame(x, y - 433, *size))
         # 상단 근무 입력을 고정하고 알림 목록만 별도로 스크롤한다.
-        self.inbox_header = NSView.alloc().initWithFrame_(frame(30, 0, POPOVER_WIDTH - 62, 30))
+        # 탭은 날짜와 왼쪽 기준선을 공유하고 수집 주기는 기존 오른쪽 여백을 유지한다.
+        header_left = self._date.frame()[0][0]
+        self.inbox_header = NSView.alloc().initWithFrame_(
+            frame(header_left, 0, POPOVER_WIDTH - header_left - 32, 30)
+        )
         self._view.addSubview_(self.inbox_header)
         self.tabs = NSSegmentedControl.alloc().initWithFrame_(frame(0, 2, 127, 26))
         self.tabs.setSegmentCount_(2)
@@ -525,7 +529,8 @@ class MenuBarApp:
             (x, y), size = original
             control.setFrame_(frame(x, y + height - 651, *size))
         self._body.setFrame_(frame(0, height - 169, POPOVER_WIDTH, 126))
-        self.inbox_header.setFrame_(frame(30, height - 197 + hidden_height, POPOVER_WIDTH - 62, 30))
+        (left, _), size = self.inbox_header.frame()
+        self.inbox_header.setFrame_(frame(left, height - 197 + hidden_height, *size))
         self.panel_inbox.resize_panel(height - chrome_height)
 
     def _selector(

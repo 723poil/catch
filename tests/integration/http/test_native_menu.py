@@ -121,6 +121,13 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         assert window.rows == (watch.row,)
         panel_height = app._view.frame()[1][1]
         # 두 탭은 같은 크기를 사용하며 전환으로 알림의 읽음 상태를 바꾸지 않는다.
+        # 패널 좌표에서 날짜와 탭의 시작점, 수집 주기의 오른쪽 여백을 확인한다.
+        (tab_left, _), _ = app.tabs.convertRect_toView_(app.tabs.bounds(), app._view)
+        (interval_left, _), (interval_width, _) = app._interval.convertRect_toView_(
+            app._interval.bounds(), app._view
+        )
+        assert tab_left == app._date.frame()[0][0]
+        assert interval_left + interval_width == app._view.bounds()[1][0] - 32
         original_frame = app._view.frame()
         app.tabs.setSelectedSegment_(1)
         app.show_active_tab()
