@@ -9,7 +9,7 @@ from hashlib import sha256
 from uuid import uuid4
 
 from src.application.notion_links import notion_link
-from src.application.notion_watch import WatchEvent
+from src.application.notion_watch import ASSIGNMENT, WatchEvent
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.preference_document import read_preferences
 from src.infrastructure.sqlite.watch_page_registry import register_watch_page, watch_page_link
@@ -238,7 +238,7 @@ def _record_observation(
     if page["initialized"] and inbox_id is None:
         if key.startswith("assigned:"):
             if old is None:
-                event = replace(event, title="담당자 지정")
+                event = replace(event, title=ASSIGNMENT)
             else:
                 event = replace(
                     event, body=_assignment_body(event, old["property_hashes"], properties)

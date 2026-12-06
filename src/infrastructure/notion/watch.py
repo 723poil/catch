@@ -6,7 +6,15 @@ import json
 import random
 from urllib.parse import quote, unquote, urlencode
 
-from src.application.notion_watch import WatchEvent, WatchProperty
+from src.application.notion_watch import (
+    BODY_MENTION,
+    COMMENT_MENTION,
+    PAGE_UPDATE,
+    PROPERTY_MENTION,
+    TABLE_MENTION,
+    WatchEvent,
+    WatchProperty,
+)
 from src.infrastructure.notion.errors import SourceError
 from src.infrastructure.notion.read_api import NotionReadApi
 from src.infrastructure.notion.source import needs_property_fetch
@@ -171,7 +179,7 @@ class _Observation:
                     url.split("#")[0] + "#" + cid.replace("-", ""),
                     text(comment.get("last_edited_time")),
                     page_title,
-                    "댓글 멘션",
+                    COMMENT_MENTION,
                 )
             if payload.get("has_more") is False:
                 return
@@ -226,7 +234,7 @@ class _Observation:
                         url,
                         edited,
                         page_title,
-                        "본문 멘션",
+                        BODY_MENTION,
                     )
             if kind == "table_row":
                 for index, cell in enumerate(array(payload.get("cells"))):
@@ -236,7 +244,7 @@ class _Observation:
                         url,
                         edited,
                         page_title,
-                        "표 멘션",
+                        TABLE_MENTION,
                     )
             if type(block.get("has_children")) is not bool:
                 raise SourceError("invalid_response")
@@ -282,12 +290,12 @@ class _Observation:
                     url,
                     edited,
                     title,
-                    "페이지 속성 멘션",
+                    PROPERTY_MENTION,
                 )
         if assigned:
             self.events[f"assigned:{pid}"] = WatchEvent(
                 version=edited,
-                title="페이지 업데이트",
+                title=PAGE_UPDATE,
                 body=title,
                 url=url,
                 occurred_at=edited,

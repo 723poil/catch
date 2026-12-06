@@ -13,6 +13,14 @@ from AppKit import (
 )
 from Foundation import NSObject
 
+from src.application.notion_watch import (
+    ASSIGNMENT,
+    BODY_MENTION,
+    COMMENT_MENTION,
+    PAGE_UPDATE,
+    PROPERTY_MENTION,
+    TABLE_MENTION,
+)
 from src.application.notion_watch_desktop import InboxRow, PageRow
 from src.domain.work_dates import SEOUL
 from src.presentation.native_views import (
@@ -31,20 +39,20 @@ from src.presentation.native_views import (
 
 _LINE_GAP = 4.0
 _SYMBOLS = {
-    "댓글 멘션": "bubble.left",
-    "본문 멘션": "doc.text",
-    "표 멘션": "tablecells",
-    "페이지 속성 멘션": "tag",
-    "페이지 업데이트": "pencil",
-    "담당자 지정": "person",
+    COMMENT_MENTION: "bubble.left",
+    BODY_MENTION: "doc.text",
+    TABLE_MENTION: "tablecells",
+    PROPERTY_MENTION: "tag",
+    PAGE_UPDATE: "pencil",
+    ASSIGNMENT: "person",
 }
 _LEGACY_TITLES = {
-    "💬 댓글 멘션": "댓글 멘션",
-    "📄 본문 멘션": "본문 멘션",
-    "▦ 표 멘션": "표 멘션",
-    "🏷️ 페이지 속성 멘션": "페이지 속성 멘션",
-    "✏️ 페이지 업데이트": "페이지 업데이트",
-    "👤 담당자 지정": "담당자 지정",
+    "💬 댓글 멘션": COMMENT_MENTION,
+    "📄 본문 멘션": BODY_MENTION,
+    "▦ 표 멘션": TABLE_MENTION,
+    "🏷️ 페이지 속성 멘션": PROPERTY_MENTION,
+    "✏️ 페이지 업데이트": PAGE_UPDATE,
+    "👤 담당자 지정": ASSIGNMENT,
 }
 
 
