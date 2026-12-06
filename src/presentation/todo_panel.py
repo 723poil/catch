@@ -337,8 +337,32 @@ class TodoPanel:
         width = self.scroll.contentView().bounds()[1][0]
         self.document.setFrameSize_((width, height))
         action_x = width - CARD_PADDING - ICON_WIDTH + 6
-        self.compose.setFrame_(frame(action_x, 2, ICON_WIDTH, 26))
         editable = self.future is None and not self.failed
+        self._layout_editor(edit_position, action_x, editable)
+        if not rows and editable and not self.editor_open:
+            message = ("할 일이 없습니다.", "미완료 할 일이 없습니다.", "완료한 할 일이 없습니다.")[
+                selection
+            ]
+            empty = label(
+                self.document,
+                message,
+                CARD_PADDING,
+                (height - 19) / 2,
+                width - 2 * CARD_PADDING,
+                secondary=True,
+            )
+            empty.setAlignment_(NSTextAlignmentCenter)
+        for position, (index, item) in enumerate(rows):
+            if self.editor_open and position == edit_position:
+                continue
+            row_top = (position + extra_row) * ROW_HEIGHT
+            self._draw_row(
+                index, item, row_top, width, action_x, editable, show_divider=bool(position)
+            )
+
+    def _layout_editor(self, edit_position: int | None, action_x: float, editable: bool) -> None:
+        """작성 중인 행만 편집기로 전환하고 제목·작업일·확인 버튼의 위치를 맞춘다."""
+        self.compose.setFrame_(frame(action_x, 2, ICON_WIDTH, 26))
         self.compose.setHidden_(self.editor_open)
         self.compose.setEnabled_(editable)
         self.date_button.setHidden_(not self.editor_open)
@@ -358,82 +382,76 @@ class TodoPanel:
         self.entry.setFrame_(frame(TITLE_X, top + 3, picker_x - TITLE_X - 4, 20))
         self.cancel.setFrame_(frame(action_x - ICON_WIDTH, top, ICON_WIDTH, 26))
         self.add.setFrame_(frame(action_x, top, ICON_WIDTH, 26))
-        if not rows and editable and not self.editor_open:
-            message = ("할 일이 없습니다.", "미완료 할 일이 없습니다.", "완료한 할 일이 없습니다.")[
-                selection
-            ]
-            empty = label(
-                self.document,
-                message,
-                CARD_PADDING,
-                (height - 19) / 2,
-                width - 2 * CARD_PADDING,
-                secondary=True,
+
+    def _draw_row(
+        self,
+        index: int,
+        item: Todo,
+        row_top: float,
+        width: float,
+        action_x: float,
+        editable: bool,
+        *,
+        show_divider: bool,
+    ) -> None:
+        """확정된 항목의 상태·제목·작업일·삭제 동작을 같은 행에 연결한다."""
+        y = row_top + (ROW_HEIGHT - 26) / 2
+        if show_divider:
+            divider = NSBox.alloc().initWithFrame_(
+                frame(TITLE_X, row_top, width - TITLE_X - CARD_PADDING, 1)
             )
-            empty.setAlignment_(NSTextAlignmentCenter)
-        for position, (index, item) in enumerate(rows):
-            if self.editor_open and position == edit_position:
-                continue
-            row_top = (position + extra_row) * ROW_HEIGHT
-            y = row_top + (ROW_HEIGHT - 26) / 2
-            if position:
-                divider = NSBox.alloc().initWithFrame_(
-                    frame(TITLE_X, row_top, width - TITLE_X - CARD_PADDING, 1)
-                )
-                divider.setBoxType_(NSBoxSeparator)
-                self.document.addSubview_(divider)
-            state_action = "미완료로 변경" if item.done else "완료로 표시"
-            check = icon_button(
-                self.document,
-                "checkmark.circle.fill" if item.done else "circle",
-                state_action,
-                9,
-                y,
-                self.actions,
-                "toggle:",
-            )
-            check.setAccessibilityLabel_(f"{item.title}, {state_action}")
-            check.setContentTintColor_(
-                NSColor.secondaryLabelColor() if item.done else NSColor.labelColor()
-            )
-            title = button(
-                self.document,
-                item.title,
-                TITLE_X,
-                y,
-                (action_x - 84) - TITLE_X,
-                self.actions,
-                "rename:",
-                bordered=False,
-            )
-            title.setFont_(
-                NSFont.systemFontOfSize_(13) if item.done else NSFont.boldSystemFontOfSize_(13)
-            )
-            title.setAlignment_(NSTextAlignmentLeft)
-            title.setToolTip_(item.title)
-            title.setAccessibilityLabel_(f"{item.title}, 제목 수정")
-            if item.done:
-                title.setContentTintColor_(NSColor.secondaryLabelColor())
-            work_day = button(
-                self.document,
-                item.day.isoformat(),
-                action_x - 84,
-                y,
-                84,
-                self.actions,
-                "reschedule:",
-                bordered=False,
-            )
-            work_day.setFont_(NSFont.systemFontOfSize_(11))
-            work_day.setContentTintColor_(NSColor.secondaryLabelColor())
-            work_day.setAccessibilityLabel_(f"{item.title}, 작업일 {item.day.isoformat()} 변경")
-            remove = icon_button(
-                self.document, "trash", "삭제", action_x, y, self.actions, "delete:"
-            )
-            remove.setContentTintColor_(NSColor.secondaryLabelColor())
-            for control in (check, title, work_day, remove):
-                control.setTag_(index)
-                control.setEnabled_(editable and not self.editor_open)
+            divider.setBoxType_(NSBoxSeparator)
+            self.document.addSubview_(divider)
+        state_action = "미완료로 변경" if item.done else "완료로 표시"
+        check = icon_button(
+            self.document,
+            "checkmark.circle.fill" if item.done else "circle",
+            state_action,
+            9,
+            y,
+            self.actions,
+            "toggle:",
+        )
+        check.setAccessibilityLabel_(f"{item.title}, {state_action}")
+        check.setContentTintColor_(
+            NSColor.secondaryLabelColor() if item.done else NSColor.labelColor()
+        )
+        title = button(
+            self.document,
+            item.title,
+            TITLE_X,
+            y,
+            (action_x - 84) - TITLE_X,
+            self.actions,
+            "rename:",
+            bordered=False,
+        )
+        title.setFont_(
+            NSFont.systemFontOfSize_(13) if item.done else NSFont.boldSystemFontOfSize_(13)
+        )
+        title.setAlignment_(NSTextAlignmentLeft)
+        title.setToolTip_(item.title)
+        title.setAccessibilityLabel_(f"{item.title}, 제목 수정")
+        if item.done:
+            title.setContentTintColor_(NSColor.secondaryLabelColor())
+        work_day = button(
+            self.document,
+            item.day.isoformat(),
+            action_x - 84,
+            y,
+            84,
+            self.actions,
+            "reschedule:",
+            bordered=False,
+        )
+        work_day.setFont_(NSFont.systemFontOfSize_(11))
+        work_day.setContentTintColor_(NSColor.secondaryLabelColor())
+        work_day.setAccessibilityLabel_(f"{item.title}, 작업일 {item.day.isoformat()} 변경")
+        remove = icon_button(self.document, "trash", "삭제", action_x, y, self.actions, "delete:")
+        remove.setContentTintColor_(NSColor.secondaryLabelColor())
+        for control in (check, title, work_day, remove):
+            control.setTag_(index)
+            control.setEnabled_(editable and not self.editor_open)
 
     def close(self) -> None:
         """진행 중인 요청이 끝나면 작업 스레드를 정리한다."""
