@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
-from datetime import date, datetime, time
+from datetime import date
 from uuid import uuid4
 
 from AppKit import (
@@ -12,28 +12,21 @@ from AppKit import (
     NSButton,
     NSColor,
     NSControlSizeSmall,
-    NSDatePicker,
-    NSDatePickerElementFlagYearMonthDay,
-    NSDatePickerStyleClockAndCalendar,
     NSFocusRingTypeNone,
     NSFont,
-    NSMinYEdge,
     NSNoBorder,
-    NSPopover,
-    NSPopoverBehaviorTransient,
     NSPopUpButton,
     NSScrollView,
     NSTextAlignmentCenter,
     NSTextAlignmentLeft,
     NSTextField,
     NSView,
-    NSViewController,
 )
-from Foundation import NSDate, NSLocale, NSNotification, NSObject, NSTimeZone
+from Foundation import NSNotification, NSObject
 
 from src.application.todos import Todo, TodoList
-from src.domain.work_dates import SEOUL
 from src.presentation.native_views import CARD_PADDING, button, frame, icon_button, label, symbol
+from src.presentation.todo_calendar import TodoCalendar
 
 ROW_HEIGHT = 36
 TITLE_X = 40
@@ -56,11 +49,6 @@ class TodoActions(NSObject):
     def calendar_(self, sender: NSButton) -> None:
         """행의 작업일에서 달력을 열고 마지막으로 고른 초안 날짜를 표시한다."""
         self.owner.show_calendar()
-
-    def chooseDay_(self, sender: object) -> None:
-        """선택한 날짜를 행에 표시하고 저장은 행의 확인 버튼에 맡긴다."""
-        self.owner.show_date(self.owner.picked_day())
-        self.owner.calendar.performClose_(None)
 
     def compose_(self, sender: object) -> None:
         """추가를 누르면 새 제목 행을 펼친다."""
@@ -142,30 +130,11 @@ class TodoPanel:
         self.filter.setTarget_(self.actions)
         self.filter.setAction_("filter:")
         self.root.addSubview_(self.filter)
-        self.picker = NSDatePicker.alloc().initWithFrame_(frame(158, 2, 134, 26))
-        self.picker.setDatePickerStyle_(NSDatePickerStyleClockAndCalendar)
-        self.picker.setDatePickerElements_(NSDatePickerElementFlagYearMonthDay)
-        self.picker.setLocale_(NSLocale.localeWithLocaleIdentifier_("ko_KR"))
-        self.picker.setTimeZone_(NSTimeZone.timeZoneWithName_(SEOUL.key))
-        self.picker.setControlSize_(NSControlSizeSmall)
-        self.picker.setFocusRingType_(NSFocusRingTypeNone)
-        self.picker.setToolTip_("작업일 변경")
         self.date_button = button(
             self.document, "", 0, 0, 92, self.actions, "calendar:", bordered=False
         )
         self.date_button.setToolTip_("달력에서 작업일 선택")
-        width_cal, height_cal = self.picker.fittingSize()
-        self.picker.setFrame_(frame(10, 42, width_cal, height_cal))
-        content = NSView.alloc().initWithFrame_(frame(0, 0, width_cal + 20, height_cal + 52))
-        content.addSubview_(self.picker)
-        button(content, "선택", width_cal - 51, 8, 61, self.actions, "chooseDay:")
-        controller = NSViewController.alloc().init()
-        controller.setView_(content)
-        self.calendar = NSPopover.alloc().init()
-        self.calendar.setAnimates_(False)
-        self.calendar.setContentViewController_(controller)
-        self.calendar.setContentSize_((width_cal + 20, height_cal + 52))
-        self.calendar.setBehavior_(NSPopoverBehaviorTransient)
+        self.calendar = TodoCalendar(self.show_date)
         self.show_date(day)
         self.status = label(
             self.root, "", CARD_PADDING, 32, width - 2 * CARD_PADDING, secondary=True
@@ -205,29 +174,13 @@ class TodoPanel:
 
     def show_calendar(self) -> None:
         """달력에서 선택을 완료하기 전 닫으면 마지막 행 초안을 유지한다."""
-        if self.calendar.isShown():
-            self.calendar.performClose_(None)
-            return
-        self.show_date(self.draft_day)
-        self.calendar.showRelativeToRect_ofView_preferredEdge_(
-            self.date_button.bounds(), self.date_button, NSMinYEdge
-        )
-        # 달력을 열자마자 그리드 전체에 키보드 초점이 잡히는 것을 방지한다.
-        window = self.picker.window()
-        if window is not None:
-            window.makeFirstResponder_(None)
-
-    def picked_day(self) -> date:
-        """컨트롤이 표시한 서울 달력 날짜를 읽는다."""
-        return datetime.fromtimestamp(self.picker.dateValue().timeIntervalSince1970(), SEOUL).date()
+        self.calendar.show(self.date_button, self.draft_day)
 
     def show_date(self, day: date) -> None:
-        """시간대 차이로 날짜가 밀리지 않도록 서울 정오를 표시한다."""
+        """달력에서 고른 작업일을 행의 편집 초안에 표시한다."""
         self.draft_day = day
         self.date_button.setTitle_(day.isoformat())
         self.date_button.setAccessibilityLabel_(f"작업일 {day.isoformat()}, 달력 열기")
-        stamp = datetime.combine(day, time(12), SEOUL).timestamp()
-        self.picker.setDateValue_(NSDate.dateWithTimeIntervalSince1970_(stamp))
 
     def advance_today(self, day: date) -> None:
         """자정에는 다음에 추가할 항목의 기본 작업일만 갱신한다."""
@@ -292,7 +245,7 @@ class TodoPanel:
 
     def reset_editor(self) -> None:
         """확정 또는 명시적 취소 뒤 입력 줄을 새 항목 상태로 돌린다."""
-        self.calendar.performClose_(None)
+        self.calendar.close()
         self.editor_open = False
         self.editing = self.deleting = self.submitted = None
         self.entry.setStringValue_("")
@@ -497,5 +450,5 @@ class TodoPanel:
 
     def close(self) -> None:
         """진행 중인 요청이 끝나면 작업 스레드를 정리한다."""
-        self.calendar.performClose_(None)
+        self.calendar.close()
         self.worker.shutdown(wait=False)
