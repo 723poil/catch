@@ -29,7 +29,8 @@ class SQLiteTodos:
                     date.fromisoformat(row["day"]),
                 )
                 for row in connection.execute(
-                    query + " ORDER BY done ASC, day ASC, rowid DESC", (day.isoformat(),) if day else ()
+                    query + " ORDER BY done ASC, day ASC, rowid DESC",
+                    (day.isoformat(),) if day else (),
                 )
             )
 
