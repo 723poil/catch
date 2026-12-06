@@ -7,6 +7,8 @@ from datetime import date
 from uuid import uuid4
 
 from AppKit import (
+    NSAlert,
+    NSAlertSecondButtonReturn,
     NSBox,
     NSBoxSeparator,
     NSButton,
@@ -14,6 +16,7 @@ from AppKit import (
     NSControlSizeSmall,
     NSFocusRingTypeNone,
     NSFont,
+    NSImage,
     NSNoBorder,
     NSPopUpButton,
     NSScrollView,
@@ -101,7 +104,7 @@ class TodoPanel:
         self.future: Future[tuple[Todo, ...]] | None = None
         self.pending_write = False
         self.editing: Todo | None = None
-        self.deleting: Todo | None = None
+        self.delete_alert: NSAlert | None = None
         self.submitted: Todo | None = None
         self.editor_open = False
         self.failed = False
@@ -188,7 +191,7 @@ class TodoPanel:
 
     def load(self, change: Callable[[], None] | None = None) -> None:
         """쓰기 결과가 불명확할 때는 재전송 없이 새 조회로 확인한다."""
-        if self.future is not None:
+        if self.future is not None or self.delete_alert is not None:
             return
 
         def request() -> tuple[Todo, ...]:
@@ -221,8 +224,6 @@ class TodoPanel:
                 if self.editing is None and self.filter.indexOfSelectedItem() == 2:
                     self.filter.selectItemAtIndex_(1)
                 self.reset_editor()
-            if self.deleting and self.deleting not in self.rows:
-                self.deleting = None
             self.failed = False
             self.status.setStringValue_("")
         except Exception:
@@ -247,7 +248,7 @@ class TodoPanel:
         """확정 또는 명시적 취소 뒤 입력 줄을 새 항목 상태로 돌린다."""
         self.calendar.close()
         self.editor_open = False
-        self.editing = self.deleting = self.submitted = None
+        self.editing = self.submitted = None
         self.entry.setStringValue_("")
         self.status.setStringValue_("")
 
@@ -265,7 +266,7 @@ class TodoPanel:
 
     def submit(self) -> None:
         """추가·수정은 확인 버튼이나 Return에서만 저장한다."""
-        if not self.editor_open or self.future or self.failed or self.deleting:
+        if not self.editor_open or self.future or self.failed:
             return
         title = self.entry.stringValue().strip()
         try:
@@ -282,12 +283,28 @@ class TodoPanel:
         self.save(value)
 
     def delete(self, item: Todo) -> None:
-        """선택한 행 안에서 한 번 더 확인해야 삭제한다."""
-        if self.deleting == item:
-            self.load(lambda: self.client.remove(item.id, item.revision))
-        else:
-            self.deleting = item
-            self.draw()
+        """패널에 붙은 모달에서 사용자가 확정한 항목과 버전만 지운다."""
+        window = self.root.window()
+        if window is None or self.future is not None or self.delete_alert is not None:
+            return
+        alert = NSAlert.alloc().init()
+        alert.setMessageText_("할 일을 삭제할까요?")
+        alert.setInformativeText_(item.title)
+        icon = NSImage.imageWithSystemSymbolName_accessibilityDescription_("trash", "삭제")
+        if icon is not None:
+            alert.setIcon_(icon)
+        # Return은 첫 버튼인 취소를 선택하도록 삭제를 두 번째에 둔다.
+        alert.addButtonWithTitle_("취소")
+        alert.addButtonWithTitle_("삭제")
+        self.delete_alert = alert
+
+        def finish(response: int) -> None:
+            """취소와 종료는 저장소에 요청하지 않는다."""
+            self.delete_alert = None
+            if response == NSAlertSecondButtonReturn:
+                self.load(lambda: self.client.remove(item.id, item.revision))
+
+        alert.beginSheetModalForWindow_completionHandler_(window, finish)
 
     def draw(self) -> None:
         """선택한 상태의 항목만 표시하고 목록 변경 중 중복 입력을 막는다."""
@@ -324,18 +341,16 @@ class TodoPanel:
         self.compose.setFrame_(frame(action_x, 2, ICON_WIDTH, 26))
         editable = self.future is None and not self.failed
         self.compose.setHidden_(self.editor_open)
-        self.compose.setEnabled_(editable and self.deleting is None)
+        self.compose.setEnabled_(editable)
         self.date_button.setHidden_(not self.editor_open)
         self.date_button.setEnabled_(editable)
         self.entry.setHidden_(not self.editor_open)
         self.add.setHidden_(not self.editor_open)
-        self.entry.setEnabled_(editable and self.deleting is None)
-        self.add.setEnabled_(
-            editable and bool(self.entry.stringValue().strip()) and self.deleting is None
-        )
+        self.entry.setEnabled_(editable)
+        self.add.setEnabled_(editable and bool(self.entry.stringValue().strip()))
         self.cancel.setHidden_(not self.editor_open)
         self.cancel.setEnabled_(self.future is None)
-        self.filter.setEnabled_(not self.editor_open and self.deleting is None)
+        self.filter.setEnabled_(not self.editor_open)
         top = (edit_position or 0) * ROW_HEIGHT + (ROW_HEIGHT - 26) / 2
         self.marker.setHidden_(not self.editor_open)
         self.marker.setFrame_(frame(16, top + 5, 16, 16))
@@ -382,13 +397,12 @@ class TodoPanel:
             check.setContentTintColor_(
                 NSColor.secondaryLabelColor() if item.done else NSColor.labelColor()
             )
-            confirming = self.deleting == item
             title = button(
                 self.document,
                 item.title,
                 TITLE_X,
                 y,
-                (width - 134 if confirming else action_x - 84) - TITLE_X,
+                (action_x - 84) - TITLE_X,
                 self.actions,
                 "rename:",
                 bordered=False,
@@ -402,53 +416,34 @@ class TodoPanel:
             if item.done:
                 title.setContentTintColor_(NSColor.secondaryLabelColor())
             title.setTag_(index)
-            title.setEnabled_(editable and not self.editor_open and self.deleting is None)
-            if not confirming:
-                work_day = button(
-                    self.document,
-                    item.day.isoformat(),
-                    action_x - 84,
-                    y,
-                    84,
-                    self.actions,
-                    "reschedule:",
-                    bordered=False,
-                )
-                work_day.setFont_(NSFont.systemFontOfSize_(11))
-                work_day.setContentTintColor_(NSColor.secondaryLabelColor())
-                work_day.setAccessibilityLabel_(f"{item.title}, 작업일 {item.day.isoformat()} 변경")
-                work_day.setTag_(index)
-                work_day.setEnabled_(title.isEnabled())
-            if confirming:
-                cancel = button(
-                    self.document,
-                    "취소",
-                    width - 130,
-                    y,
-                    49,
-                    self.actions,
-                    "cancel:",
-                    bordered=False,
-                )
-                remove = button(
-                    self.document, "삭제 확인", width - 79, y, 75, self.actions, "delete:"
-                )
-                cancel.setEnabled_(editable)
-            else:
-                # 긴 제목을 먼저 읽을 수 있도록 보조 동작은 작은 시스템 아이콘으로 모은다.
-                remove = icon_button(
-                    self.document, "trash", "삭제", action_x, y, self.actions, "delete:"
-                )
-                remove.setContentTintColor_(NSColor.secondaryLabelColor())
+            title.setEnabled_(editable and not self.editor_open)
+            work_day = button(
+                self.document,
+                item.day.isoformat(),
+                action_x - 84,
+                y,
+                84,
+                self.actions,
+                "reschedule:",
+                bordered=False,
+            )
+            work_day.setFont_(NSFont.systemFontOfSize_(11))
+            work_day.setContentTintColor_(NSColor.secondaryLabelColor())
+            work_day.setAccessibilityLabel_(f"{item.title}, 작업일 {item.day.isoformat()} 변경")
+            work_day.setTag_(index)
+            work_day.setEnabled_(title.isEnabled())
+            remove = icon_button(
+                self.document, "trash", "삭제", action_x, y, self.actions, "delete:"
+            )
+            remove.setContentTintColor_(NSColor.secondaryLabelColor())
             for control in (check, remove):
                 control.setTag_(index)
-                control.setEnabled_(
-                    editable and not self.editor_open and (not self.deleting or confirming)
-                )
-            if confirming:
-                check.setEnabled_(False)
+                control.setEnabled_(editable and not self.editor_open)
 
     def close(self) -> None:
         """진행 중인 요청이 끝나면 작업 스레드를 정리한다."""
         self.calendar.close()
+        window = self.root.window()
+        if self.delete_alert is not None and window is not None:
+            window.endSheet_returnCode_(self.delete_alert.window(), 0)
         self.worker.shutdown(wait=False)

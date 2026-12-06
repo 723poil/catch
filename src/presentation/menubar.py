@@ -1022,7 +1022,12 @@ class MenuBarApp:
         preferences = self._preferences_controller
         if preferences.dirty or (preferences.busy and not preferences.loading):
             return True
-        if self.panel_inbox.update_pending or self.todos.pending_write or self.todos.has_draft:
+        if (
+            self.panel_inbox.update_pending
+            or self.todos.pending_write
+            or self.todos.has_draft
+            or self.todos.delete_alert is not None
+        ):
             return True
         if self._settings_window is not None:
             return self._settings_window.update_pending()

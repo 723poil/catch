@@ -267,7 +267,8 @@ class GlassPanel:
 
     def hide(self) -> None:
         """창과 유리 소재는 재사용하고 화면에서만 내린다."""
-        if self._hiding:
+        # 확인 시트로 키 창이 전환되어도 응답을 받을 부모 패널은 유지한다.
+        if self._hiding or self._window.attachedSheet() is not None:
             return
         self._hiding = True
         try:
