@@ -4,7 +4,7 @@ from AppKit import NSBox, NSBoxSeparator, NSButton, NSColor, NSFont, NSPopUpButt
 from Foundation import NSObject
 
 from src.application.work_records import WorkRecordCorrection, WorkRecordItem
-from src.application.workday import LEAVE_LABELS, SELECTABLE_LEAVES, extra_work_label
+from src.application.workday import LEAVE_LABELS, SELECTABLE_LEAVES
 from src.presentation.macos.design_system.controls import button, label
 from src.presentation.macos.design_system.status_badge import StatusBadge
 from src.presentation.macos.utils.layout import frame
@@ -78,9 +78,6 @@ class WorkRecordCorrectionForm:
             self._generation = controller.generation
             if detail is not None:
                 item = detail.item
-                self._day.setStringValue_(
-                    f"{item.day.month}월 {item.day.day}일 {WEEKDAYS[item.day.weekday()]}요일"
-                )
                 self._arrival.set_value(item.arrival)
                 self._departure.set_value(item.departure)
                 self._overtime.setState_(int(item.overtime))
@@ -88,12 +85,6 @@ class WorkRecordCorrectionForm:
                     SELECTABLE_LEAVES.index(item.leave) if item.leave in SELECTABLE_LEAVES else 0
                 )
             else:
-                selected = controller.selected
-                self._day.setStringValue_(
-                    f"{selected.month}월 {selected.day}일 {WEEKDAYS[selected.weekday()]}요일"
-                    if selected
-                    else "날짜를 선택하세요."
-                )
                 self._arrival.set_value(None)
                 self._departure.set_value(None)
                 self._overtime.setState_(0)
@@ -104,17 +95,22 @@ class WorkRecordCorrectionForm:
         self._leave.setEnabled_(editable)
         self._overtime.setEnabled_(editable)
         selected = controller.selected
-        work_label = extra_work_label(selected) if selected else "야근"
+        tone, work_label = controller.selected_day_labels
+        self._day.setStringValue_(
+            f"{selected.month}월 {selected.day}일 {WEEKDAYS[selected.weekday()]}요일"
+            if selected
+            else "날짜를 선택하세요."
+        )
+        self._day.setTextColor_(
+            {
+                "label": NSColor.labelColor,
+                "blue": NSColor.systemBlueColor,
+                "red": NSColor.systemRedColor,
+            }[tone]()
+        )
         self._overtime.setTitle_(work_label)
         self._overtime.setToolTip_(
             f"{work_label} 여부를 기록합니다. 퇴근 예정 계산은 바뀌지 않습니다."
-        )
-        self._day.setTextColor_(
-            NSColor.systemRedColor()
-            if selected and selected.weekday() == 6
-            else NSColor.systemBlueColor()
-            if selected and selected.weekday() == 5
-            else NSColor.labelColor()
         )
         expected_text, font_size = controller.expected_departure_display
         self._expected.setFont_(NSFont.boldSystemFontOfSize_(font_size))
