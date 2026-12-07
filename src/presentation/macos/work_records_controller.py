@@ -173,38 +173,41 @@ class WorkRecordsController:
             except Exception:
                 self.blocked = True
                 self.error = "선택한 기록을 불러오지 못했습니다. 다시 불러와 주세요."
-        if self._save_pending is not None and self._save_pending.done():
-            saving, self._save_pending = self._save_pending, None
-            confirming, self.confirming = self.confirming, False
-            try:
-                self.detail = saving.result()
-                self.generation += 1
-                self.dirty = False
-                if self.month is not None:
-                    self.month = replace(
-                        self.month,
-                        items=tuple(
-                            self.detail.item if item.day == self.detail.item.day else item
-                            for item in self.month.items
-                        ),
-                    )
-                    self.month_generation += 1
-                self._on_saved(self.detail.item.day)
-            except DayInputError:
-                self.error = (
-                    "퇴근 예정시간이 지난 기록만 확정할 수 있습니다."
-                    if confirming
-                    else (
-                        "출근·퇴근·휴가를 확인하세요. 퇴근은 출근 이후·현재 시각 이전으로 입력하세요."
-                    )
+
+        if self._save_pending is None or not self._save_pending.done():
+            return
+
+        saving, self._save_pending = self._save_pending, None
+        confirming, self.confirming = self.confirming, False
+        try:
+            self.detail = saving.result()
+            self.generation += 1
+            self.dirty = False
+            if self.month is not None:
+                self.month = replace(
+                    self.month,
+                    items=tuple(
+                        self.detail.item if item.day == self.detail.item.day else item
+                        for item in self.month.items
+                    ),
                 )
-            except Exception:
-                self.blocked = True
-                self.error = (
-                    "다시 불러와 퇴근이 확정됐는지 확인하세요."
-                    if confirming
-                    else "다시 불러와 기록이 저장됐는지 확인하세요."
+                self.month_generation += 1
+            self._on_saved(self.detail.item.day)
+        except DayInputError:
+            self.error = (
+                "퇴근 예정시간이 지난 기록만 확정할 수 있습니다."
+                if confirming
+                else (
+                    "출근·퇴근·휴가를 확인하세요. 퇴근은 출근 이후·현재 시각 이전으로 입력하세요."
                 )
+            )
+        except Exception:
+            self.blocked = True
+            self.error = (
+                "다시 불러와 퇴근이 확정됐는지 확인하세요."
+                if confirming
+                else "다시 불러와 기록이 저장됐는지 확인하세요."
+            )
 
     @property
     def message(self) -> str:

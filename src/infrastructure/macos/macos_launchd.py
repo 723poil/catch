@@ -112,14 +112,17 @@ class MacLaunchd:
 
     def unload(self, label: str) -> None:
         """자동 실행 설정을 바꾸지 않고 현재 도메인에서만 제거한다."""
-        if self.registered(label):
-            self._require("bootout", self.domain + "/" + label)
-            # 종료 중인 등록에 kickstart를 보내면 재실행 직후 함께 제거될 수 있다.
-            deadline = time.monotonic() + 20
-            while self.registered(label):
-                if time.monotonic() >= deadline:
-                    raise LaunchdError("이전 서비스 종료를 확인하지 못했습니다.")
-                time.sleep(0.05)
+        if not self.registered(label):
+            return
+
+        self._require("bootout", self.domain + "/" + label)
+
+        # 종료 중인 등록에 kickstart를 보내면 재실행 직후 함께 제거될 수 있다.
+        deadline = time.monotonic() + 20
+        while self.registered(label):
+            if time.monotonic() >= deadline:
+                raise LaunchdError("이전 서비스 종료를 확인하지 못했습니다.")
+            time.sleep(0.05)
 
     def stop(self, label: str) -> None:
         """명시적 중지는 다음 로그인에서도 꺼진 상태로 유지한다."""

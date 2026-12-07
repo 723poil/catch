@@ -1,51 +1,14 @@
 """소스 편집값에서 기존 표의 매핑과 버전을 보존하는 초안을 만든다."""
 
 from dataclasses import dataclass
-from urllib.parse import unquote
 
 from src.application.notion_page_links import PageLinksError, page_url
 from src.application.settings.category_settings_codec import column_bindings_payload
+from src.application.settings.source_mapping import EVENT_CHOICES, uses_saved_layout
 from src.application.settings.source_settings_contracts import SourceDraft, SourceSettingsError
 from src.domain.category_configuration import ColumnBinding
 from src.domain.models import SourceKind
 from src.domain.source_roles import ColumnRole, roles_payload
-from src.domain.work_dates import canonical_identity
-
-EVENT_CHOICES = ("other", "meeting", "leave")
-
-
-def uses_saved_layout(
-    original: dict[str, object], schema_id: str | None, has_profiles: bool, rounds: bool
-) -> bool:
-    """같은 표와 같은 차시 탐색 방식에서만 저장한 매핑을 재사용한다."""
-    saved = original.get("dataSourceId")
-    if not isinstance(saved, str) or rounds != (
-        "parentTitleProperty" in original or "roundTitleProperty" in original
-    ):
-        return False
-    return (
-        not has_profiles
-        if schema_id is None
-        else canonical_identity(schema_id) == canonical_identity(saved)
-    )
-
-
-def matches_property(candidate: str, previous: str, rounds: bool) -> bool:
-    """하위 표는 이름을 그대로 비교하고 일반 표는 속성 ID의 인코딩 차이를 허용한다."""
-    return candidate == previous if rounds else unquote(candidate) == unquote(previous)
-
-
-def selected_properties(selected: dict[str, str], original: object, rounds: bool) -> dict[str, str]:
-    """같은 속성을 다시 선택하면 저장된 ID의 원래 표기를 보존한다."""
-    if not isinstance(original, dict):
-        return selected
-    return {
-        key: previous
-        if isinstance(previous := original.get(key), str)
-        and matches_property(candidate, previous, rounds)
-        else candidate
-        for key, candidate in selected.items()
-    }
 
 
 @dataclass(frozen=True, repr=False)

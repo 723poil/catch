@@ -19,14 +19,18 @@ from Foundation import NSObject
 
 from src.application.settings.category_settings_codec import category_bindings
 from src.application.settings.source_edit import (
-    EVENT_CHOICES,
     SourceEdit,
     TableEdit,
-    matches_property,
-    selected_properties,
     source_draft,
-    uses_saved_layout,
     validate_roles,
+)
+from src.application.settings.source_mapping import (
+    column_value,
+    initial_mapping,
+    matches_property,
+    role_choices,
+    selected_properties,
+    uses_saved_layout,
 )
 from src.application.settings.source_settings_contracts import (
     SourceColumn,
@@ -74,8 +78,6 @@ from src.presentation.macos.utils.layout import frame, place_label
 
 # 연결 카드는 Notion 표·표 선택·이름·표 종류·카테고리 다섯 줄이다.
 HEADER_HEIGHT = card_height(5)
-# 새 표에서 종류가 맞는 첫 칼럼을 미리 골라 둘 역할이다. 사람 칸은 본인 ID 설정이 필요해 고르지 않는다.
-AUTO_ROLES = frozenset({"title", "status", "dueDate", "period"})
 # 고급 카드를 접었을 때는 제목 줄만 남는다.
 COLLAPSED_OPTIONS = CARD_PADDING + CARD_TITLE + CARD_PADDING
 COLLECTION_MODES: tuple[SourceKind, ...] = ("task", "meeting", "leave")
@@ -598,13 +600,16 @@ class SourceSettingsForm:
     def new_source(self) -> None:
         """저장 대기 중인 소스가 있을 때는 초안을 덮어쓰지 않는다."""
         state = self.editor.state
-        if state is not None and self.editor.editable and not self.editor.dirty and not self.busy:
-            self.list.selectItemAtIndex_(len(state.settings.sources))
-            self.select()
-            # 목록의 선택 표시를 지우고 연결 카드를 새 연결로 다시 배치한다.
-            self._draw_sources()
-            self._layout(self._body_height)
-            self.render()
+        if state is None or not self.editor.editable or self.editor.dirty or self.busy:
+            return
+
+        self.list.selectItemAtIndex_(len(state.settings.sources))
+        self.select()
+
+        # 목록의 선택 표시를 지우고 연결 카드를 새 연결로 다시 배치한다.
+        self._draw_sources()
+        self._layout(self._body_height)
+        self.render()
 
     def toggle_options(self) -> None:
         """매핑은 보존하고 세부 옵션 카드만 펼치거나 접는다."""
@@ -662,10 +667,12 @@ class SourceSettingsForm:
 
     def toggle_removal(self) -> None:
         """제거 요청은 다른 편집처럼 저장한 뒤에만 적용한다."""
-        if self._original and self.editor.editable and not self.busy:
-            self._remove_pending = not self._remove_pending
-            self.error = None
-            self.editor.edited()
+        if not self._original or not self.editor.editable or self.busy:
+            return
+
+        self._remove_pending = not self._remove_pending
+        self.error = None
+        self.editor.edited()
 
     def inspect(self) -> None:
         """주소가 있어야 사용자 요청으로 읽기 작업을 제출한다."""
@@ -776,10 +783,6 @@ class SourceSettingsForm:
             self._open_after_inspect = False
             self.open_column_setup()
 
-    def _column_value(self, column: SourceColumn) -> str:
-        """일반 표는 ID, 차시별 하위 표는 공통 이름으로 매핑한다."""
-        return column.name if self._uses_rounds() else column.id
-
     def _uses_saved_layout(self) -> bool:
         """저장한 표와 차시 모드가 같을 때만 이전 속성 연결을 복원한다."""
         return uses_saved_layout(
@@ -801,45 +804,22 @@ class SourceSettingsForm:
     def _selected_columns(self) -> dict[str, str]:
         """역할마다 실제로 선택한 값만 모은다."""
         selected = {
-            key: self._column_value(column)
+            key: column_value(column, rounds=self._uses_rounds())
             for key in self._mapping
             if (column := self._chosen(key)) is not None
         }
         original = self._original.get("properties") if self._uses_saved_layout() else None
         return selected_properties(selected, original, self._uses_rounds())
 
-    def _default_choices(self) -> dict[str, int]:
-        """이미 저장된 일정 분류와 휴가 승인 값을 같은 이름으로 복원한다."""
-        kind = self._mode()
-        if kind == "meeting":
-            rules = self._original.get("eventTypes", {})
-            if isinstance(rules, dict):
-                return {
-                    name: EVENT_CHOICES.index(value)
-                    for name, value in rules.items()
-                    if value in EVENT_CHOICES
-                }
-        if kind in ("task", "leave"):
-            values = self._original.get(
-                "approvedValues" if kind == "leave" else "completedStatuses"
-            )
-            if isinstance(values, list):
-                return {str(name): 1 for name in values}
-        return {}
-
     def _draw_mapping(self, *, preserve_parent: bool = False) -> None:
         """기존 매핑에 맞는 칼럼이나 조회 안내를 표시한다."""
-        restore = self._uses_saved_layout() and self._mode() == self._original.get("kind")
-        raw = self._original.get("properties") if restore else None
-        selected: dict[str, str] = (
-            {str(key): str(value) for key, value in raw.items()} if isinstance(raw, dict) else {}
+        selected, self._choices = initial_mapping(
+            self._original,
+            self._schema,
+            self._mode(),
+            rounds=self._uses_rounds(),
+            same_layout=self._uses_saved_layout(),
         )
-        if self._schema is not None and self._mode() != "leave" and "title" not in selected:
-            if title := next(
-                (column for column in self._schema.columns if column.kind == "title"), None
-            ):
-                selected["title"] = self._column_value(title)
-        self._choices = self._default_choices() if restore else {}
         self._draw(selected, preserve_parent=preserve_parent)
 
     def _sync_parent_controls(self, preserve: bool) -> None:
@@ -1088,7 +1068,7 @@ class SourceSettingsForm:
 
         choices = tuple(
             SourceColumn(
-                self._column_value(column),
+                column_value(column, rounds=self._uses_rounds()),
                 column.name,
                 column.kind,
                 column.options,
@@ -1133,7 +1113,7 @@ class SourceSettingsForm:
 
     def _same_value(self, column: SourceColumn, value: str) -> bool:
         """이전 Notion 속성 ID의 인코딩 표기도 함께 인식한다."""
-        candidate = self._column_value(column)
+        candidate = column_value(column, rounds=self._uses_rounds())
         return matches_property(candidate, value, self._uses_rounds())
 
     def _draw_role(
@@ -1145,7 +1125,9 @@ class SourceSettingsForm:
         y: float,
     ) -> None:
         """역할에 맞는 타입만 선택 목록에 넣는다."""
-        columns = tuple(col for col in schema.columns if col.kind in role.types)
+        columns, chosen = role_choices(
+            role, schema, selected, rounds=self._uses_rounds(), new_source=not self._original
+        )
         required = role.required and role.key not in {"assignees", "participants", "status"}
         person = role.key in {"assignees", "participants"}
         name = self._field(12, y, 144, "역할 이름", parent=body)
@@ -1162,23 +1144,6 @@ class SourceSettingsForm:
             ],
             "columns:",
         )
-        chosen = next(
-            (
-                index
-                for index, column in enumerate(columns, 1)
-                if self._same_value(column, selected.get(role.key, ""))
-            ),
-            0,
-        )
-        # 새 연결은 종류가 맞는 첫 칸을 미리 골라 두어 사용자는 확인만 하면 된다.
-        if (
-            not chosen
-            and columns
-            and not self._original
-            and role.key in AUTO_ROLES
-            and role.key not in selected
-        ):
-            chosen = 1
         popup.selectItemAtIndex_(chosen)
         self._mapping[role.key] = popup, columns
 

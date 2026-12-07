@@ -107,14 +107,17 @@ class McpSettingsController:
 
     def set_enabled(self, enabled: bool) -> None:
         """MCP 사용 변경을 저장하고 중복 클릭을 막는다."""
-        if self.editable and self.state is not None:
-            self.skill_message = None
-            self._writing = True
-            self.pending_enabled = enabled
-            self.error = None
-            self._pending = self._executor.submit(
-                self._client.set_enabled, self.state.snapshot.revision, enabled
-            )
+        if not self.editable or self.state is None:
+            return
+
+        self.skill_message = None
+        self._writing = True
+        self.pending_enabled = enabled
+        self.error = None
+
+        self._pending = self._executor.submit(
+            self._client.set_enabled, self.state.snapshot.revision, enabled
+        )
 
     def issue(self, name: str, days: int | None) -> None:
         """발급 요청을 한 번 제출하며 이전 발급 원문을 폐기한다."""

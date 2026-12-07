@@ -70,12 +70,16 @@ class NotificationIdentityController:
             except Exception:
                 self.applied = None
                 self.error = "알림 앱을 준비하지 못했습니다. ‘알림 확인’을 눌러 다시 시도하세요."
+
         # 예전에 바꾼 이름·아이콘이 저장돼 있어도 앱 기본값으로 되돌린다.
-        if not self._attempted and not self.busy:
-            self._attempted = True
-            self.error = None
-            self.message = "알림 앱 준비 중…"
-            self._applying = self._executor.submit(self._branding.apply, NotificationIdentity(), 0)
+        if self._attempted or self.busy:
+            return
+
+        self._attempted = True
+        self.error = None
+        self.message = "알림 앱 준비 중…"
+
+        self._applying = self._executor.submit(self._branding.apply, NotificationIdentity(), 0)
 
     def close(self) -> None:
         """추가 작업을 중단하고 대기 중 작업을 취소한다."""

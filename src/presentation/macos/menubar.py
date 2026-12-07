@@ -383,11 +383,13 @@ class MenuBarApp:
 
     def show_panel(self) -> None:
         """반복 열기 요청에서도 이미 열린 패널을 유지한다."""
-        if not self.menu_panel.window.is_visible():
-            self.menu_panel.window.show(self._status_item.button())
-            if self.menu_panel.window.is_visible():
-                self.show_active_tab()
-            self._next_refresh = 0
+        if self.menu_panel.window.is_visible():
+            return
+
+        self.menu_panel.window.show(self._status_item.button())
+        if self.menu_panel.window.is_visible():
+            self.show_active_tab()
+        self._next_refresh = 0
 
     def _selection(self) -> DayUpdate | None:
         """처음 읽은 날짜·버전과 현재 선택값을 결합한다."""

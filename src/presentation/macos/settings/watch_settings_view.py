@@ -345,13 +345,16 @@ class WatchSettingsView:
     def open_row(self, index: int) -> None:
         """검증된 원본을 연 뒤 읽음 상태를 저장한다."""
         row = self.rows[index]
-        if isinstance(row, InboxRow) and self.future is None:
-            if (url := notion_link(row.url)) is None:
-                self.status.setStringValue_("원본 페이지 주소를 확인하세요.")
-                return
-            self.open_url(url)
-            if not row.read:
-                self.load(partial(self.client.update, row.id, read=True))
+        if not isinstance(row, InboxRow) or self.future is not None:
+            return
+
+        if (url := notion_link(row.url)) is None:
+            self.status.setStringValue_("원본 페이지 주소를 확인하세요.")
+            return
+
+        self.open_url(url)
+        if not row.read:
+            self.load(partial(self.client.update, row.id, read=True))
 
     def mark_all_read(self) -> None:
         """받은 알림을 일괄 처리하고 현재 페이지에서 확정 결과를 읽는다."""
