@@ -9,19 +9,14 @@ from AppKit import (
     NSButton,
     NSColor,
     NSFont,
-    NSImage,
     NSPopUpButton,
-    NSProgressIndicator,
-    NSProgressIndicatorStyleSpinning,
     NSScreen,
-    NSTextAlignmentCenter,
     NSView,
 )
 from Foundation import NSObject
 
-from src.application.work_records import WorkRecordCorrection, WorkRecordsMonth
+from src.application.work_records import WorkRecordCorrection
 from src.application.workday import LEAVE_LABELS, SELECTABLE_LEAVES, extra_work_label
-from src.domain.daily_work import LeaveType
 from src.domain.work_dates import SEOUL
 from src.presentation.macos.design_system.cards import card, glass_container
 from src.presentation.macos.design_system.controls import button, label
@@ -31,6 +26,7 @@ from src.presentation.macos.utils.layout import frame
 from src.presentation.macos.work_record_history_view import WorkRecordHistoryView
 from src.presentation.macos.work_records_controller import WorkRecordsController
 from src.presentation.macos.work_records_fields import RecordClockPicker
+from src.presentation.macos.work_records_month_header import WorkRecordsMonthHeader
 from src.presentation.macos.work_records_table import WEEKDAYS, WorkRecordsTable
 
 
@@ -92,7 +88,6 @@ class WorkRecordsWindow:
     def __init__(self, controller: WorkRecordsController) -> None:
         """파일·DB 없이 조회·저장 제어기만 주입한다."""
         self.controller = controller
-        self._month_generation = -1
         self._generation = -1
         self._actions = RecordsWindowActions.alloc().init()
         self._actions.owner = self
@@ -101,25 +96,7 @@ class WorkRecordsWindow:
         self._window = auxiliary_window("출퇴근 기록", 900, height)
         content = NSView.alloc().initWithFrame_(frame(0, 0, 900, height))
         self._window.setContentView_(glass_container(content, 900, height))
-        label(content, "출퇴근 기록", 82, height - 48, 100, size=18, bold=True)
-        self._spinner = NSProgressIndicator.alloc().initWithFrame_(frame(184, height - 44, 16, 16))
-        self._spinner.setStyle_(NSProgressIndicatorStyleSpinning)
-        self._spinner.setDisplayedWhenStopped_(False)
-        content.addSubview_(self._spinner)
-        self._current = button(content, "이번 달", 208, height - 50, 68, self._actions, "current:")
-        self._previous = button(content, "‹", 282, height - 50, 30, self._actions, "previous:")
-        self._month = label(content, "", 320, height - 46, 110, size=15, bold=True)
-        self._month.setAlignment_(NSTextAlignmentCenter)
-        self._next = button(content, "›", 438, height - 50, 30, self._actions, "next:")
-        for control, symbol, title in (
-            (self._previous, "chevron.left", "이전 달"),
-            (self._next, "chevron.right", "다음 달"),
-        ):
-            control.setTitle_("")
-            control.setImage_(
-                NSImage.imageWithSystemSymbolName_accessibilityDescription_(symbol, title)
-            )
-        self._summary = label(content, "", 24, height - 88, 480, size=12, secondary=True)
+        self._month_header = WorkRecordsMonthHeader(content, height, self._actions)
         card(content, 16, 58, 500, height - 162, glass=True)
         self._table = WorkRecordsTable(content, frame(24, 66, 484, height - 180), self.select)
         self._empty = label(content, "불러오는 중…", 100, height / 2, 320, size=13, secondary=True)
@@ -207,33 +184,14 @@ class WorkRecordsWindow:
         )
         self.render()
 
-    def _render_month_summary(self, month: WorkRecordsMonth) -> None:
-        """새 월 조회나 저장으로 확정된 자료에서만 월 제목과 일수를 갱신한다."""
-        year, number = map(int, month.month.split("-"))
-        self._month.setStringValue_(f"{year}년 {number}월")
-        recorded = sum(item.revision > 0 for item in month.items)
-        confirmed = sum(item.departure is not None for item in month.items)
-        half = sum(
-            item.leave in {LeaveType.AM_HALF, LeaveType.PM_HALF} and item.revision > 0
-            for item in month.items
-        )
-        quarter = sum(
-            item.leave in {LeaveType.AM_QUARTER, LeaveType.PM_QUARTER} and item.revision > 0
-            for item in month.items
-        )
-        overtime = sum(item.overtime and item.day.weekday() < 5 for item in month.items)
-        weekend_work = sum(item.overtime and item.day.weekday() >= 5 for item in month.items)
-        self._summary.setStringValue_(
-            f"전체 기록 {recorded}일 · 퇴근 기록 {confirmed}일 · 반차 {half}회 · 반반차 {quarter}회 · 야근 {overtime}일 · 주말근무 {weekend_work}일"
-        )
-
     def render(self) -> None:
         """확정 응답에서만 입력을 채우고 진행 중에는 위치를 유지한다."""
         controller = self.controller
         month, detail = controller.month, controller.detail
-        if month is not None and self._month_generation != controller.month_generation:
-            self._render_month_summary(month)
-            self._month_generation = controller.month_generation
+        self._month_header.render(
+            month, controller.month_generation, busy=controller.busy, dirty=controller.dirty
+        )
+
         self._table.update(
             month.items if month else (),
             controller.selected,
@@ -323,12 +281,6 @@ class WorkRecordsWindow:
         )
         self._save.setEnabled_(editable and controller.dirty)
         self._cancel.setEnabled_(not controller.busy and (controller.dirty or controller.blocked))
-        can_move = month is not None and not controller.busy and not controller.dirty
-        self._previous.setEnabled_(can_move)
-        self._current.setEnabled_(can_move)
-        self._next.setEnabled_(
-            can_move and month is not None and month.month < month.today.strftime("%Y-%m")
-        )
         self._reload.setEnabled_(
             not controller.busy and (not controller.dirty or controller.blocked)
         )
@@ -368,9 +320,5 @@ class WorkRecordsWindow:
             if detail and detail.item.departure is not None
             else "neutral",
         )
-        if controller.busy:
-            self._spinner.startAnimation_(None)
-        else:
-            self._spinner.stopAnimation_(None)
         detail = controller.detail
         self._history.render(detail if detail and detail.item.day == controller.selected else None)
