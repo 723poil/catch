@@ -768,7 +768,7 @@ class MenuBarApp:
             return True
         if (
             self.menu_panel.panel_inbox.update_pending
-            or self.menu_panel.todos.pending_write
+            or self.menu_panel.todos.controller.pending_write
             or self.menu_panel.todos.has_draft
             or self.menu_panel.todos.delete_alert is not None
         ):

@@ -85,7 +85,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
             or app._preferences_controller.busy
             or app._preferences_controller.dirty
             or app._dirty
-            or app.menu_panel.todos.future is not None
+            or app.menu_panel.todos.controller.busy
             or app.menu_panel.panel_inbox.future is not None
             or (
                 app._settings_window is not None

@@ -1,7 +1,5 @@
 """메뉴바의 고정된 목록 공간에서 개인 할 일을 관리한다."""
 
-from collections.abc import Callable
-from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date
 from uuid import uuid4
@@ -43,6 +41,7 @@ from src.presentation.macos.design_system.tokens import (
     LIST_TITLE_SIZE,
     LIST_TITLE_X,
 )
+from src.presentation.macos.todo_list_controller import TodoListController
 from src.presentation.macos.utils.layout import frame
 
 ROW_HEIGHT = 36
@@ -84,21 +83,21 @@ class TodoActions(NSObject):
 
     def rename_(self, sender: NSButton) -> None:
         """선택한 제목을 수정한다."""
-        self.owner.edit(self.owner.rows[sender.tag()])
+        self.owner.edit(self.owner.controller.rows[sender.tag()])
 
     def reschedule_(self, sender: NSButton) -> None:
         """행의 작업일을 누르면 그 행을 편집 상태로 바꾸고 바로 달력을 연다."""
-        self.owner.edit(self.owner.rows[sender.tag()])
+        self.owner.edit(self.owner.controller.rows[sender.tag()])
         self.owner.show_calendar()
 
     def toggle_(self, sender: NSButton) -> None:
         """기존 버전으로 완료 또는 미완료를 저장한다."""
-        item = self.owner.rows[sender.tag()]
+        item = self.owner.controller.rows[sender.tag()]
         self.owner.save(replace(item, done=not item.done))
 
     def delete_(self, sender: NSButton) -> None:
         """삭제 대상을 확인한 뒤 지운다."""
-        self.owner.delete(self.owner.rows[sender.tag()])
+        self.owner.delete(self.owner.controller.rows[sender.tag()])
 
     def filter_(self, sender: object) -> None:
         """선택한 상태만 다시 그린다."""
@@ -111,16 +110,11 @@ class TodoPanel:
     def __init__(self, parent: NSView, client: TodoList, width: float, day: date) -> None:
         """목록은 내부에서 스크롤하며 헤더와 필터는 고정한다."""
         self.today = day
-        self.client = client
-        self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="todos")
-        self.future: Future[tuple[Todo, ...]] | None = None
-        self.pending_write = False
+        self.controller = TodoListController(client)
         self.editing: Todo | None = None
         self.delete_alert: NSAlert | None = None
         self.submitted: Todo | None = None
         self.editor_open = False
-        self.failed = False
-        self.rows: tuple[Todo, ...] = ()
         self.actions = TodoActions.alloc().init()
         self.actions.owner = self
         self.root = NSView.alloc().initWithFrame_(frame(16, 8, width, 200))
@@ -201,52 +195,50 @@ class TodoPanel:
         """자정에는 다음에 추가할 항목의 기본 작업일만 갱신한다."""
         self.today = day
 
-    def load(self, change: Callable[[], None] | None = None) -> None:
-        """쓰기 결과가 불명확할 때는 재전송 없이 새 조회로 확인한다."""
-        if self.future is not None or self.delete_alert is not None:
+    def load(self) -> None:
+        """삭제 확인 중에는 현재 목록을 유지한다."""
+        if self.delete_alert is not None or not self.controller.load():
             return
 
-        def request() -> tuple[Todo, ...]:
-            """변경이 성공한 뒤 확정된 전체 목록을 반환한다."""
-            if change is not None:
-                change()
-            return self.client.items()
+        self._show_progress()
 
-        self.pending_write = change is not None
-        self.future = self.worker.submit(request)
-        self.status.setStringValue_("저장 중…" if change else "불러오는 중…")
+    def _show_progress(self) -> None:
+        """요청을 시작하면 진행 상태를 표시하고 중복 입력을 막는다."""
+        self.status.setStringValue_("저장 중…" if self.controller.pending_write else "불러오는 중…")
         self.draw()
 
     def tick(self) -> None:
-        """실패하면 마지막 목록을 보존하고 새로고침을 안내한다."""
-        if self.future is None or not self.future.done():
+        """확정 목록에서 저장된 초안을 확인한 뒤 편집기를 닫는다."""
+        if not self.controller.poll():
             return
-        try:
-            self.rows = self.future.result()
-            # 쓰기 응답을 놓친 경우에도 재조회로 같은 항목의 반영을 확인한 뒤 초안을 비운다.
-            saved = self.submitted
-            if saved and any(
-                row.id == saved.id
-                and row.title == saved.title
-                and row.day == saved.day
-                and row.revision > saved.revision
-                for row in self.rows
-            ):
-                if self.editing is None and self.filter.indexOfSelectedItem() == 2:
-                    self.filter.selectItemAtIndex_(1)
-                self.reset_editor()
-            self.failed = False
-            self.status.setStringValue_("")
-        except Exception:
-            self.failed = True
+
+        if self.controller.failed:
             self.status.setStringValue_("목록을 확인하려면 새로고침하세요.")
-        self.future = None
-        self.pending_write = False
+            self.draw()
+            return
+
+        # 쓰기 응답을 놓친 경우에도 재조회에서 같은 변경이 확인되어야 초안을 비운다.
+        saved = self.submitted
+        if saved and any(
+            row.id == saved.id
+            and row.title == saved.title
+            and row.day == saved.day
+            and row.revision > saved.revision
+            for row in self.controller.rows
+        ):
+            if self.editing is None and self.filter.indexOfSelectedItem() == 2:
+                self.filter.selectItemAtIndex_(1)
+            self.reset_editor()
+
+        self.status.setStringValue_("")
         self.draw()
 
     def save(self, item: Todo) -> None:
-        """편집을 반영한 후 같은 필터로 목록을 불러온다."""
-        self.load(lambda: self.client.save(item))
+        """편집이나 완료 변경을 저장하고 현재 필터를 유지한다."""
+        if self.delete_alert is not None or not self.controller.save(item):
+            return
+
+        self._show_progress()
 
     @property
     def has_draft(self) -> bool:
@@ -277,7 +269,7 @@ class TodoPanel:
 
     def submit(self) -> None:
         """추가·수정은 확인 버튼이나 Return에서만 저장한다."""
-        if not self.editor_open or self.future or self.failed:
+        if not self.editor_open or self.controller.busy or self.controller.failed:
             return
         title = self.entry.stringValue().strip()
         try:
@@ -296,7 +288,7 @@ class TodoPanel:
     def delete(self, item: Todo) -> None:
         """패널에 붙은 모달에서 사용자가 확정한 항목과 버전만 지운다."""
         window = self.root.window()
-        if window is None or self.future is not None or self.delete_alert is not None:
+        if window is None or self.controller.busy or self.delete_alert is not None:
             return
         alert = NSAlert.alloc().init()
         alert.setMessageText_("할 일을 삭제할까요?")
@@ -312,8 +304,10 @@ class TodoPanel:
         def finish(response: int) -> None:
             """취소와 종료는 저장소에 요청하지 않는다."""
             self.delete_alert = None
-            if response == NSAlertSecondButtonReturn:
-                self.load(lambda: self.client.remove(item.id, item.revision))
+            if response != NSAlertSecondButtonReturn or not self.controller.remove(item):
+                return
+
+            self._show_progress()
 
         alert.beginSheetModalForWindow_completionHandler_(window, finish)
 
@@ -326,7 +320,7 @@ class TodoPanel:
         selection = self.filter.indexOfSelectedItem()
         rows = [
             (index, item)
-            for index, item in enumerate(self.rows)
+            for index, item in enumerate(self.controller.rows)
             if selection == 0 or item.done == (selection == 2)
         ]
         # 수정은 선택한 행을 제자리에서 교체하고, 새 항목만 첫 줄을 확보한다.
@@ -349,7 +343,7 @@ class TodoPanel:
         width = self.scroll.contentView().bounds()[1][0]
         self.document.setFrameSize_((width, height))
         action_x = width - CARD_PADDING - ICON_BUTTON_WIDTH + BUTTON_BEZEL_INSET
-        editable = self.future is None and not self.failed
+        editable = not self.controller.busy and not self.controller.failed
         self._layout_editor(edit_position, action_x, editable)
         if not rows and editable and not self.editor_open:
             message = ("할 일이 없습니다.", "미완료 할 일이 없습니다.", "완료한 할 일이 없습니다.")[
@@ -384,7 +378,7 @@ class TodoPanel:
         self.entry.setEnabled_(editable)
         self.add.setEnabled_(editable and bool(self.entry.stringValue().strip()))
         self.cancel.setHidden_(not self.editor_open)
-        self.cancel.setEnabled_(self.future is None)
+        self.cancel.setEnabled_(not self.controller.busy)
         self.filter.setEnabled_(not self.editor_open)
         top = (edit_position or 0) * ROW_HEIGHT + (ROW_HEIGHT - BUTTON_HEIGHT) / 2
         self.marker.setHidden_(not self.editor_open)
@@ -473,4 +467,4 @@ class TodoPanel:
         window = self.root.window()
         if self.delete_alert is not None and window is not None:
             window.endSheet_returnCode_(self.delete_alert.window(), 0)
-        self.worker.shutdown(wait=False)
+        self.controller.close()
