@@ -66,8 +66,8 @@ def main() -> None:
                 parser.error("agent에는 resident 또는 menubar가 필요합니다.")
             return
         if args.command == "mcp":
+            from src.bootstrap.composition.mcp_wiring import run_stdio_mcp
             from src.bootstrap.environment import mcp_environment
-            from src.bootstrap.mcp_wiring import run_stdio_mcp
 
             asyncio.run(run_stdio_mcp(mcp_environment(os.environ)))
         elif args.command == "menubar":
@@ -86,11 +86,11 @@ def main() -> None:
             import uvicorn
 
             from src.bootstrap.app_settings import application_environment
+            from src.bootstrap.composition.wiring import build_api
             from src.bootstrap.environment import app_environment, required
             from src.bootstrap.local_listener import local_listener
             from src.bootstrap.notion_credentials import load_notion_environment
             from src.bootstrap.runtime_settings import load_runtime_environment
-            from src.bootstrap.wiring import build_api
             from src.bootstrap.work_rules import build_work_rules
             from src.bootstrap.work_settings import load_work_settings
             from src.infrastructure.sqlite.connection import Database

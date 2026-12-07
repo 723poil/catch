@@ -119,7 +119,7 @@ async def test_calendar_navigation_reads_saved_attendance_only(db: Database) -> 
     from src.domain.daily_work import DayRecord
     from src.infrastructure.calendar_api import parse_calendar
     from src.infrastructure.sqlite.day_records import SQLiteDayStore
-    from src.presentation.http import create_app
+    from src.presentation.http.server import create_app
 
     now = datetime.fromisoformat(STAMP)
     days = SQLiteDayStore(db, now=lambda: now)

@@ -18,8 +18,8 @@ from src.application.work_settings import empty_work_settings, source_documents
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.schema import migrate
 from src.infrastructure.sqlite.work_settings import SQLiteWorkSettings
-from src.presentation.runtime_settings_controller import SettingsEditor
-from src.presentation.source_settings_form import SourceSettingsForm
+from src.presentation.macos.settings.runtime_settings_controller import SettingsEditor
+from src.presentation.macos.settings.source_settings_form import SourceSettingsForm
 
 
 class Catalog:

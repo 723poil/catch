@@ -31,7 +31,7 @@ from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.notifications import SQLiteNotifications
 from src.infrastructure.sqlite.preferences import SQLitePreferences
 from src.infrastructure.sqlite.schema import migrate
-from src.presentation.http import create_app
+from src.presentation.http.server import create_app
 
 CHANNELS = ("macos", "slack")
 

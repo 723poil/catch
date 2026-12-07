@@ -28,8 +28,8 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
     from src.infrastructure.sqlite.preferences import SQLitePreferences
     from src.infrastructure.sqlite.schema import migrate
     from src.infrastructure.sqlite.todos import SQLiteTodos
-    from src.presentation.menubar import MenuBarApp
-    from src.presentation.preferences_sidebar import SettingsPage
+    from src.presentation.macos.menubar import MenuBarApp
+    from src.presentation.macos.settings.preferences_sidebar import SettingsPage
     from tests.fixtures.preferences import WatchFixture
 
     def now() -> datetime:

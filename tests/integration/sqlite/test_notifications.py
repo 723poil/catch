@@ -505,8 +505,8 @@ async def test_migrated_rules_compare_existing_rows_with_the_first_new_snapshot(
     from uuid import uuid4
 
     from src.application.work_settings import category_documents, empty_work_settings
+    from src.bootstrap.composition.notification_wiring import build_notifications
     from src.bootstrap.environment import AppEnvironment
-    from src.bootstrap.notification_wiring import build_notifications
     from src.domain.category_configuration import CategoryColumn, CategoryConfiguration
     from src.domain.category_event_alerts import CategoryEventAlert
     from src.domain.source_alerts import UNBOUND_COLUMN

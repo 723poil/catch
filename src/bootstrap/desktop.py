@@ -113,7 +113,7 @@ def run_menubar(env: Mapping[str, str]) -> None:
     port, internal_token = local_api_settings(application_environment(env))
     environment = McpEnvironment(f"http://127.0.0.1:{port}", internal_token)
     try:
-        from src.presentation.menubar import MenuBarApp
+        from src.presentation.macos.menubar import MenuBarApp
     except ImportError:
         raise ConfigError("메뉴바 설치가 필요합니다: uv sync --extra menubar --locked") from None
     preferences = PreferencesApi(

@@ -19,7 +19,7 @@ from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.preferences import SQLitePreferences
 from src.infrastructure.sqlite.runtime_settings import SQLiteRuntimeSettings
 from src.infrastructure.sqlite.schema import migrate
-from src.presentation.http import create_app
+from src.presentation.http.server import create_app
 
 
 def database_rows(root: Path) -> tuple[str, ...]:

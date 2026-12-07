@@ -18,12 +18,14 @@ from src.infrastructure.notion_credentials_api import NotionCredentialsApi
 from src.infrastructure.preferences_api import PreferencesApi
 from src.infrastructure.runtime_settings_api import RuntimeSettingsApi
 from src.infrastructure.slack_settings_api import SlackSettingsApi
-from src.presentation.notion_credentials_controller import NotionCredentialsController
-from src.presentation.preferences_controller import PreferencesController
-from src.presentation.preferences_sidebar import SettingsPage
-from src.presentation.preferences_window import PreferencesWindow
-from src.presentation.runtime_settings_controller import RuntimeSettingsController
-from src.presentation.slack_settings_controller import SlackSettingsController
+from src.presentation.macos.settings.notion_credentials_controller import (
+    NotionCredentialsController,
+)
+from src.presentation.macos.settings.preferences_controller import PreferencesController
+from src.presentation.macos.settings.preferences_sidebar import SettingsPage
+from src.presentation.macos.settings.preferences_window import PreferencesWindow
+from src.presentation.macos.settings.runtime_settings_controller import RuntimeSettingsController
+from src.presentation.macos.settings.slack_settings_controller import SlackSettingsController
 from tests.fixtures.credential_errors import credential_files, database_rows
 
 

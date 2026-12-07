@@ -160,7 +160,7 @@ def run_restore(action: str | None) -> None:
         return
     if action != "apply":
         raise ConfigError("설정의 백업 불러오기에서 파일을 선택하세요.")
-    from src.presentation.backup_result import show_restore_result
+    from src.presentation.macos.backup_result import show_restore_result
 
     try:
         restore_selected(*_read_request())

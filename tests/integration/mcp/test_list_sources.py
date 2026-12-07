@@ -4,8 +4,8 @@ from pathlib import Path
 
 import httpx
 
+from src.bootstrap.composition.wiring import build_api
 from src.bootstrap.environment import AppEnvironment
-from src.bootstrap.wiring import build_api
 from tests.fixtures.mcp_lists import ADMIN, RAW_TEXT, business_state, prepare
 
 
