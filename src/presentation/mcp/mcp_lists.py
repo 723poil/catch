@@ -15,7 +15,7 @@ from src.application.task_search import TaskSearchInputError
 def create_list_server(reader: ListQueryReader) -> FastMCP:
     """내장 HTTP 호출자와 stdio 전용 연결의 허용 범위를 각각 유지한다."""
     server = FastMCP(
-        "maeng-mate-lists",
+        "catch-lists",
         host="127.0.0.1",
         stateless_http=True,
         json_response=True,

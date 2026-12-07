@@ -15,7 +15,7 @@ def create_server(reader: McpQueryReader) -> FastMCP:
     )
 
     server = FastMCP(
-        "maeng-mate",
+        "catch",
         host="127.0.0.1",
         stateless_http=True,
         json_response=True,
