@@ -24,6 +24,7 @@ class WorkRecordsController:
         self._client, self._on_saved = client, on_saved
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="work-records")
         self._month_pending: Future[WorkRecordsMonth] | None = None
+        self._month_error: str | None = None
         self._detail_pending: Future[WorkRecordDetail] | None = None
         self._save_pending: Future[WorkRecordDetail] | None = None
         self.month: WorkRecordsMonth | None = None
@@ -47,6 +48,20 @@ class WorkRecordsController:
         )
 
     @property
+    def empty_month_message(self) -> str | None:
+        """표시할 행이 없을 때 월 조회의 진행 상태와 마지막 결과를 구분한다."""
+        # 재조회 중이거나 실패해도 이미 표시한 행은 그대로 유지한다.
+        if self.month is not None and self.month.items:
+            return None
+        if self._month_pending is not None:
+            return "불러오는 중…"
+        if self._month_error is not None:
+            return self._month_error
+        if self.month is not None:
+            return "선택한 달에 출퇴근 기록이 없습니다."
+        return None
+
+    @property
     def saving(self) -> bool:
         """쓰기 진행과 단순 읽기를 별도 문구로 구분한다."""
         return self._save_pending is not None
@@ -68,6 +83,7 @@ class WorkRecordsController:
             return
         self.error = None
         self.blocked = False
+        self._month_error = None
         self._month_pending = self._executor.submit(self._client.month, month)
 
     def refresh_displayed_month(self) -> None:
@@ -255,7 +271,8 @@ class WorkRecordsController:
                 if selected is not None:
                     self.select(selected)
             except Exception:
-                self.error = "월별 기록을 불러오지 못했습니다. 다시 불러와 주세요."
+                self._month_error = "월별 기록을 불러오지 못했습니다. 다시 불러와 주세요."
+                self.error = self._month_error
         if self._detail_pending is not None and self._detail_pending.done():
             pending, self._detail_pending = self._detail_pending, None
             try:

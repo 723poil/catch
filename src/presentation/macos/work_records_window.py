@@ -78,7 +78,7 @@ class WorkRecordsWindow:
         self._table = WorkRecordsTable(
             content, frame(24, 66, 484, height - 180), self.select, controller.can_select_day
         )
-        self._empty = label(content, "불러오는 중…", 100, height / 2, 320, size=13, secondary=True)
+        self._empty = label(content, "", 100, height / 2, 320, size=13, secondary=True)
         card(content, 532, 58, 352, height - 162, glass=True)
         self._form = WorkRecordCorrectionForm(content, height, self._actions)
         self._history = WorkRecordHistoryView(content, height)
@@ -137,14 +137,9 @@ class WorkRecordsWindow:
             controller.selected,
             month.today if month else None,
         )
-        self._empty.setHidden_(bool(month and month.items))
-        self._empty.setStringValue_(
-            "선택한 달에 출퇴근 기록이 없습니다."
-            if month
-            else "불러오는 중…"
-            if controller.busy
-            else "기록을 불러오지 못했습니다."
-        )
+        empty_message = controller.empty_month_message
+        self._empty.setStringValue_(empty_message or "")
+        self._empty.setHidden_(empty_message is None)
         self._form.render(controller)
         self._reload.setEnabled_(controller.can_reload)
         footer = controller.footer_message
