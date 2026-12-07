@@ -212,6 +212,14 @@ class WorkRecordsController:
         return "확정할 퇴근 예정 시각이 없습니다."
 
     @property
+    def footer_message(self) -> str:
+        """요청 상태와 오류를 우선 표시하고 평상시에는 확정 버튼의 사유를 공유한다."""
+        if self.error or self.busy:
+            return self.message
+
+        return self.confirmation_blocked_reason or ""
+
+    @property
     def can_confirm(self) -> bool:
         """버튼의 비활성 사유가 없을 때만 확정 요청을 허용한다."""
         return self.confirmation_blocked_reason is None

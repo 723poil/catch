@@ -129,7 +129,7 @@ class WorkRecordsWindow:
     def render(self) -> None:
         """확정 응답에서만 입력을 채우고 진행 중에는 위치를 유지한다."""
         controller = self.controller
-        month, detail = controller.month, controller.detail
+        month = controller.month
         self._month_header.render(controller)
 
         self._table.update(
@@ -147,14 +147,7 @@ class WorkRecordsWindow:
         )
         self._form.render(controller)
         self._reload.setEnabled_(controller.can_reload)
-        # 익일 예정은 비활성 버튼의 이유를 도움말뿐 아니라 하단에도 표시한다.
-        footer = (
-            controller.message
-            if controller.busy or controller.error
-            else detail.confirmation_blocked_reason or ""
-            if detail
-            else ""
-        )
+        footer = controller.footer_message
         self._status.setStringValue_(footer)
         self._status.setToolTip_(footer or None)
         detail = controller.detail
