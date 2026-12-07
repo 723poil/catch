@@ -7,6 +7,7 @@ from AppKit import (
     NSButton,
     NSColor,
     NSScrollView,
+    NSTextAlignmentCenter,
     NSTextField,
     NSView,
 )
@@ -39,6 +40,7 @@ from src.presentation.macos.design_system.tokens import (
 )
 from src.presentation.macos.utils.layout import frame
 
+_LOADING_HEIGHT = 28.0
 _LINE_GAP = 4.0
 _SYMBOLS = {
     COMMENT_MENTION: "bubble.left",
@@ -152,6 +154,7 @@ class WatchRowViewport:
         """첫 배치 전에는 스크롤 알림을 무시한다."""
         self.scroll = scroll
         self.rows: tuple[PageRow | InboxRow, ...] = ()
+        self.direction = 0
         self.edges = [0.0]
         self.doc: NSView | None = None
         self.visible: tuple[int, int] | None = None
@@ -161,7 +164,28 @@ class WatchRowViewport:
         if self.doc is None:
             return 0.0
         (_, y), (_, height) = self.scroll.contentView().bounds()
-        return max(0.0, self.doc.frame()[1][1] - y - height)
+        top = self.doc.frame()[1][1] - (_LOADING_HEIGHT if self.direction < 0 else 0)
+        return max(0.0, top - y - height)
+
+    def set_loading(self, direction: int) -> None:
+        """읽는 쪽 끝에 안내 행을 넣고 완료 시 현재 스크롤 위치를 복원한다."""
+        doc = self.doc
+        if doc is None or self.direction == direction:
+            return
+        offset = self.top_offset()
+        self.direction = direction
+        viewport = self.scroll.contentView().bounds()[1][1]
+        height = max(viewport, self.edges[-1] + (_LOADING_HEIGHT if direction else 0))
+        # 크기를 바꾸는 중 전달되는 스크롤 통지는 최종 좌표에서 한 번 처리한다.
+        self.doc = None
+        doc.setFrameSize_((self.width, height))
+        y = max(0.0, height - viewport - offset)
+        if direction:
+            y = 0.0 if direction > 0 else max(0.0, height - viewport)
+        doc.scrollPoint_((0, y))
+        self.doc = doc
+        self.visible = None
+        self.render()
 
     def draw(
         self,
@@ -197,7 +221,7 @@ class WatchRowViewport:
             self.edges.append(self.edges[-1] + height)
 
         viewport = self.scroll.contentView().bounds()[1][1]
-        height = max(viewport, self.edges[-1])
+        height = max(viewport, self.edges[-1] + (_LOADING_HEIGHT if self.direction else 0))
         doc = NSView.alloc().initWithFrame_(frame(0, 0, width, height))
         self.scroll.setDocumentView_(doc)
         doc.scrollPoint_((0, max(0, height - viewport - offset)))
@@ -220,6 +244,13 @@ class WatchRowViewport:
         self.visible = first, last
         doc.setSubviews_([])
         height = doc.frame()[1][1]
+        if self.direction:
+            # 위로 읽을 때는 첫 행 위, 아래로 읽을 때는 마지막 행 바로 밑에 둔다.
+            if self.direction < 0:
+                height -= _LOADING_HEIGHT
+            y = height if self.direction < 0 else height - self.edges[-1] - _LOADING_HEIGHT
+            indicator = label(doc, "불러오는 중…", 0, y + 4, self.width, secondary=True)
+            indicator.setAlignment_(NSTextAlignmentCenter)
         if first < last:
             card(
                 doc,

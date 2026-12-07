@@ -183,24 +183,32 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
                 str(end) if end < 175 else None,
             )
 
+        def loading_positions() -> list[float]:
+            """문서 안 로딩 문구의 실제 세로 위치를 확인한다."""
+            return [
+                field.frame()[0][1]
+                for field in window.scroll.documentView().subviews()
+                if isinstance(field, NSTextField) and field.stringValue() == "불러오는 중…"
+            ]
+
         with patch.object(watch, "inbox", side_effect=paged_inbox):
             window.load()
             settle()
             for last_id in ("149", "174"):
                 window.scroll.documentView().scrollPoint_((0, 0))
                 window.tick(True)
-                assert app.menu_panel.inbox_progress.stringValue() == "불러오는 중…"
+                assert 0 <= loading_positions()[0] < 10
                 settle()
-                assert app.menu_panel.inbox_progress.stringValue() == ""
+                assert not loading_positions()
                 assert window.rows[-1].id == last_id and len(window.rows) <= 100
                 assert len(window.scroll.documentView().subviews()) < 100
             for first_id in ("50", "0"):
                 doc = window.scroll.documentView()
                 doc.scrollPoint_((0, doc.frame()[1][1]))
                 window.tick(True)
-                assert app.menu_panel.inbox_progress.stringValue() == "불러오는 중…"
+                assert 0 < doc.frame()[1][1] - loading_positions()[0] <= 28
                 settle()
-                assert app.menu_panel.inbox_progress.stringValue() == ""
+                assert not loading_positions()
                 assert window.rows[0].id == first_id
         window.load()
         settle()

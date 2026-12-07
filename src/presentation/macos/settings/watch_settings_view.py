@@ -203,7 +203,9 @@ class WatchSettingsView:
             read_watch_list, self.client, tab, self._window, direction, mutation
         )
         self._mutating = mutation is not None
-        if not background:
+        if direction:
+            self.viewport.set_loading(direction)
+        elif not background:
             message = "저장 중…" if mutation else "불러오는 중…"
             if self.progress_label is None:
                 self.status.setStringValue_(message)
@@ -237,6 +239,7 @@ class WatchSettingsView:
             return
         if self.progress_label is not None:
             self.progress_label.setStringValue_("")
+        self.viewport.set_loading(0)
         previous = self.rows
         try:
             result = self.future.result()
