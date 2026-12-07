@@ -1,10 +1,13 @@
 """연결 페이지와 알림을 측정하고 네이티브 스크롤 문서에 배치한다."""
 
+from bisect import bisect_right
 from datetime import datetime
 
 from AppKit import (
     NSButton,
     NSColor,
+    NSProgressIndicator,
+    NSProgressIndicatorStyleSpinning,
     NSScrollView,
     NSTextField,
     NSView,
@@ -38,6 +41,7 @@ from src.presentation.macos.design_system.tokens import (
 )
 from src.presentation.macos.utils.layout import frame
 
+_LOADING_HEIGHT = 28.0
 _LINE_GAP = 4.0
 _SYMBOLS = {
     COMMENT_MENTION: "bubble.left",
@@ -144,40 +148,131 @@ def _draw_inbox(
     ).setTag_(index)
 
 
-def draw_watch_rows(
-    scroll: NSScrollView,
-    width: float,
-    rows: tuple[PageRow | InboxRow, ...],
-    fields: tuple[str, ...],
-    actions: NSObject,
-    url_input: NSTextField,
-    add_button: NSButton,
-    *,
-    panel: bool,
-) -> float:
-    """문서를 위에서부터 배치하고 패널 크기 계산에 필요한 총 높이를 반환한다."""
-    layout: list[tuple[PageRow | InboxRow, list[NSTextField], float]] = []
-    for row in rows:
-        if isinstance(row, InboxRow):
-            lines = _inbox_lines(row, fields, width)
-            content = sum(line.frame()[1][1] for line in lines) + _LINE_GAP * max(0, len(lines) - 1)
-            # 표시 항목을 모두 숨겨도 원본 열기와 읽음 전환은 계속 제공한다.
-            layout.append((row, lines, max(34, CARD_PADDING + content)))
-        else:
-            layout.append((row, [], 46))
-    content_height = sum(item[2] for item in layout)
-    height = max(scroll.frame()[1][1], content_height)
-    doc = NSView.alloc().initWithFrame_(frame(0, 0, width, height))
-    scroll.setDocumentView_(doc)
-    top = height
-    if layout:
-        card(doc, 0, height - content_height, width, content_height, glass=panel)
-    for index, (row, contents, row_height) in enumerate(layout):
-        bottom = top - row_height
-        if isinstance(row, PageRow):
-            _draw_page(doc, row, bottom, index, actions, url_input, add_button)
-        else:
-            _draw_inbox(doc, row, contents, fields, top, bottom, index, actions)
-        top = bottom
-    doc.scrollPoint_((0, max(0, height - scroll.frame()[1][1])))
-    return content_height
+class WatchRowViewport:
+    """행 높이를 기록하고 가시 범위 근처의 네이티브 컨트롤만 유지한다."""
+
+    def __init__(self, scroll: NSScrollView) -> None:
+        """첫 배치 전에는 스크롤 알림을 무시한다."""
+        self.scroll = scroll
+        self.spinner = NSProgressIndicator.alloc().initWithFrame_(frame(0, 0, 16, 16))
+        self.spinner.setStyle_(NSProgressIndicatorStyleSpinning)
+        self.spinner.setIndeterminate_(True)
+        self.spinner.setDisplayedWhenStopped_(False)
+        self.rows: tuple[PageRow | InboxRow, ...] = ()
+        self.direction = 0
+        self.edges = [0.0]
+        self.doc: NSView | None = None
+        self.visible: tuple[int, int] | None = None
+
+    def top_offset(self) -> float:
+        """문서 위쪽부터 화면 상단까지의 거리를 계산한다."""
+        if self.doc is None:
+            return 0.0
+        (_, y), (_, height) = self.scroll.contentView().bounds()
+        top = self.doc.frame()[1][1] - (_LOADING_HEIGHT if self.direction < 0 else 0)
+        return max(0.0, top - y - height)
+
+    def set_loading(self, direction: int) -> None:
+        """읽는 쪽 끝에 회전 표시기을 넣고 완료 시 현재 스크롤 위치를 복원한다."""
+        doc = self.doc
+        if doc is None or self.direction == direction:
+            return
+        offset = self.top_offset()
+        self.direction = direction
+        if not direction:
+            self.spinner.stopAnimation_(None)
+        viewport = self.scroll.contentView().bounds()[1][1]
+        height = max(viewport, self.edges[-1] + (_LOADING_HEIGHT if direction else 0))
+        # 크기를 바꾸는 중 전달되는 스크롤 통지는 최종 좌표에서 한 번 처리한다.
+        self.doc = None
+        doc.setFrameSize_((self.width, height))
+        y = max(0.0, height - viewport - offset)
+        if direction:
+            y = 0.0 if direction > 0 else max(0.0, height - viewport)
+        doc.scrollPoint_((0, y))
+        self.doc = doc
+        self.visible = None
+        self.render()
+
+    def draw(
+        self,
+        width: float,
+        rows: tuple[PageRow | InboxRow, ...],
+        fields: tuple[str, ...],
+        actions: NSObject,
+        url_input: NSTextField,
+        add_button: NSButton,
+        *,
+        panel: bool,
+    ) -> float:
+        """본문 창이 바뀌어도 화면 상단에 있던 행과 그 안의 위치를 보존한다."""
+        offset = self.top_offset()
+        index = min(len(self.rows) - 1, bisect_right(self.edges, offset) - 1)
+        anchor = self.rows[index].id if index >= 0 else None
+        inset = offset - self.edges[index] if index >= 0 else 0.0
+        self.doc = None
+        self.visible = None
+        self.rows, self.fields, self.width = rows, fields, width
+        self.actions, self.input, self.add_button = actions, url_input, add_button
+        self.panel = panel
+        self.edges = [0.0]
+        offset = 0.0
+        for row in rows:
+            if row.id == anchor:
+                offset = self.edges[-1] + inset
+            height = 46.0
+            if isinstance(row, InboxRow):
+                lines = _inbox_lines(row, fields, width)
+                content = sum(line.frame()[1][1] for line in lines)
+                height = max(34, CARD_PADDING + content + _LINE_GAP * max(0, len(lines) - 1))
+            self.edges.append(self.edges[-1] + height)
+
+        viewport = self.scroll.contentView().bounds()[1][1]
+        height = max(viewport, self.edges[-1] + (_LOADING_HEIGHT if self.direction else 0))
+        doc = NSView.alloc().initWithFrame_(frame(0, 0, width, height))
+        self.scroll.setDocumentView_(doc)
+        doc.scrollPoint_((0, max(0, height - viewport - offset)))
+        self.doc = doc
+        self.render()
+        return self.edges[-1]
+
+    def render(self) -> None:
+        """화면과 양옆 두 행이 바뀔 때만 가시 컨트롤을 교체한다."""
+        doc = self.doc
+        if doc is None:
+            return
+        offset = self.top_offset()
+        end = offset + self.scroll.contentView().bounds()[1][1]
+        first = max(0, bisect_right(self.edges, offset) - 3)
+        last = min(len(self.rows), bisect_right(self.edges, end) + 2)
+        if self.visible == (first, last):
+            return
+
+        self.visible = first, last
+        doc.setSubviews_([])
+        height = doc.frame()[1][1]
+        if self.direction:
+            # 위로 읽을 때는 첫 행 위, 아래로 읽을 때는 마지막 행 바로 밑에 둔다.
+            if self.direction < 0:
+                height -= _LOADING_HEIGHT
+            y = height if self.direction < 0 else height - self.edges[-1] - _LOADING_HEIGHT
+            self.spinner.setFrame_(frame((self.width - 16) / 2, y + 6, 16, 16))
+            doc.addSubview_(self.spinner)
+            self.spinner.startAnimation_(None)
+        if first < last:
+            card(
+                doc,
+                0,
+                height - self.edges[last],
+                self.width,
+                self.edges[last] - self.edges[first],
+                glass=self.panel,
+            )
+        for index in range(first, last):
+            row = self.rows[index]
+            top, bottom = height - self.edges[index], height - self.edges[index + 1]
+            if isinstance(row, PageRow):
+                _draw_page(doc, row, bottom, index, self.actions, self.input, self.add_button)
+            else:
+                lines = _inbox_lines(row, self.fields, self.width)
+                _draw_inbox(doc, row, lines, self.fields, top, bottom, index, self.actions)
