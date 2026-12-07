@@ -5,7 +5,7 @@ from urllib.parse import unquote
 
 from src.application.notion_page_links import PageLinksError, page_url
 from src.application.settings.category_settings_codec import column_bindings_payload
-from src.application.settings.source_settings import SourceDraft, SourceSettingsError
+from src.application.settings.source_settings_contracts import SourceDraft, SourceSettingsError
 from src.domain.category_configuration import ColumnBinding
 from src.domain.models import SourceKind
 from src.domain.source_roles import ColumnRole, roles_payload

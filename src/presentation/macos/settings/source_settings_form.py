@@ -31,14 +31,12 @@ from src.application.settings.source_edit import (
     uses_saved_layout,
     validate_roles,
 )
-from src.application.settings.source_settings import (
-    CollectionDraft,
+from src.application.settings.source_settings_contracts import (
     SourceColumn,
     SourceDraft,
     SourceSchema,
     SourceSettingsClient,
     SourceSettingsError,
-    SourceSettingsState,
     SourceTable,
 )
 from src.domain.category_configuration import ColumnBinding
@@ -70,10 +68,9 @@ from src.presentation.macos.design_system.tokens import (
     PAGE_TOP,
 )
 from src.presentation.macos.settings.column_setup_sheet import ColumnSetupSheet
-from src.presentation.macos.settings.runtime_settings_controller import SettingsEditor
+from src.presentation.macos.settings.settings_editor import SourceEditor
 from src.presentation.macos.utils.layout import frame, place_label
 
-type SourceEditor = SettingsEditor[CollectionDraft, SourceSettingsState]
 # 연결 카드는 Notion 표·표 선택·이름·표 종류·카테고리 다섯 줄이다.
 HEADER_HEIGHT = card_height(5)
 # 연결한 표 목록 카드에서 한 줄의 높이다.

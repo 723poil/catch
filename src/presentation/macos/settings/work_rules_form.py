@@ -37,7 +37,7 @@ from src.presentation.macos.design_system.tokens import (
     FORM_ROW_GAP,
     PAGE_TOP,
 )
-from src.presentation.macos.settings.runtime_settings_controller import SettingsEditor
+from src.presentation.macos.settings.settings_editor import SettingsEditor
 from src.presentation.macos.utils.layout import frame, place_label
 
 type WorkRulesEditor = SettingsEditor[WorkRulesDocument, WorkRulesState]

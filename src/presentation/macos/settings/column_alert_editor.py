@@ -7,7 +7,7 @@ from weakref import proxy
 from AppKit import NSButton, NSLineBreakByTruncatingTail, NSView
 from Foundation import NSObject
 
-from src.application.settings.source_settings import SourceSettingsClient
+from src.application.settings.source_settings_contracts import SourceSettingsClient
 from src.domain.alerts.source_alerts import (
     COLLECTION_STATE,
     MAX_SOURCE_ALERT_RULES,

@@ -8,8 +8,8 @@ from AppKit import NSButton, NSComboBox, NSPopUpButton, NSScrollView, NSTextFiel
 from Foundation import NSObject
 
 from src.application.settings.category_column_types import accepts_column_type
-from src.application.settings.source_settings import SourceColumn, SourceSettingsError
 from src.application.settings.source_settings_codec import parse_classification_rules
+from src.application.settings.source_settings_contracts import SourceColumn, SourceSettingsError
 from src.domain.models import ClassificationCondition, ClassificationRule
 from src.presentation.macos.design_system.controls import button, label
 from src.presentation.macos.design_system.form_controls import (

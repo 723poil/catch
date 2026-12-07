@@ -85,8 +85,8 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
             or app._preferences_controller.busy
             or app._preferences_controller.dirty
             or app._dirty
-            or app.todos.future is not None
-            or app.panel_inbox.future is not None
+            or app.menu_panel.todos.future is not None
+            or app.menu_panel.panel_inbox.future is not None
             or (
                 app._settings_window is not None
                 and app._settings_window.watch_view is not None
@@ -99,7 +99,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
 
     def assert_on_screen() -> None:
         """최초 열기와 설정에서 돌아온 패널 모두 사용 가능한 화면 안에 있어야 한다."""
-        panel = app._panel._window
+        panel = app.menu_panel.window._window
         assert panel.isVisible() and panel.screen() is not None
         (x, y), (width, height) = panel.frame()
         (left, bottom), (sw, sh) = panel.screen().visibleFrame()
@@ -111,47 +111,50 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         assert app._status_item.button().image().isTemplate()
         app.open_main()
         settle()
-        window = app.panel_inbox
+        window = app.menu_panel.panel_inbox
         assert_on_screen()
         assert app._settings_window is None
-        assert window.root.window() == app._panel._window
+        assert window.root.window() == app.menu_panel.window._window
         assert (
-            window.root.frame()[0][1] + window.root.frame()[1][1] <= app.inbox_header.frame()[0][1]
+            window.root.frame()[0][1] + window.root.frame()[1][1]
+            <= app.menu_panel.inbox_header.frame()[0][1]
         )
         assert window.rows == (watch.row,)
-        panel_height = app._view.frame()[1][1]
+        panel_height = app.menu_panel.root.frame()[1][1]
         # 두 탭은 같은 크기를 사용하며 전환으로 알림의 읽음 상태를 바꾸지 않는다.
         # 패널 좌표에서 날짜와 탭의 시작점, 수집 주기의 오른쪽 여백을 확인한다.
-        (tab_left, _), _ = app.tabs.convertRect_toView_(app.tabs.bounds(), app._view)
-        (interval_left, _), (interval_width, _) = app._interval.convertRect_toView_(
-            app._interval.bounds(), app._view
+        (tab_left, _), _ = app.menu_panel.tabs.convertRect_toView_(
+            app.menu_panel.tabs.bounds(), app.menu_panel.root
         )
-        assert tab_left == app._date.frame()[0][0]
-        assert interval_left + interval_width == app._view.bounds()[1][0] - 32
-        original_frame = app._view.frame()
-        app.tabs.setSelectedSegment_(1)
+        (interval_left, _), (interval_width, _) = app.menu_panel.interval.convertRect_toView_(
+            app.menu_panel.interval.bounds(), app.menu_panel.root
+        )
+        assert tab_left == app.menu_panel.date_label.frame()[0][0]
+        assert interval_left + interval_width == app.menu_panel.root.bounds()[1][0] - 32
+        original_frame = app.menu_panel.root.frame()
+        app.menu_panel.tabs.setSelectedSegment_(1)
         app.show_active_tab()
         settle()
-        assert window.root.isHidden() and not app.todos.root.isHidden()
-        assert app.todos.root.frame() == window.root.frame()
-        assert app._view.frame() == original_frame
-        assert app._interval.isHidden() and app.read_all_button.isHidden()
-        app.tabs.setSelectedSegment_(0)
+        assert window.root.isHidden() and not app.menu_panel.todos.root.isHidden()
+        assert app.menu_panel.todos.root.frame() == window.root.frame()
+        assert app.menu_panel.root.frame() == original_frame
+        assert app.menu_panel.interval.isHidden() and app.menu_panel.read_all_button.isHidden()
+        app.menu_panel.tabs.setSelectedSegment_(0)
         app.show_active_tab()
         settle()
-        assert not window.root.isHidden() and app.todos.root.isHidden()
-        assert app._view.frame() == original_frame
-        assert window.root.frame()[1][1] == 200
+        assert not window.root.isHidden() and app.menu_panel.todos.root.isHidden()
+        assert app.menu_panel.root.frame() == original_frame
+        assert window.root.frame()[1][1] == 244
         for control in window.scroll.documentView().subviews():
             if isinstance(control, NSButton):
                 assert "보관" not in (control.accessibilityLabel() or "")
-        assert not app.read_all_button.isHidden()
-        app.read_all_button.performClick_(None)
+        assert not app.menu_panel.read_all_button.isHidden()
+        app.menu_panel.read_all_button.performClick_(None)
         settle()
-        assert watch.row.read and app.read_all_button.isHidden()
+        assert watch.row.read and app.menu_panel.read_all_button.isHidden()
         window.toggle_read(0)
         settle()
-        assert not watch.row.read and not app.read_all_button.isHidden()
+        assert not watch.row.read and not app.menu_panel.read_all_button.isHidden()
         from AppKit import NSTextField
 
         # 여러 속성의 문맥은 도움말을 열지 않고도 두 줄 이상으로 읽힌다.
@@ -182,16 +185,16 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
                 window.load()
                 settle()
                 assert window.rows == rows
-                assert window.root.frame()[1][1] == 200
-                assert app._view.frame()[1][1] == panel_height
+                assert window.root.frame()[1][1] == 244
+                assert app.menu_panel.root.frame()[1][1] == panel_height
                 if rows:
-                    assert window.scroll.documentView().frame()[1][1] > 200
+                    assert window.scroll.documentView().frame()[1][1] > 244
         window.load()
         settle()
         app.open_settings(page=SettingsPage.WATCH)
         settings = app._settings_window
         assert settings is not None and settings.watch_view is not None
-        assert not app._panel.is_visible()
+        assert not app.menu_panel.window.is_visible()
         # 근무 카드를 접어도 두 목록은 같은 공간을 쓰고 설정을 다시 열어 복구할 수 있다.
         settings._sidebar.select(SettingsPage.SCREEN)
         settings._show_work_card.performClick_(None)
@@ -200,20 +203,23 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         settings.close()
         app.open_main()
         settle()
-        assert app._body.isHidden()
-        collapsed = app._view.frame()
+        assert app.menu_panel.body.isHidden()
+        collapsed = app.menu_panel.root.frame()
         assert collapsed[1][0] == original_frame[1][0] and collapsed[1][1] < panel_height
-        app.tabs.setSelectedSegment_(1)
+        app.menu_panel.tabs.setSelectedSegment_(1)
         app.show_active_tab()
         settle()
-        assert app._view.frame() == collapsed and app.todos.root.frame() == window.root.frame()
-        app.tabs.setSelectedSegment_(0)
+        assert (
+            app.menu_panel.root.frame() == collapsed
+            and app.menu_panel.todos.root.frame() == window.root.frame()
+        )
+        app.menu_panel.tabs.setSelectedSegment_(0)
         app.show_active_tab()
         app.open_settings(page=SettingsPage.SCREEN)
         settings._show_work_card.performClick_(None)
         settle()
-        assert SQLitePreferences(db).read().show_work_card and not app._body.isHidden()
-        assert app._view.frame() == original_frame
+        assert SQLitePreferences(db).read().show_work_card and not app.menu_panel.body.isHidden()
+        assert app.menu_panel.root.frame() == original_frame
         settings._sidebar.select(SettingsPage.WATCH)
         pages = settings.watch_view
         settle()
@@ -261,55 +267,56 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         assert_on_screen()
         assert not settings._window.isVisible()
         assert window.tab == "inbox" and window.rows == (watch.row,)
-        assert app._arrival() == "09:00"
+        assert app.menu_panel.arrival_text() == "09:00"
         assert asyncio.run(service.read())["revision"] == 0
-        app.leave.selectItemAtIndex_(3)
-        app._set_arrival(9, 1)
+        app.menu_panel.leave.selectItemAtIndex_(3)
+        app.menu_panel.set_arrival(9, 1)
         app.mark_dirty()
-        assert app._departure.stringValue() == "14:01"
+        assert app.menu_panel.departure_label.stringValue() == "14:01"
         settle()
-        assert app._departure.stringValue() == "14:01"
-        assert app._arrival() == "09:01"
-        assert app.leave.indexOfSelectedItem() == 3
+        assert app.menu_panel.departure_label.stringValue() == "14:01"
+        assert app.menu_panel.arrival_text() == "09:01"
+        assert app.menu_panel.leave.indexOfSelectedItem() == 3
         record = asyncio.run(service.read())
         assert record["revision"] == 1
         assert record["attendanceTime"] == "09:01"
         # 첫 저장 응답이 나중에 도착해도 사용자의 다음 선택을 되돌리면 안 된다.
-        app._set_arrival(10, 0)
-        app.leave.selectItemAtIndex_(0)
+        app.menu_panel.set_arrival(10, 0)
+        app.menu_panel.leave.selectItemAtIndex_(0)
         app.mark_dirty()
         app._last_edit -= 1
         app.tick()
         assert app._controller.busy
-        app._set_arrival(8, 30)
-        app.leave.selectItemAtIndex_(3)
+        app.menu_panel.set_arrival(8, 30)
+        app.menu_panel.leave.selectItemAtIndex_(3)
         app.mark_dirty()
-        assert app._departure.stringValue() == "12:30"
+        assert app.menu_panel.departure_label.stringValue() == "12:30"
         settle()
         final = asyncio.run(service.read())
         assert final["attendanceTime"] == "08:30"
         assert final["leaveType"] == "pm_half"
         assert final["revision"] == 3
-        assert app._arrival() == "08:30"
-        assert app._departure.stringValue() == "12:30"
+        assert app.menu_panel.arrival_text() == "08:30"
+        assert app.menu_panel.departure_label.stringValue() == "12:30"
         # 자정 경계는 저장 전 미리보기와 저장 응답 뒤 모두 같은 이유를 보여 준다.
-        app._set_arrival(16, 0)
-        app.leave.selectItemAtIndex_(0)
+        app.menu_panel.set_arrival(16, 0)
+        app.menu_panel.leave.selectItemAtIndex_(0)
         app.mark_dirty()
-        assert app._departure.stringValue() == "11/17 00:00"
-        assert app._departure_warning.stringValue() == "익일 확정 불가, 알림 없음"
+        assert app.menu_panel.departure_label.stringValue() == "11/17 00:00"
+        assert app.menu_panel.departure_warning.stringValue() == "익일 확정 불가, 알림 없음"
         assert (
-            app._departure_warning.fittingSize().width <= app._departure_warning.frame().size.width
+            app.menu_panel.departure_warning.fittingSize().width
+            <= app.menu_panel.departure_warning.frame().size.width
         )
         settle()
-        assert app._departure_warning.stringValue() == "익일 확정 불가, 알림 없음"
+        assert app.menu_panel.departure_warning.stringValue() == "익일 확정 불가, 알림 없음"
         assert asyncio.run(service.read())["calculationState"] == "overnight"
-        app._set_arrival(15, 59)
+        app.menu_panel.set_arrival(15, 59)
         app.mark_dirty()
-        assert app._departure_warning.stringValue() == ""
+        assert app.menu_panel.departure_warning.stringValue() == ""
         settle()
         app._notification_status = lambda: "알림 연결 확인 필요"
         app.tick()
-        assert app._work_message.stringValue() == "알림 연결 확인 필요"
+        assert app.menu_panel.work_message.stringValue() == "알림 연결 확인 필요"
     finally:
         app.close()

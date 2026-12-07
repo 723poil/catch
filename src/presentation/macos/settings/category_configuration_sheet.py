@@ -30,7 +30,10 @@ from src.application.settings.category_settings_codec import (
     category_configuration_payload,
     parse_category_configuration,
 )
-from src.application.settings.source_settings import SourceSettingsClient, SourceSettingsError
+from src.application.settings.source_settings_contracts import (
+    SourceSettingsClient,
+    SourceSettingsError,
+)
 from src.domain.alerts.source_alerts import COLLECTION_STATE, SourceAlertRule
 from src.domain.category_configuration import (
     CATEGORY_COLUMN_TYPES,
@@ -45,7 +48,7 @@ from src.presentation.macos.design_system.controls import button, label
 from src.presentation.macos.design_system.form_controls import field, popup, scroll, set_entries
 from src.presentation.macos.settings.alert_source_scope_editor import AlertSource
 from src.presentation.macos.settings.column_alert_editor import ColumnAlertEditor
-from src.presentation.macos.settings.column_setup_sheet import TYPE_LABELS
+from src.presentation.macos.settings.column_labels import TYPE_LABELS
 from src.presentation.macos.settings.main_list_editor import MainListEditor
 from src.presentation.macos.utils.layout import frame
 

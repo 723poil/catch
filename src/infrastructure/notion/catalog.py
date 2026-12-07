@@ -8,13 +8,13 @@ from urllib.parse import quote
 import httpx
 
 from src.application.credentials import CredentialError, CredentialSecret
-from src.application.settings.source_settings import (
+from src.application.settings.source_settings import notion_reference
+from src.application.settings.source_settings_contracts import (
     MAX_SOURCE_TABLES,
     SourceColumn,
     SourceSchema,
     SourceSettingsError,
     SourceTable,
-    notion_reference,
 )
 from src.infrastructure.notion.errors import SourceError
 from src.infrastructure.notion.read_api import NotionReadApi

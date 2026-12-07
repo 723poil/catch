@@ -17,20 +17,13 @@ from AppKit import (
 from Foundation import NSObject
 
 from src.application.settings.category_column_types import accepts_column_type
-from src.application.settings.source_settings import SourceColumn, SourceSettingsError
+from src.application.settings.source_settings_contracts import SourceColumn, SourceSettingsError
 from src.domain.category_configuration import CategoryColumn, ColumnBinding
 from src.presentation.macos.design_system.controls import button, label
 from src.presentation.macos.design_system.form_controls import popup, scroll
+from src.presentation.macos.settings.column_labels import TYPE_LABELS
 from src.presentation.macos.settings.source_classification_editor import SourceClassificationEditor
 from src.presentation.macos.utils.layout import frame
-
-TYPE_LABELS = {
-    "text": "텍스트",
-    "number": "숫자",
-    "date": "날짜",
-    "time": "시간",
-    "boolean": "참/거짓",
-}
 
 
 class ColumnSheetActions(NSObject):

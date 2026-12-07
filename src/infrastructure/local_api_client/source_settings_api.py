@@ -6,12 +6,14 @@ import httpx
 
 from src.application.errors import SettingsInputRejected
 from src.application.settings.category_settings_codec import parse_categories
-from src.application.settings.source_settings import (
+from src.application.settings.source_settings_contracts import (
     CollectionDraft,
     SourceSchema,
     SourceSettingsError,
     SourceSettingsState,
     SourceTable,
+)
+from src.application.settings.source_settings_payloads import (
     draft_payload,
     parse_active_display,
     parse_schemas,

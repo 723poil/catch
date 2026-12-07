@@ -25,8 +25,8 @@ from src.application.settings.category_settings_codec import (
     category_documents,
     parse_categories,
 )
-from src.application.settings.source_settings import CategoryDraft, SourceSettingsClient
 from src.application.settings.source_settings_codec import parse_source
+from src.application.settings.source_settings_contracts import CategoryDraft, SourceSettingsClient
 from src.domain.category_configuration import CategoryConfiguration
 from src.domain.event_classification import EVENT_CLASSIFICATION
 from src.domain.source_display import SourceCategory
@@ -49,7 +49,7 @@ from src.presentation.macos.design_system.tokens import (
 from src.presentation.macos.settings.alert_source_scope_editor import AlertSource
 from src.presentation.macos.settings.category_configuration_sheet import CategoryConfigurationSheet
 from src.presentation.macos.settings.preferences_controller import PreferencesController
-from src.presentation.macos.settings.source_settings_form import SourceEditor
+from src.presentation.macos.settings.settings_editor import SourceEditor
 from src.presentation.macos.utils.layout import frame, place_label
 
 # 추가·삭제 아이콘 버튼은 근무 규칙의 휴게 줄과 같은 26pt 정사각형이다.

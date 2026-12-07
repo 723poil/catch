@@ -12,6 +12,8 @@
 
 ## 결정
 
+소스 편집값과 포트는 `application/settings/source_settings_contracts.py`, HTTP 요청·응답 변환은 `source_settings_payloads.py`, 검증과 저장 흐름은 `source_settings.py`에서 관리한다. HTTP 처리기와 로컬 API 클라이언트가 같은 변환 함수를 사용한다.
+
 비밀값과 형식 검증, 버전이 있는 저장 레코드, 저장소 포트와 공개 오류 분류는 `src/application/credentials.py`에서 공유한다. Notion의 환경값 복귀, Slack 앱 토큰의 형식, MCP 토큰 발급은 각 유스케이스에서 결정한다.
 
 Notion과 Slack 관리 API는 공통 자격 정보 오류를 `src/presentation/http/credential_errors_http.py`에서 HTTP 상태로 변환하고 공개 오류 코드를 유지한다. 토큰이 없거나 거부되면 422, 버전이 충돌하면 409, 키체인 오류나 일시 장애가 발생하면 503을 반환한다. Slack 테스트 발송 오류는 발송 전용 코드와 503을 유지한다.

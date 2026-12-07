@@ -12,6 +12,8 @@
 
 설정 카드의 제목, 입력 행 이름과 구분선은 `src/presentation/macos/design_system/cards.py`에서 관리한다. 간격과 크기는 같은 패키지의 `tokens.py`, 입력 컨트롤은 `form_controls.py`, 설정과 근무 기록이 함께 쓰는 상태 배지는 `status_badge.py`에 둔다. 화면별 문구, 데이터 매핑, 이벤트 처리는 화면이 담당한다. 알림함과 연결 목록의 행 측정 및 배치는 `src/presentation/macos/settings/watch_rows.py`가 맡고, 조회와 사용자 조작은 `watch_settings_view.py`에서 처리한다.
 
+메뉴바 패널의 컨트롤 생성과 배치는 `menu_panel_view.py`에서 담당한다. `menubar.py`는 타이머, 조회·저장, 창 전환과 종료를 조정한다. 소스와 카테고리 설정 화면은 `settings_editor.py`의 편집 계약과 `column_labels.py`의 칼럼 표시명을 공유한다.
+
 ## 맥락
 
 사용자는 메뉴바에서 출퇴근을 기록하고 수집 상태와 업무를 확인한다. 화면에 표시할 항목과 알림을 받을 채널은 설정에서 따로 고른다.

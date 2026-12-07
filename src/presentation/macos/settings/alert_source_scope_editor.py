@@ -10,7 +10,7 @@ from AppKit import NSButton, NSView
 from Foundation import NSObject, NSRunLoop, NSRunLoopCommonModes, NSTimer
 
 from src.application.settings.category_column_types import LEGACY_CATEGORY_TYPES
-from src.application.settings.source_settings import (
+from src.application.settings.source_settings_contracts import (
     SourceSchema,
     SourceSettingsClient,
     SourceSettingsError,

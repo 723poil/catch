@@ -8,10 +8,12 @@ from fastapi import APIRouter, HTTPException, Request
 
 from src.application.errors import SnapshotError
 from src.application.settings.category_settings_codec import category_documents
-from src.application.settings.source_settings import (
+from src.application.settings.source_settings_contracts import (
     SourceSettingsClient,
     SourceSettingsError,
     SourceSettingsState,
+)
+from src.application.settings.source_settings_payloads import (
     display_payload,
     draft_payload,
     parse_collection_draft,

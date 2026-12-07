@@ -18,7 +18,10 @@ from AppKit import (
 from Foundation import NSObject
 
 from src.application.errors import COLLECTION_FAILURE_CODES
-from src.application.settings.source_settings import SourceSettingsClient, SourceSettingsError
+from src.application.settings.source_settings_contracts import (
+    SourceSettingsClient,
+    SourceSettingsError,
+)
 from src.domain.alerts.source_alerts import (
     COLLECTION_STATE,
     UNBOUND_COLUMN,

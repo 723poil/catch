@@ -11,37 +11,17 @@ from pathlib import Path
 from AppKit import (
     NSApplication,
     NSApplicationActivationPolicyRegular,
-    NSBezelStyleRounded,
-    NSBezierPath,
     NSColor,
-    NSControlSizeRegular,
-    NSDatePicker,
-    NSDatePickerElementFlagHourMinute,
-    NSDatePickerStyleTextField,
     NSFont,
-    NSFontAttributeName,
-    NSFontWeightMedium,
-    NSFontWeightSemibold,
-    NSForegroundColorAttributeName,
     NSImage,
     NSMenu,
     NSMenuItem,
-    NSPopUpButton,
-    NSRectFill,
-    NSScreen,
-    NSSegmentedControl,
     NSStatusBar,
-    NSTextAlignmentRight,
     NSVariableStatusItemLength,
-    NSView,
 )
 from Foundation import (
-    NSDate,
-    NSLocale,
     NSObject,
-    NSString,
     NSTimer,
-    NSTimeZone,
 )
 
 from src.application.ai_skills import SkillInstaller
@@ -62,7 +42,7 @@ from src.application.settings.work_rules_settings import WorkRulesClient
 from src.application.slack_settings import SlackSettingsClient
 from src.application.todos import TodoList
 from src.application.work_records import WorkRecordsClient
-from src.application.workday import LEAVE_LABELS, SELECTABLE_LEAVES
+from src.application.workday import SELECTABLE_LEAVES
 from src.domain.daily_work import (
     OVERNIGHT_DEPARTURE_REASON,
     DepartureResult,
@@ -72,11 +52,8 @@ from src.domain.daily_work import (
 )
 from src.domain.preferences import DepartureDisplay, Preferences
 from src.domain.work_dates import SEOUL
-from src.presentation.macos.design_system.cards import card, glass_container
-from src.presentation.macos.design_system.controls import button, label, symbol
-from src.presentation.macos.design_system.tokens import ENTRY_TITLE_X
 from src.presentation.macos.desktop_controller import DesktopController
-from src.presentation.macos.glass_panel import GlassPanel
+from src.presentation.macos.menu_panel_view import INTERVAL_MINUTES, MenuPanelView
 from src.presentation.macos.settings.mcp_settings_controller import McpSettingsController
 from src.presentation.macos.settings.notification_identity_controller import (
     NotificationIdentityController,
@@ -87,25 +64,16 @@ from src.presentation.macos.settings.notion_credentials_controller import (
 from src.presentation.macos.settings.preferences_controller import PreferencesController
 from src.presentation.macos.settings.preferences_sidebar import SettingsPage
 from src.presentation.macos.settings.preferences_window import PreferencesWindow
-from src.presentation.macos.settings.runtime_settings_controller import (
-    RuntimeSettingsController,
-    SettingsEditor,
-)
+from src.presentation.macos.settings.runtime_settings_controller import RuntimeSettingsController
+from src.presentation.macos.settings.settings_editor import SettingsEditor
 from src.presentation.macos.settings.slack_settings_controller import SlackSettingsController
-from src.presentation.macos.settings.watch_settings_view import WatchSettingsView
 from src.presentation.macos.settings.work_rules_form import WorkRulesEditor
-from src.presentation.macos.todo_panel import TodoPanel
 from src.presentation.macos.update_button import UpdateChecks
-from src.presentation.macos.utils.layout import frame, place_label
+from src.presentation.macos.utils.layout import place_label
 from src.presentation.macos.work_records_controller import WorkRecordsController
 from src.presentation.macos.work_records_window import WorkRecordsWindow
 
 type Preview = Callable[[DayUpdate, WorkRules | None], DepartureResult]
-POPOVER_WIDTH = 480
-PANEL_CHROME_HEIGHT = 212.0
-INBOX_HEIGHT = 244.0
-INBOX_FOOTER_HEIGHT = 42.0
-INTERVAL_MINUTES = (1, 5, 10, 15, 30, 60)
 
 
 def local_day() -> str:
@@ -130,38 +98,6 @@ def clock_label(value: datetime | None) -> str:
     return value.astimezone(SEOUL).strftime("%H:%M") if value else "—"
 
 
-class MenuPanelTabs(NSSegmentedControl):
-    """기본 탭 선택과 키보드 동작을 유지하며 하나의 외곽선 안에 두 탭을 그린다."""
-
-    def drawRect_(self, dirty: tuple[tuple[float, float], tuple[float, float]]) -> None:
-        """선택 면은 중앙에서 직선으로 만나고 양 끝만 공통 모양으로 자른다."""
-        (_, _), (width, height) = self.bounds()
-        segment = width / 2
-        outer = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
-            frame(0, 1, width, height - 2), 5, 5
-        )
-        outer.addClip()
-        NSColor.labelColor().colorWithAlphaComponent_(0.09).setFill()
-        outer.fill()
-        selected = self.selectedSegment()
-        NSColor.controlAccentColor().setFill()
-        NSRectFill(frame(selected * segment, 1, segment, height - 2))
-        for index in range(2):
-            title = NSString.stringWithString_(self.labelForSegment_(index))
-            attributes: dict[str, object] = {
-                NSFontAttributeName: NSFont.systemFontOfSize_weight_(13, NSFontWeightSemibold),
-                NSForegroundColorAttributeName: (
-                    NSColor.selectedMenuItemTextColor()
-                    if index == selected
-                    else NSColor.labelColor()
-                ),
-            }
-            w, h = title.sizeWithAttributes_(attributes)
-            title.drawAtPoint_withAttributes_(
-                (index * segment + (segment - w) / 2, (height - h) / 2), attributes
-            )
-
-
 class Callbacks(NSObject):
     """Cocoa 선택자와 Python 화면 로직을 연결한다."""
 
@@ -182,7 +118,7 @@ class Callbacks(NSObject):
 
     def readAll_(self, sender: object) -> None:
         """알림함의 읽지 않은 항목을 모두 읽음 처리한다."""
-        self.owner.panel_inbox.mark_all_read()
+        self.owner.menu_panel.panel_inbox.mark_all_read()
 
     def applicationShouldTerminate_(self, app: NSApplication) -> int:
         """Dock과 단축키의 종료 요청에도 미완료 입력을 보호한다."""
@@ -212,7 +148,7 @@ class Callbacks(NSObject):
     def changed_(self, sender: object) -> None:
         """선택 변경은 즉시 계산하고 잠시 뒤 자동 저장한다."""
         self.owner.mark_dirty()
-        self.owner._place_departure_title()
+        self.owner.menu_panel.place_departure_title()
 
     def settings_(self, sender: object) -> None:
         """독립된 설정 창을 연다."""
@@ -343,7 +279,6 @@ class MenuBarApp:
         self._countdown_minute = 0
         self._base: DayUpdate | None = None
         self._next_refresh = time.monotonic() + 15
-        self._maximum_height = 660.0
         self._status_item = NSStatusBar.systemStatusBar().statusItemWithLength_(
             NSVariableStatusItemLength
         )
@@ -360,276 +295,72 @@ class MenuBarApp:
         self._set_status_description("연결 중")
         status_button.setTarget_(self._callbacks)
         status_button.setAction_("toggle:")
-        self._view = NSView.alloc().initWithFrame_(frame(0, 0, POPOVER_WIDTH, 660))
-        self._glass = glass_container(self._view, POPOVER_WIDTH, 660)
-        self._panel = GlassPanel(self._glass, POPOVER_WIDTH, 660)
-        self._build(todos)
+        self.menu_panel = MenuPanelView(
+            self._callbacks,
+            todos,
+            watch_client,
+            open_url,
+            date.fromisoformat(self._display_day),
+            records_enabled=self._records_controller is not None,
+        )
+        self.menu_panel.layout(
+            self._status_item.button(), show_work_card=self._preferences.show_work_card
+        )
         self._timer: NSTimer | None = None
         self.refresh()
 
-    def _build(self, todos: TodoList) -> None:
-        """알림함과 설정 버튼 아래에 오늘의 근무 입력을 배치한다."""
-        view = self._view
-        self._date = label(view, "오늘", 22, 615, POPOVER_WIDTH - 202, size=14)
-        # 날짜는 패널의 기준 정보일 뿐이라 아래 카드 제목과 비슷한 무게로 둔다.
-        self._date.setFont_(NSFont.systemFontOfSize_weight_(14, NSFontWeightMedium))
-        self._refresh_button = button(
-            view, "", POPOVER_WIDTH - 74, 614, 26, self._callbacks, "refresh:", bordered=False
-        )
-        self._refresh_button.setImage_(
-            NSImage.imageWithSystemSymbolName_accessibilityDescription_(
-                "arrow.clockwise", "새로고침"
-            )
-        )
-        self._refresh_button.setToolTip_("화면 새로고침")
-        settings_button = button(
-            view, "", POPOVER_WIDTH - 106, 614, 26, self._callbacks, "settings:", bordered=False
-        )
-        settings_button.setImage_(
-            NSImage.imageWithSystemSymbolName_accessibilityDescription_("gearshape", "설정")
-        )
-        settings_button.setToolTip_("화면 구성 및 알림 설정")
-        close = button(
-            view, "", POPOVER_WIDTH - 42, 614, 26, self._callbacks, "quit:", bordered=False
-        )
-        close.setImage_(
-            NSImage.imageWithSystemSymbolName_accessibilityDescription_("power", "메뉴바 종료")
-        )
-        self._header_frames = [(control, control.frame()) for control in view.subviews()]
-        self._body = NSView.alloc().initWithFrame_(frame(0, 0, POPOVER_WIDTH, 126))
-        view.addSubview_(self._body)
-        view = self._body
-        card(view, 16, 443, POPOVER_WIDTH - 32, 112, glass=True)
-        symbol(view, "clock", 30, 525)
-        label(view, "근무", ENTRY_TITLE_X, 525, 140, size=13, bold=True)
-        self._records_button = button(
-            view, "기록 ↗", POPOVER_WIDTH - 92, 520, 66, self._callbacks, "records:", bordered=False
-        )
-        self._records_button.setEnabled_(self._records_controller is not None)
-        # 저장 실패·휴무처럼 사용자가 알아야 하는 상태만 제목 옆에 표시한다.
-        self._work_message = label(view, "", 96, 525, POPOVER_WIDTH - 196, size=11, secondary=True)
-        # 카드의 주인공은 퇴근 시각이다. 제목은 실제 글자 폭 바로 뒤에 붙여 한 덩어리로 읽힌다.
-        self._departure = label(view, "--:--", 30, 482, 220, size=30, bold=True)
-        self._departure.setTextColor_(NSColor.tertiaryLabelColor())
-        self._departure_title = label(view, "퇴근 예정", 120, 487, 80, size=12, secondary=True)
-        self._departure_warning = label(
-            view, "", POPOVER_WIDTH - 222, 488, 180, size=10, secondary=True
-        )
-        self._departure_warning.setAlignment_(NSTextAlignmentRight)
-        # 큰 시각과 제목을 누르면 퇴근 시각과 남은 시간 표시를 바꾼다. 투명 버튼을 위에 둔다.
-        self._departure_toggle = button(
-            view, "", 30, 482, 220, self._callbacks, "toggleDeparture:", bordered=False
-        )
-        self._departure_toggle.setTransparent_(True)
-        self._departure_toggle.setToolTip_("눌러서 퇴근 시각과 남은 시간을 바꿉니다")
-        self._departure_toggle.setAccessibilityLabel_("퇴근 표시 바꾸기")
-        # 입력은 테두리 없는 한 줄 문장으로 두고 누른 부분만 편집 상태가 된다.
-        label(view, "출근", 30, 455, 30, size=13, secondary=True)
-        self.arrival = self._time_picker(60, 453, 50, view)
-        self._set_arrival(9, 0)
-        self.leave = self._selector(
-            120,
-            451,
-            140,
-            [
-                # 휴가가 없는 날을 '출근'으로 쓰면 앞의 출근 시각과 겹쳐 읽혀 이 화면에서만 바꿔 부른다.
-                "일반 근무" if leave == LeaveType.NONE else LEAVE_LABELS[leave]
-                for leave in SELECTABLE_LEAVES
-            ],
-            parent=view,
-        )
-        self.leave.setBordered_(False)
-        # 연차인 날은 근무 카드로 출근을 기록하지 않으므로 고를 수 없게 숨긴다. 기록 창에서 연차로
-        # 정한 날도 같은 이름으로 보여야 해서 항목을 지우지 않고 숨겨 목록 위치를 유지한다.
-        self.leave.itemAtIndex_(SELECTABLE_LEAVES.index(LeaveType.FULL)).setHidden_(True)
-        for control in view.subviews():
-            (x, y), size = control.frame()
-            control.setFrame_(frame(x, y - 433, *size))
-        # 상단 근무 입력을 고정하고 알림 목록만 별도로 스크롤한다.
-        # 탭은 날짜와 왼쪽 기준선을 공유하고 수집 주기는 기존 오른쪽 여백을 유지한다.
-        header_left = self._date.frame()[0][0]
-        self.inbox_header = NSView.alloc().initWithFrame_(
-            frame(header_left, 0, POPOVER_WIDTH - header_left - 32, 30)
-        )
-        self._view.addSubview_(self.inbox_header)
-        self.tabs = MenuPanelTabs.alloc().initWithFrame_(frame(0, 2, 120, 26))
-        self.tabs.setSegmentCount_(2)
-        for index, title in enumerate(("알림함", "할 일")):
-            self.tabs.setLabel_forSegment_(title, index)
-            self.tabs.setWidth_forSegment_(60, index)
-        self.tabs.setSelectedSegment_(0)
-        self.tabs.setTarget_(self._callbacks)
-        self.tabs.setAction_("panelTab:")
-        self.tabs.setToolTip_("메뉴바 목록 전환")
-        self.inbox_header.addSubview_(self.tabs)
-        self.read_all_button = button(
-            self.inbox_header, "모두 읽음", 0, 3, 80, self._callbacks, "readAll:", bordered=False
-        )
-        self.read_all_button.setFont_(NSFont.systemFontOfSize_(12))
-        width = math.ceil(self.read_all_button.fittingSize()[0])
-        self.read_all_button.setFrame_(frame(130, 3, width, 25))
-        self.read_all_button.setContentTintColor_(NSColor.secondaryLabelColor())
-        self.read_all_button.setRefusesFirstResponder_(False)
-        self.read_all_button.setAccessibilityLabel_("알림함의 모든 알림을 읽음으로 표시")
-        self.read_all_button.setHidden_(True)
-        # 선택기는 헤더 오른쪽에 붙이고 레이블은 선택값의 글자 높이에 맞춘다.
-        selector_width = 92
-        selector_x = self.inbox_header.frame()[1][0] - selector_width
-        progress_x = 130 + width + 4
-        self.inbox_progress = label(
-            self.inbox_header,
-            "",
-            progress_x,
-            8,
-            selector_x - 65 - progress_x,
-            size=11,
-            secondary=True,
-        )
-        self._interval_label = label(
-            self.inbox_header, "수집 주기", selector_x - 65, 8, 60, size=12
-        )
-        self._interval_label.setAlignment_(NSTextAlignmentRight)
-        self._interval = self._selector(
-            selector_x,
-            0,
-            selector_width,
-            [f"{minutes}분" for minutes in INTERVAL_MINUTES],
-            parent=self.inbox_header,
-        )
-        self._interval.setAction_("interval:")
-        self._interval.setAccessibilityLabel_("알림 수집 주기")
-        self._interval.setHidden_(True)
-        self._interval_label.setHidden_(True)
-        self.panel_inbox = WatchSettingsView(
-            self._view,
-            INBOX_HEIGHT - INBOX_FOOTER_HEIGHT,
-            self._watch_client,
-            self._open_url,
-            panel=True,
-            progress_label=self.inbox_progress,
-        )
-        self.todos = TodoPanel(
-            self._view, todos, self.panel_inbox.width, date.fromisoformat(self._display_day)
-        )
-        self._panel_height = 0.0
-        self._layout_panel()
-        self.arrival.setEnabled_(False)
-        self.leave.setEnabled_(False)
-
     def show_active_tab(self) -> None:
         """같은 본문 영역에서 선택한 목록만 표시하고 새로 읽는다."""
-        todo = self.tabs.selectedSegment() == 1
-        self.todos.root.setHidden_(not todo)
-        self.panel_inbox.root.setHidden_(todo)
-        self.inbox_progress.setHidden_(todo)
+        todo = self.menu_panel.tabs.selectedSegment() == 1
+        self.menu_panel.todos.root.setHidden_(not todo)
+        self.menu_panel.panel_inbox.root.setHidden_(todo)
+        self.menu_panel.inbox_progress.setHidden_(todo)
         if todo:
-            self.todos.load()
+            self.menu_panel.todos.load()
         else:
-            self.panel_inbox.show("inbox")
+            self.menu_panel.panel_inbox.show("inbox")
         self._update_interval()
         self._update_read_all()
 
     def change_interval(self) -> None:
         """사용자가 선택한 기본 항목만 저장하고 목록 조회와 직렬화한다."""
-        index = self._interval.indexOfSelectedItem()
+        index = self.menu_panel.interval.indexOfSelectedItem()
         if 0 <= index < len(INTERVAL_MINUTES):
             seconds = INTERVAL_MINUTES[index] * 60
-            self.panel_inbox.load(lambda: self._watch_client.set_interval(seconds))
+            self.menu_panel.panel_inbox.load(lambda: self._watch_client.set_interval(seconds))
 
     def _update_interval(self) -> None:
         """알림 등록 페이지가 있을 때만 저장된 주기를 표시한다."""
-        seconds = self.panel_inbox.interval_seconds if self.tabs.selectedSegment() == 0 else None
-        self._interval.setHidden_(seconds is None)
-        self._interval_label.setHidden_(seconds is None)
+        seconds = (
+            self.menu_panel.panel_inbox.interval_seconds
+            if self.menu_panel.tabs.selectedSegment() == 0
+            else None
+        )
+        self.menu_panel.interval.setHidden_(seconds is None)
+        self.menu_panel.interval_label.setHidden_(seconds is None)
         if seconds is None:
             return
-        self._interval.setEnabled_(self.panel_inbox.future is None)
+        self.menu_panel.interval.setEnabled_(self.menu_panel.panel_inbox.future is None)
         # 환경이나 기존 설정에 저장된 사용자 지정 간격도 정확하게 표시한다.
         title = f"{seconds}초" if seconds % 60 else f"{seconds // 60}분"
-        if self._interval.titleOfSelectedItem() == title:
+        if self.menu_panel.interval.titleOfSelectedItem() == title:
             return
         titles = [f"{minutes}분" for minutes in INTERVAL_MINUTES]
         if title not in titles:
             titles.append(title)
-        self._interval.removeAllItems()
-        self._interval.addItemsWithTitles_(titles)
-        self._interval.selectItemAtIndex_(titles.index(title))
+        self.menu_panel.interval.removeAllItems()
+        self.menu_panel.interval.addItemsWithTitles_(titles)
+        self.menu_panel.interval.selectItemAtIndex_(titles.index(title))
 
     def _update_read_all(self) -> None:
         """현재 알림함 페이지에 읽지 않은 알림이 있을 때만 조작을 표시한다."""
-        unread = any(isinstance(row, InboxRow) and not row.read for row in self.panel_inbox.rows)
-        self.read_all_button.setHidden_(not unread or self.tabs.selectedSegment() == 1)
-        self.read_all_button.setEnabled_(self.panel_inbox.future is None)
-
-    def _layout_panel(self) -> None:
-        """근무 카드와 알림함을 고정 높이로 배치한다."""
-        anchor = self._status_item.button().window()
-        monitor = anchor.screen() if anchor is not None else NSScreen.mainScreen()
-        # 카드가 비운 공간만큼 패널을 줄여 알림함 높이를 유지한다.
-        hidden_height = 0 if self._preferences.show_work_card else 126
-        chrome_height = PANEL_CHROME_HEIGHT - hidden_height
-        target_height = chrome_height + INBOX_HEIGHT
-        # 알림 개수와 읽음 변경은 패널 크기를 바꾸지 않고 작은 화면에서만 줄인다.
-        height = min(target_height, monitor.visibleFrame()[1][1] - 22) if monitor else target_height
-        hidden = not self._preferences.show_work_card
-        if height == self._panel_height and self._body.isHidden() == hidden:
-            self.panel_inbox.resize_panel(height - chrome_height)
-            return
-        self.todos.resize(height - chrome_height)
-        self._body.setHidden_(hidden)
-        self._panel_height = height
-        self._panel.resize(POPOVER_WIDTH, height)
-        self._view.setFrameSize_((POPOVER_WIDTH, height))
-        for control, original in self._header_frames:
-            (x, y), size = original
-            control.setFrame_(frame(x, y + height - 651, *size))
-        self._body.setFrame_(frame(0, height - 169, POPOVER_WIDTH, 126))
-        (left, _), size = self.inbox_header.frame()
-        self.inbox_header.setFrame_(frame(left, height - 197 + hidden_height, *size))
-        self.panel_inbox.resize_panel(height - chrome_height)
-
-    def _selector(
-        self, x: float, y: float, width: float, titles: list[str], *, parent: NSView | None = None
-    ) -> NSPopUpButton:
-        """근무 형태와 수집 주기는 기본 macOS 선택 컨트롤을 사용한다."""
-        view = NSPopUpButton.alloc().initWithFrame_pullsDown_(frame(x, y, width, 30), False)
-        view.addItemsWithTitles_(titles)
-        view.setFont_(NSFont.systemFontOfSize_(13))
-        view.setControlSize_(NSControlSizeRegular)
-        view.setBezelStyle_(NSBezelStyleRounded)
-        view.setTarget_(self._callbacks)
-        view.setAction_("changed:")
-        (parent if parent is not None else self._view).addSubview_(view)
-        return view
-
-    def _time_picker(self, x: float, y: float, width: float, parent: NSView) -> NSDatePicker:
-        """출근 시각은 글자처럼 보이다가 누르면 시·분을 키보드와 방향키로 고치는 기본 입력이다."""
-        view = NSDatePicker.alloc().initWithFrame_(frame(x, y, width, 22))
-        view.setDatePickerStyle_(NSDatePickerStyleTextField)
-        view.setDatePickerElements_(NSDatePickerElementFlagHourMinute)
-        view.setBezeled_(False)
-        view.setBordered_(False)
-        view.setDrawsBackground_(False)
-        # 퇴근 예정과 같은 24시간 표기를 쓰고 기기 시간대와 무관하게 서울 시각으로 읽는다.
-        view.setLocale_(NSLocale.localeWithLocaleIdentifier_("en_GB"))
-        view.setTimeZone_(NSTimeZone.timeZoneWithName_(SEOUL.key))
-        # 숫자 폭이 같은 글꼴로 시각을 바꿔도 뒤의 근무 형태가 흔들리지 않는다.
-        view.setFont_(NSFont.monospacedDigitSystemFontOfSize_weight_(13, NSFontWeightSemibold))
-        view.setControlSize_(NSControlSizeRegular)
-        view.setTarget_(self._callbacks)
-        view.setAction_("changed:")
-        parent.addSubview_(view)
-        return view
-
-    def _set_arrival(self, hour: int, minute: int) -> None:
-        """시·분만 쓰는 입력이므로 날짜는 고정 기준일로 채운다."""
-        moment = datetime(2001, 1, 1, hour, minute, tzinfo=SEOUL)
-        self.arrival.setDateValue_(NSDate.dateWithTimeIntervalSince1970_(moment.timestamp()))
-
-    def _arrival(self) -> str:
-        """입력의 서울 시각을 저장 형식의 시:분으로 읽는다."""
-        seconds = self.arrival.dateValue().timeIntervalSince1970()
-        return datetime.fromtimestamp(seconds, SEOUL).strftime("%H:%M")
+        unread = any(
+            isinstance(row, InboxRow) and not row.read for row in self.menu_panel.panel_inbox.rows
+        )
+        self.menu_panel.read_all_button.setHidden_(
+            not unread or self.menu_panel.tabs.selectedSegment() == 1
+        )
+        self.menu_panel.read_all_button.setEnabled_(self.menu_panel.panel_inbox.future is None)
 
     def run(self) -> None:
         """가벼운 메인 타이머로 자동 저장 결과만 반영한다."""
@@ -645,16 +376,16 @@ class MenuBarApp:
 
     def toggle(self) -> None:
         """한 화면 팝오버를 같은 위치에서 열고 닫는다."""
-        if self._panel.is_visible():
-            self._panel.hide()
+        if self.menu_panel.window.is_visible():
+            self.menu_panel.window.hide()
         else:
             self.show_panel()
 
     def show_panel(self) -> None:
         """반복 열기 요청에서도 이미 열린 패널을 유지한다."""
-        if not self._panel.is_visible():
-            self._panel.show(self._status_item.button())
-            if self._panel.is_visible():
+        if not self.menu_panel.window.is_visible():
+            self.menu_panel.window.show(self._status_item.button())
+            if self.menu_panel.window.is_visible():
                 self.show_active_tab()
             self._next_refresh = 0
 
@@ -662,10 +393,12 @@ class MenuBarApp:
         """처음 읽은 날짜·버전과 현재 선택값을 결합한다."""
         if self._base is None:
             return None
-        selected = self.leave.indexOfSelectedItem()
+        selected = self.menu_panel.leave.indexOfSelectedItem()
         if not 0 <= selected < len(SELECTABLE_LEAVES):
             return None
-        return replace(self._base, attendance=self._arrival(), leave=SELECTABLE_LEAVES[selected])
+        return replace(
+            self._base, attendance=self.menu_panel.arrival_text(), leave=SELECTABLE_LEAVES[selected]
+        )
 
     def _forecast(self) -> None:
         """선택 즉시 예상시간을 표시하고 저장 결과를 기다리지 않는다."""
@@ -697,12 +430,14 @@ class MenuBarApp:
         if remaining is not None:
             departure, title = remaining, "퇴근까지"
         self._countdown_minute = int(time.time() // 60)
-        self._departure_title.setStringValue_(title)
-        self._departure.setFont_(NSFont.boldSystemFontOfSize_(18 if "/" in departure else 30))
-        (x, y), (width, height) = self._departure.frame()
-        place_label(self._departure, x, y + height / 2 - 18.5, width, 37)
-        self._departure.setStringValue_(departure)
-        self._place_departure_title()
+        self.menu_panel.departure_title.setStringValue_(title)
+        self.menu_panel.departure_label.setFont_(
+            NSFont.boldSystemFontOfSize_(18 if "/" in departure else 30)
+        )
+        (x, y), (width, height) = self.menu_panel.departure_label.frame()
+        place_label(self.menu_panel.departure_label, x, y + height / 2 - 18.5, width, 37)
+        self.menu_panel.departure_label.setStringValue_(departure)
+        self.menu_panel.place_departure_title()
         overnight = (
             actual is None
             and displayed is not None
@@ -710,12 +445,18 @@ class MenuBarApp:
         )
         # 아직 기록하지 않은 날의 예상은 흐리게 두어 별도 문구 없이 확정값과 구분한다.
         recorded = actual is not None or self._dirty or snapshot.update.attendance is not None
-        self._departure.setTextColor_(
+        self.menu_panel.departure_label.setTextColor_(
             NSColor.labelColor() if recorded else NSColor.tertiaryLabelColor()
         )
-        self._departure_warning.setStringValue_("익일 확정 불가, 알림 없음" if overnight else "")
-        self._departure_warning.setToolTip_(OVERNIGHT_DEPARTURE_REASON if overnight else None)
-        self._departure.setToolTip_(OVERNIGHT_DEPARTURE_REASON if overnight else None)
+        self.menu_panel.departure_warning.setStringValue_(
+            "익일 확정 불가, 알림 없음" if overnight else ""
+        )
+        self.menu_panel.departure_warning.setToolTip_(
+            OVERNIGHT_DEPARTURE_REASON if overnight else None
+        )
+        self.menu_panel.departure_label.setToolTip_(
+            OVERNIGHT_DEPARTURE_REASON if overnight else None
+        )
 
     def toggle_departure_display(self) -> None:
         """메뉴바에서 바꾼 표시 방식을 설정에 저장하고 바로 다시 그린다."""
@@ -733,31 +474,10 @@ class MenuBarApp:
         self._preferences = replace(self._preferences, departure_display=display)
         self._forecast()
 
-    def _place_departure_title(self) -> None:
-        """글자 폭에 맞춰 붙는 요소를 다시 맞춘다. 카드 배치가 바뀐 뒤에도 호출한다."""
-        # 퇴근 제목은 시각의 실제 글자 폭 바로 뒤에 붙여 한 덩어리로 읽히게 한다.
-        (x, _), _ = self._departure.frame()
-        (_, y), (width, height) = self._departure_title.frame()
-        title_x = x + self._departure.fittingSize()[0] + 6
-        place_label(self._departure_title, title_x, y, width, height)
-        # 누르는 영역은 큰 시각부터 제목 끝까지만 덮어 오른쪽 경고 도움말을 가리지 않는다.
-        (_, departure_y), (_, departure_height) = self._departure.frame()
-        self._departure_toggle.setFrame_(
-            frame(
-                x,
-                departure_y,
-                title_x + self._departure_title.fittingSize()[0] - x,
-                departure_height,
-            )
-        )
-        # 테두리 없는 메뉴는 선택한 이름 폭에 맞춰야 화살표가 글자 옆에 붙는다.
-        (leave_x, leave_y), (_, leave_height) = self.leave.frame()
-        self.leave.setFrame_(frame(leave_x, leave_y, self.leave.fittingSize()[0] + 4, leave_height))
-
     def _set_message(self, value: str) -> None:
         """조치가 필요한 안내만 제목 옆에 표시하고 빈 값은 이전 안내를 지운다."""
-        self._work_message.setStringValue_(value)
-        self._work_message.setToolTip_(value or None)
+        self.menu_panel.work_message.setStringValue_(value)
+        self.menu_panel.work_message.setToolTip_(value or None)
 
     def mark_dirty(self) -> None:
         """빠른 연속 선택은 마지막 값으로 모으고 계산은 즉시 갱신한다."""
@@ -777,7 +497,7 @@ class MenuBarApp:
     def _reset_workday(self, day: str) -> None:
         """날짜가 바뀌면 전날 입력 초안과 예상만 비우고 저장 기록은 보존한다."""
         self._display_day = day
-        self.todos.advance_today(date.fromisoformat(day))
+        self.menu_panel.todos.advance_today(date.fromisoformat(day))
         self._dirty = self._save_blocked = False
         self._base = None
         self._controller.draft = None
@@ -786,18 +506,18 @@ class MenuBarApp:
         self._controller.conflict = False
         if not self._controller.busy:
             self._controller.snapshot = None
-        self._set_arrival(9, 0)
-        self.leave.selectItemAtIndex_(0)
-        self.arrival.setEnabled_(False)
-        self.leave.setEnabled_(False)
-        self._departure.setStringValue_("--:--")
-        self._departure.setTextColor_(NSColor.tertiaryLabelColor())
-        self._departure_warning.setStringValue_("")
-        self._departure_warning.setToolTip_(None)
-        self._departure.setToolTip_(None)
-        self._departure_title.setStringValue_("퇴근 예정")
+        self.menu_panel.set_arrival(9, 0)
+        self.menu_panel.leave.selectItemAtIndex_(0)
+        self.menu_panel.arrival.setEnabled_(False)
+        self.menu_panel.leave.setEnabled_(False)
+        self.menu_panel.departure_label.setStringValue_("--:--")
+        self.menu_panel.departure_label.setTextColor_(NSColor.tertiaryLabelColor())
+        self.menu_panel.departure_warning.setStringValue_("")
+        self.menu_panel.departure_warning.setToolTip_(None)
+        self.menu_panel.departure_label.setToolTip_(None)
+        self.menu_panel.departure_title.setStringValue_("퇴근 예정")
         current = datetime.fromisoformat(day)
-        self._date.setStringValue_(
+        self.menu_panel.date_label.setStringValue_(
             f"{current.month}월 {current.day}일 {('월', '화', '수', '목', '금', '토', '일')[current.weekday()]}요일"
         )
         self._set_message("")
@@ -811,13 +531,15 @@ class MenuBarApp:
             and int(time.time() // 60) != self._countdown_minute
         ):
             self._forecast()
-        visible = self._panel.is_visible()
-        self.todos.tick()
-        self.panel_inbox.tick(visible and self.tabs.selectedSegment() == 0)
+        visible = self.menu_panel.window.is_visible()
+        self.menu_panel.todos.tick()
+        self.menu_panel.panel_inbox.tick(visible and self.menu_panel.tabs.selectedSegment() == 0)
         if visible:
             self._update_interval()
             self._update_read_all()
-            self._layout_panel()
+            self.menu_panel.layout(
+                self._status_item.button(), show_work_card=self._preferences.show_work_card
+            )
         if self._panel_requested and self._panel_requested():
             self.open_main()
         if self._records_controller is not None:
@@ -854,8 +576,10 @@ class MenuBarApp:
             confirmed = self._preferences_controller.confirmed
             if confirmed is not None:
                 self._preferences = confirmed
-                self._layout_panel()
-                self.panel_inbox.set_inbox_fields(confirmed.inbox_fields)
+                self.menu_panel.layout(
+                    self._status_item.button(), show_work_card=self._preferences.show_work_card
+                )
+                self.menu_panel.panel_inbox.set_inbox_fields(confirmed.inbox_fields)
                 self._render()
         if self._identity_controller is not None:
             self._identity_controller.tick()
@@ -930,15 +654,15 @@ class MenuBarApp:
 
     def _render_activity(self) -> None:
         """작업 중에는 새로고침 요청이 겹치지 않게 한다."""
-        self._refresh_button.setEnabled_(not self._controller.busy)
+        self.menu_panel.refresh_button.setEnabled_(not self._controller.busy)
 
     def _fill_form(self, snapshot: DayView) -> None:
         """조회한 확정 값을 표시하되 새 날짜를 자동 출근 기록하지 않는다."""
         base = snapshot.update
         clock = parse_clock(base.attendance or "09:00")
-        self._set_arrival(clock.hour, clock.minute)
+        self.menu_panel.set_arrival(clock.hour, clock.minute)
         selected = base.leave if base.leave != LeaveType.UNSELECTED else LeaveType.NONE
-        self.leave.selectItemAtIndex_(SELECTABLE_LEAVES.index(selected))
+        self.menu_panel.leave.selectItemAtIndex_(SELECTABLE_LEAVES.index(selected))
         self._base = base
         self._forecast()
 
@@ -967,7 +691,9 @@ class MenuBarApp:
             self._forecast()
         day = datetime.fromisoformat(snapshot.update.day)
         weekdays = ("월", "화", "수", "목", "금", "토", "일")
-        self._date.setStringValue_(f"{day.month}월 {day.day}일 {weekdays[day.weekday()]}요일")
+        self.menu_panel.date_label.setStringValue_(
+            f"{day.month}월 {day.day}일 {weekdays[day.weekday()]}요일"
+        )
         self._render_activity()
         self._set_status_description("연결됨" if controller.connected else "로컬 앱 연결 끊김")
         if controller.error:
@@ -986,12 +712,12 @@ class MenuBarApp:
         ):
             self._set_message("휴무")
         enabled = controller.connected and not controller.conflict
-        self.arrival.setEnabled_(enabled)
-        self.leave.setEnabled_(enabled)
+        self.menu_panel.arrival.setEnabled_(enabled)
+        self.menu_panel.leave.setEnabled_(enabled)
 
     def open_main(self) -> None:
         """Finder와 메뉴바 버튼에서 같은 알림함을 연다."""
-        if self._panel.is_visible():
+        if self.menu_panel.window.is_visible():
             self.show_active_tab()
         else:
             self.show_panel()
@@ -1005,14 +731,14 @@ class MenuBarApp:
         """설정과 분리한 기록 창을 열고 선택·초안을 재사용한다."""
         if self._records_controller is None:
             return
-        self._panel.hide()
+        self.menu_panel.window.hide()
         if self._records_window is None:
             self._records_window = WorkRecordsWindow(self._records_controller)
         self._records_window.show()
 
     def open_settings(self, *, screen: bool = False, page: SettingsPage | None = None) -> None:
         """메뉴바를 닫고 재사용 가능한 설정 창을 표시한다."""
-        self._panel.hide()
+        self.menu_panel.window.hide()
         if self._settings_window is None:
             self._settings_window = PreferencesWindow(
                 self._preferences_controller,
@@ -1039,10 +765,10 @@ class MenuBarApp:
         if preferences.dirty or (preferences.busy and not preferences.loading):
             return True
         if (
-            self.panel_inbox.update_pending
-            or self.todos.pending_write
-            or self.todos.has_draft
-            or self.todos.delete_alert is not None
+            self.menu_panel.panel_inbox.update_pending
+            or self.menu_panel.todos.pending_write
+            or self.menu_panel.todos.has_draft
+            or self.menu_panel.todos.delete_alert is not None
         ):
             return True
         if self._settings_window is not None:
@@ -1066,9 +792,9 @@ class MenuBarApp:
 
     def close(self) -> None:
         """타이머·작업자·상태 아이템을 정리한다."""
-        self._panel.close()
-        self.todos.close()
-        self.panel_inbox.close()
+        self.menu_panel.window.close()
+        self.menu_panel.todos.close()
+        self.menu_panel.panel_inbox.close()
         if self._timer:
             self._timer.invalidate()
             self._timer = None

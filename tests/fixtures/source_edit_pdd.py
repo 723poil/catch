@@ -8,17 +8,17 @@ from time import monotonic, sleep
 
 from AppKit import NSApplication, NSScrollView
 
-from src.application.settings.source_settings import (
+from src.application.settings.source_settings import SourceSettingsService
+from src.application.settings.source_settings_contracts import (
     SourceColumn,
     SourceSchema,
-    SourceSettingsService,
     SourceTable,
 )
 from src.application.settings.work_settings import empty_work_settings, source_documents
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.schema import migrate
 from src.infrastructure.sqlite.work_settings import SQLiteWorkSettings
-from src.presentation.macos.settings.runtime_settings_controller import SettingsEditor
+from src.presentation.macos.settings.settings_editor import SettingsEditor
 from src.presentation.macos.settings.source_settings_form import SourceSettingsForm
 
 
