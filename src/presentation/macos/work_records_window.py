@@ -2,32 +2,18 @@
 
 from datetime import date
 
-from AppKit import (
-    NSApplication,
-    NSBox,
-    NSBoxSeparator,
-    NSButton,
-    NSColor,
-    NSFont,
-    NSPopUpButton,
-    NSScreen,
-    NSView,
-)
+from AppKit import NSApplication, NSScreen, NSView
 from Foundation import NSObject
 
-from src.application.work_records import WorkRecordCorrection
-from src.application.workday import LEAVE_LABELS, SELECTABLE_LEAVES, extra_work_label
-from src.domain.work_dates import SEOUL
 from src.presentation.macos.design_system.cards import card, glass_container
 from src.presentation.macos.design_system.controls import button, label
-from src.presentation.macos.design_system.status_badge import StatusBadge
 from src.presentation.macos.glass_panel import auxiliary_window
 from src.presentation.macos.utils.layout import frame
+from src.presentation.macos.work_record_correction_form import WorkRecordCorrectionForm
 from src.presentation.macos.work_record_history_view import WorkRecordHistoryView
 from src.presentation.macos.work_records_controller import WorkRecordsController
-from src.presentation.macos.work_records_fields import RecordClockPicker
 from src.presentation.macos.work_records_month_header import WorkRecordsMonthHeader
-from src.presentation.macos.work_records_table import WEEKDAYS, WorkRecordsTable
+from src.presentation.macos.work_records_table import WorkRecordsTable
 
 
 class RecordsWindowActions(NSObject):
@@ -55,17 +41,7 @@ class RecordsWindowActions(NSObject):
 
     def changed_(self, sender: object) -> None:
         """시·분·휴가 선택은 자동 저장 없이 초안으로 남긴다."""
-        detail = self.owner.controller.detail
-        if detail is not None:
-            item = detail.item
-            leave = item.leave if item.leave in SELECTABLE_LEAVES else SELECTABLE_LEAVES[0]
-            self.owner.controller.edited(
-                self.owner.arrival.value() != item.arrival
-                or self.owner.departure.value() != item.departure
-                or self.owner.leave.indexOfSelectedItem() != SELECTABLE_LEAVES.index(leave)
-                or (self.owner.overtime.state() == 1) != item.overtime
-            )
-        self.owner.render()
+        self.owner.changed()
 
     def cancel_(self, sender: object) -> None:
         """수정 초안을 취소하고 확정값으로 되돌린다."""
@@ -88,7 +64,6 @@ class WorkRecordsWindow:
     def __init__(self, controller: WorkRecordsController) -> None:
         """파일·DB 없이 조회·저장 제어기만 주입한다."""
         self.controller = controller
-        self._generation = -1
         self._actions = RecordsWindowActions.alloc().init()
         self._actions.owner = self
         screen = NSScreen.mainScreen()
@@ -101,32 +76,7 @@ class WorkRecordsWindow:
         self._table = WorkRecordsTable(content, frame(24, 66, 484, height - 180), self.select)
         self._empty = label(content, "불러오는 중…", 100, height / 2, 320, size=13, secondary=True)
         card(content, 532, 58, 352, height - 162, glass=True)
-        self._day = label(content, "날짜를 선택하세요.", 548, height - 144, 210, size=16, bold=True)
-        self._badge = StatusBadge(content, 786, height - 145, 82)
-        label(content, "퇴근 예정", 548, height - 188, 88, size=12, secondary=True)
-        self._expected = label(content, "—", 640, height - 191, 112, size=18, bold=True)
-        self._confirm = button(content, "확정", 788, height - 194, 80, self._actions, "confirm:")
-        divider = NSBox.alloc().initWithFrame_(frame(548, height - 210, 320, 1))
-        divider.setBoxType_(NSBoxSeparator)
-        content.addSubview_(divider)
-        label(content, "출근", 548, height - 246, 56, size=12, secondary=True)
-        self.arrival = RecordClockPicker(content, 618, height - 252, self._actions)
-        label(content, "퇴근", 548, height - 286, 56, size=12, secondary=True)
-        self.departure = RecordClockPicker(content, 618, height - 292, self._actions)
-        label(content, "휴가", 548, height - 326, 56, size=12, secondary=True)
-        self.leave = NSPopUpButton.alloc().initWithFrame_pullsDown_(
-            frame(618, height - 332, 144, 28), False
-        )
-        self.leave.addItemsWithTitles_([LEAVE_LABELS[value] for value in SELECTABLE_LEAVES])
-        self.leave.setTarget_(self._actions)
-        self.leave.setAction_("changed:")
-        content.addSubview_(self.leave)
-        self.overtime = NSButton.checkboxWithTitle_target_action_("야근", self._actions, "changed:")
-        self.overtime.setFrame_(frame(774, height - 332, 94, 28))
-        content.addSubview_(self.overtime)
-        # 저장·취소는 오른쪽 입력 폼의 동작이며 창 전체나 수정 이력의 동작이 아니다.
-        self._cancel = button(content, "취소", 700, height - 370, 80, self._actions, "cancel:")
-        self._save = button(content, "저장", 788, height - 370, 80, self._actions, "save:")
+        self._form = WorkRecordCorrectionForm(content, height, self._actions)
         self._history = WorkRecordHistoryView(content, height)
         self._reload = button(content, "다시 불러오기", 24, 20, 112, self._actions, "reload:")
         self._status = label(content, "", 148, 24, 532, size=12, secondary=True)
@@ -166,22 +116,24 @@ class WorkRecordsWindow:
         self.controller.load(target)
         self.render()
 
-    def save(self) -> None:
-        """미기록은 None으로 전달하고 퇴근 예상을 대신 저장하지 않는다."""
+    def changed(self) -> None:
+        """폼의 초안 상태를 반영하고 월 이동과 버튼을 함께 갱신한다."""
         detail = self.controller.detail
-        selected = self.leave.indexOfSelectedItem()
-        if detail is None or not 0 <= selected < len(SELECTABLE_LEAVES):
+        if detail is not None:
+            self.controller.edited(self._form.is_changed(detail.item))
+        self.render()
+
+    def save(self) -> None:
+        """선택 날짜의 정정 요청을 저장 제어기에 전달한다."""
+        detail = self.controller.detail
+        if detail is None:
             return
-        self.controller.save(
-            WorkRecordCorrection(
-                detail.item.day,
-                detail.item.revision,
-                self.arrival.value(),
-                self.departure.value(),
-                SELECTABLE_LEAVES[selected],
-                self.overtime.state() == 1,
-            )
-        )
+
+        correction = self._form.correction(detail.item)
+        if correction is None:
+            return
+
+        self.controller.save(correction)
         self.render()
 
     def render(self) -> None:
@@ -206,81 +158,7 @@ class WorkRecordsWindow:
             if controller.busy
             else "기록을 불러오지 못했습니다."
         )
-        if self._generation != controller.generation:
-            self._generation = controller.generation
-            if detail is not None:
-                item = detail.item
-                self._day.setStringValue_(
-                    f"{item.day.month}월 {item.day.day}일 {WEEKDAYS[item.day.weekday()]}요일"
-                )
-                self.arrival.set_value(item.arrival)
-                self.departure.set_value(item.departure)
-                self.overtime.setState_(int(item.overtime))
-                self.leave.selectItemAtIndex_(
-                    SELECTABLE_LEAVES.index(item.leave) if item.leave in SELECTABLE_LEAVES else 0
-                )
-            else:
-                selected = controller.selected
-                self._day.setStringValue_(
-                    f"{selected.month}월 {selected.day}일 {WEEKDAYS[selected.weekday()]}요일"
-                    if selected
-                    else "날짜를 선택하세요."
-                )
-                self.arrival.set_value(None)
-                self.departure.set_value(None)
-                self.overtime.setState_(0)
-                self.leave.selectItemAtIndex_(0)
-        editable = controller.editable
-        self.arrival.set_enabled(editable)
-        self.departure.set_enabled(editable)
-        self.leave.setEnabled_(editable)
-        self.overtime.setEnabled_(editable)
-        selected = controller.selected
-        work_label = extra_work_label(selected) if selected else "야근"
-        self.overtime.setTitle_(work_label)
-        self.overtime.setToolTip_(
-            f"{work_label} 여부를 기록합니다. 퇴근 예정 계산은 바뀌지 않습니다."
-        )
-        self._day.setTextColor_(
-            NSColor.systemRedColor()
-            if selected and selected.weekday() == 6
-            else NSColor.systemBlueColor()
-            if selected and selected.weekday() == 5
-            else NSColor.labelColor()
-        )
-        expected = (
-            detail.expected_departure
-            if detail is not None and detail.item.day == controller.selected
-            else None
-        )
-        self._expected.setFont_(
-            NSFont.boldSystemFontOfSize_(
-                14 if detail and detail.confirmation_blocked_reason else 18
-            )
-        )
-        self._expected.setStringValue_(
-            expected.astimezone(SEOUL).strftime(
-                "%m/%d %H:%M" if detail and detail.confirmation_blocked_reason else "%H:%M"
-            )
-            if expected
-            else "—"
-        )
-        self._confirm.setEnabled_(controller.can_confirm)
-        self._confirm.setToolTip_(
-            "바꾼 내용을 남기려면 ‘저장’을 누르세요."
-            if controller.dirty
-            else detail.confirmation_blocked_reason
-            if detail and detail.confirmation_blocked_reason
-            else "휴무"
-            if detail and detail.item.day.weekday() >= 5 and detail.item.revision == 0
-            else "이미 퇴근을 확정했습니다. 시간을 바꾸려면 수정한 뒤 ‘저장’을 누르세요."
-            if detail and detail.item.departure
-            else "주말 근무는 실제 퇴근시간을 입력하고 저장하세요."
-            if detail and detail.item.day.weekday() >= 5
-            else "퇴근 예정 시각부터 ‘확정’을 눌러 그 시각을 실제 퇴근 시간으로 기록할 수 있습니다."
-        )
-        self._save.setEnabled_(editable and controller.dirty)
-        self._cancel.setEnabled_(not controller.busy and (controller.dirty or controller.blocked))
+        self._form.render(controller)
         self._reload.setEnabled_(
             not controller.busy and (not controller.dirty or controller.blocked)
         )
@@ -294,31 +172,5 @@ class WorkRecordsWindow:
         )
         self._status.setStringValue_(footer)
         self._status.setToolTip_(footer or None)
-        self._badge.update(
-            "확인 필요"
-            if controller.error
-            else "확정 중"
-            if controller.confirming
-            else "저장 중"
-            if controller.saving
-            else "조회 중"
-            if controller.busy
-            else "수정 중"
-            if controller.dirty
-            else "확정됨"
-            if detail and detail.item.departure is not None
-            else "미확정"
-            if expected is not None
-            else "저장됨"
-            if detail and detail.item.revision
-            else "미기록",
-            "orange"
-            if controller.error
-            else "blue"
-            if controller.busy or controller.dirty
-            else "green"
-            if detail and detail.item.departure is not None
-            else "neutral",
-        )
         detail = controller.detail
         self._history.render(detail if detail and detail.item.day == controller.selected else None)
