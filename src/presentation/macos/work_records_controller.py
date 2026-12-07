@@ -76,18 +76,33 @@ class WorkRecordsController:
 
     def shift_month(self, amount: int) -> None:
         """조회된 월에서 지정한 개월 수만큼 이동한다."""
+        target = self._target_month(amount)
+        if target is not None:
+            self.load(target)
+
+    @property
+    def can_navigate_months(self) -> bool:
+        """월 자료가 있고 초안이나 진행 중인 요청이 없을 때 탐색을 허용한다."""
+        return self.month is not None and not (self._closed or self.busy or self.dirty)
+
+    def can_shift_month(self, amount: int) -> bool:
+        """버튼 표시와 실제 이동에 같은 대상 월 판정을 적용한다."""
+        return self._target_month(amount) is not None
+
+    def _target_month(self, amount: int) -> str | None:
+        """현재 상태와 지원하는 연월 범위에서 조회 가능한 대상만 반환한다."""
         month = self.month
-        if month is None:
-            return
+        if month is None or not self.can_navigate_months:
+            return None
 
         year, number = map(int, month.month.split("-"))
         target_year, zero_based_month = divmod(year * 12 + number - 1 + amount, 12)
         target_month = zero_based_month + 1
-        # 연도 경계와 미래 월을 조회 전에 막고 초안·진행 중 요청은 load에서 보호한다.
+        # 버튼 표시와 조회 모두 최초 연월과 서버 기준 현재 월을 경계로 삼는다.
         if target_year < 1 or (target_year, target_month) > (month.today.year, month.today.month):
-            return
+            return None
 
-        self.load(f"{target_year:04d}-{target_month:02d}")
+        return f"{target_year:04d}-{target_month:02d}"
 
     def reload(self) -> None:
         """모호한 저장 결과를 명시적으로 다시 읽을 때만 초안을 초기화한다."""

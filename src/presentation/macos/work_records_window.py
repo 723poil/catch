@@ -128,9 +128,7 @@ class WorkRecordsWindow:
         """확정 응답에서만 입력을 채우고 진행 중에는 위치를 유지한다."""
         controller = self.controller
         month, detail = controller.month, controller.detail
-        self._month_header.render(
-            month, controller.month_generation, busy=controller.busy, dirty=controller.dirty
-        )
+        self._month_header.render(controller)
 
         self._table.update(
             month.items if month else (),

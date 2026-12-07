@@ -13,6 +13,7 @@ from src.application.work_records import WorkRecordsMonth
 from src.domain.daily_work import LeaveType
 from src.presentation.macos.design_system.controls import button, label
 from src.presentation.macos.utils.layout import frame
+from src.presentation.macos.work_records_controller import WorkRecordsController
 
 
 class WorkRecordsMonthHeader:
@@ -41,22 +42,19 @@ class WorkRecordsMonthHeader:
             )
         self._summary = label(content, "", 24, height - 88, 480, size=12, secondary=True)
 
-    def render(
-        self, month: WorkRecordsMonth | None, generation: int, *, busy: bool, dirty: bool
-    ) -> None:
-        """버튼과 진행 상태는 매번 반영하고 요약은 월 자료가 바뀌었을 때 갱신한다."""
-        can_move = month is not None and not busy and not dirty
-        self._previous.setEnabled_(can_move)
-        self._current.setEnabled_(can_move)
-        self._next.setEnabled_(
-            can_move and month is not None and month.month < month.today.strftime("%Y-%m")
-        )
+    def render(self, controller: WorkRecordsController) -> None:
+        """탐색 가능 상태는 매번 반영하고 월 집계는 확정 응답이 바뀔 때 갱신한다."""
+        self._previous.setEnabled_(controller.can_shift_month(-1))
+        self._current.setEnabled_(controller.can_navigate_months)
+        self._next.setEnabled_(controller.can_shift_month(1))
 
-        if busy:
+        if controller.busy:
             self._spinner.startAnimation_(None)
         else:
             self._spinner.stopAnimation_(None)
 
+        month = controller.month
+        generation = controller.month_generation
         if month is None or generation == self._generation:
             return
 
