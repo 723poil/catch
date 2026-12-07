@@ -142,10 +142,21 @@ class WorkRecordsController:
             self.dirty = changed
             self.error = None
 
+    @property
+    def can_save(self) -> bool:
+        """현재 선택에서 편집한 초안만 저장할 수 있다."""
+        return not self._closed and self.editable and self.dirty
+
+    @property
+    def can_cancel(self) -> bool:
+        """진행 중인 요청이 없을 때 초안을 취소하거나 실패한 상세 조회를 복구한다."""
+        return not self._closed and not self.busy and (self.dirty or self.blocked)
+
     def cancel(self) -> None:
         """전송하지 않은 수정만 되돌리고 쓰기 결과 확인이 필요하면 재조회한다."""
-        if self.busy:
+        if not self.can_cancel:
             return
+
         self.dirty = False
         self.generation += 1
         if self.blocked and self.selected is not None:
@@ -156,7 +167,7 @@ class WorkRecordsController:
     def save(self, value: WorkRecordCorrection) -> None:
         """선택 날짜·버전을 고정해 한 번만 저장한다."""
         if (
-            not self.editable
+            not self.can_save
             or self.detail is None
             or value.day != self.selected
             or value.revision != self.detail.item.revision

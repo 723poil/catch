@@ -148,8 +148,8 @@ class WorkRecordCorrectionForm:
             if detail and detail.item.day.weekday() >= 5
             else "퇴근 예정 시각부터 ‘확정’을 눌러 그 시각을 실제 퇴근 시간으로 기록할 수 있습니다."
         )
-        self._save.setEnabled_(editable and controller.dirty)
-        self._cancel.setEnabled_(not controller.busy and (controller.dirty or controller.blocked))
+        self._save.setEnabled_(controller.can_save)
+        self._cancel.setEnabled_(controller.can_cancel)
         self._badge.update(
             "확인 필요"
             if controller.error
