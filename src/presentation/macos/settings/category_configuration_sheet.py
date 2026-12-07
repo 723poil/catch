@@ -41,11 +41,12 @@ from src.domain.category_configuration import (
 from src.domain.display_columns import display_line
 from src.domain.source_display import SOURCE_COLORS, SourceCategory
 from src.presentation.macos.components.form_controls import field, popup, scroll, set_entries
-from src.presentation.macos.components.native_views import button, card, frame, label
+from src.presentation.macos.components.native_views import button, card, label
 from src.presentation.macos.settings.alert_source_scope_editor import AlertSource
 from src.presentation.macos.settings.column_alert_editor import ColumnAlertEditor
 from src.presentation.macos.settings.column_setup_sheet import TYPE_LABELS
 from src.presentation.macos.settings.main_list_editor import MainListEditor
+from src.presentation.macos.utils.layout import frame
 
 BADGE_OPTIONS = (None, False, True)
 BADGE_NAMES = ["자동", "텍스트", "상태 배지"]

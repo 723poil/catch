@@ -31,14 +31,13 @@ from src.presentation.macos.components.native_views import (
     form_control_y,
     form_divider,
     form_row_y,
-    frame,
     icon_button,
     label,
-    place_label,
     row_label,
     settings_card,
 )
 from src.presentation.macos.settings.runtime_settings_controller import SettingsEditor
+from src.presentation.macos.utils.layout import frame, place_label
 
 type WorkRulesEditor = SettingsEditor[WorkRulesDocument, WorkRulesState]
 WEEKDAYS = ("월", "화", "수", "목", "금", "토", "일")

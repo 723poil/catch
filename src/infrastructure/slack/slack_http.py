@@ -5,7 +5,7 @@ from typing import Literal
 import httpx
 
 from src.application.credentials import CredentialError, CredentialSecret
-from src.infrastructure.local_api_client.api_decoding import json_object
+from src.utils.json_values import json_object
 
 
 def slack_post(

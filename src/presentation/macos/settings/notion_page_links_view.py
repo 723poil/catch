@@ -19,13 +19,12 @@ from src.presentation.macos.components.native_views import (
     card_title,
     form_dividers,
     form_row_y,
-    frame,
-    place_label,
 )
 from src.presentation.macos.settings.notion_credentials_view import TOKEN_HEIGHT, TOKEN_TOP
 from src.presentation.macos.settings.notion_page_links_controller import NotionPageLinksController
 from src.presentation.macos.settings.runtime_settings_form import form_field, row_caption
 from src.presentation.macos.settings.source_help import SourceHelpLabel
+from src.presentation.macos.utils.layout import frame, place_label
 
 # 링크 카드는 토큰 카드 바로 아래에 온다.
 LINKS_TOP = TOKEN_TOP + TOKEN_HEIGHT + CARD_GAP

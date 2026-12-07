@@ -20,7 +20,8 @@ from AppKit import (
 )
 from Foundation import NSTimer
 
-from src.presentation.macos.components.native_views import card, frame, label, place_label, symbol
+from src.presentation.macos.components.native_views import card, label, symbol
+from src.presentation.macos.utils.layout import frame, place_label
 
 
 @dataclass(frozen=True)

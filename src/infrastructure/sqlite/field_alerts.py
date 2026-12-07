@@ -20,16 +20,13 @@ from src.domain.alerts.source_alerts import (
 )
 from src.domain.event_classification import EVENT_CLASSIFICATION
 from src.domain.models import CalendarEvent, Leave, SourceMapping, Task, WorkItem
-from src.domain.source_fingerprints import (
-    alert_scope_fingerprint,
-    fingerprint,
-    source_fingerprint,
-)
+from src.domain.source_fingerprints import alert_scope_fingerprint, source_fingerprint
 from src.domain.work_dates import canonical_identity, seoul_clock, seoul_datetime
 from src.infrastructure.sqlite.decoding import decode_item
 from src.infrastructure.sqlite.notification_deliveries import logical_completed
 from src.infrastructure.sqlite.notification_keys import failure_rule_scope, notification_key
 from src.infrastructure.sqlite.task_changes import notification_body
+from src.utils.fingerprints import fingerprint
 
 
 def saved_rule_bindings(

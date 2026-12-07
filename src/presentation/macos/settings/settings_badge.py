@@ -11,7 +11,8 @@ from AppKit import (
     NSView,
 )
 
-from src.presentation.macos.components.native_views import frame, label, place_label
+from src.presentation.macos.components.native_views import label
+from src.presentation.macos.utils.layout import frame, place_label
 
 # 배지 글자 좌우 여백이다. 배지는 글자 폭에 맞춰 줄어든다.
 BADGE_PADDING = 8.0

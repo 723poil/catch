@@ -21,8 +21,9 @@ from src.domain.main_list import MainListRules
 from src.domain.source_scope import SourceScope, field_parts
 from src.domain.work_dates import canonical_identity
 from src.presentation.macos.components.form_controls import popup, set_entries
-from src.presentation.macos.components.native_views import button, frame, label
+from src.presentation.macos.components.native_views import button, label
 from src.presentation.macos.settings.main_list_editor import MainListEditor, OptionValues
+from src.presentation.macos.utils.layout import frame
 
 
 @dataclass(frozen=True)

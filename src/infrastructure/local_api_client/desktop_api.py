@@ -8,11 +8,9 @@ from src.application.desktop import (
     DayView,
 )
 from src.application.errors import StatusReadError
-from src.infrastructure.local_api_client.api_decoding import (
-    json_object,
-)
 from src.infrastructure.local_api_client.day_response import day_view
 from src.infrastructure.local_api_client.local_http import local_client, response_json
+from src.utils.json_values import json_object
 
 
 class DesktopApi:

@@ -17,7 +17,8 @@ from src.presentation.macos.components.form_controls import (
     popup,
     set_observed_choices,
 )
-from src.presentation.macos.components.native_views import button, frame, label
+from src.presentation.macos.components.native_views import button, label
+from src.presentation.macos.utils.layout import frame
 
 
 @dataclass

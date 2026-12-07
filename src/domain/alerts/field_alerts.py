@@ -2,8 +2,9 @@
 
 from src.domain.alerts.source_alerts import SourceAlertRule
 from src.domain.models import CalendarEvent, SourceMapping, Task, WorkItem
-from src.domain.source_fingerprints import alert_scope_fingerprint, fingerprint, source_fingerprint
+from src.domain.source_fingerprints import alert_scope_fingerprint, source_fingerprint
 from src.domain.work_dates import canonical_identity
+from src.utils.fingerprints import fingerprint
 
 
 def field_alert_scopes(source: SourceMapping, user: str | None) -> dict[str, SourceAlertRule]:

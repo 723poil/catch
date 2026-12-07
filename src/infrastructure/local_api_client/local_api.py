@@ -4,9 +4,9 @@ import httpx
 
 from src.application.errors import StatusReadError
 from src.application.workday import workday_summary
-from src.infrastructure.local_api_client.api_decoding import json_object
 from src.infrastructure.local_api_client.day_response import day_view
 from src.infrastructure.local_api_client.local_http import response_json
+from src.utils.json_values import json_object
 
 
 class LocalStatusReader:

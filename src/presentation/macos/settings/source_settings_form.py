@@ -65,12 +65,11 @@ from src.presentation.macos.components.native_views import (
     form_divider,
     form_dividers,
     form_row_y,
-    frame,
     label,
-    place_label,
 )
 from src.presentation.macos.settings.column_setup_sheet import ColumnSetupSheet
 from src.presentation.macos.settings.runtime_settings_controller import SettingsEditor
+from src.presentation.macos.utils.layout import frame, place_label
 
 type SourceEditor = SettingsEditor[CollectionDraft, SourceSettingsState]
 # 연결 카드는 Notion 표·표 선택·이름·표 종류·카테고리 다섯 줄이다.

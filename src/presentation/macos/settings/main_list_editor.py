@@ -23,7 +23,8 @@ from src.presentation.macos.components.form_controls import (
     scroll,
     set_observed_choices,
 )
-from src.presentation.macos.components.native_views import button, card, frame, label
+from src.presentation.macos.components.native_views import button, card, label
+from src.presentation.macos.utils.layout import frame
 
 FIELD_NAMES = {
     "title": "제목",

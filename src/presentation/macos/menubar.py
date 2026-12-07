@@ -76,10 +76,8 @@ from src.presentation.macos.components.native_views import (
     ENTRY_TITLE_X,
     button,
     card,
-    frame,
     glass_container,
     label,
-    place_label,
     symbol,
 )
 from src.presentation.macos.desktop_controller import DesktopController
@@ -103,6 +101,7 @@ from src.presentation.macos.settings.watch_settings_view import WatchSettingsVie
 from src.presentation.macos.settings.work_rules_form import WorkRulesEditor
 from src.presentation.macos.todo_panel import TodoPanel
 from src.presentation.macos.update_button import UpdateChecks
+from src.presentation.macos.utils.layout import frame, place_label
 from src.presentation.macos.work_records_controller import WorkRecordsController
 from src.presentation.macos.work_records_window import WorkRecordsWindow
 

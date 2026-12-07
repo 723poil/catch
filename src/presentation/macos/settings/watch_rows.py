@@ -28,13 +28,13 @@ from src.presentation.macos.components.native_views import (
     LIST_TITLE_X,
     button,
     card,
-    frame,
     icon_button,
     label,
     separator,
     symbol,
     wrapped_label,
 )
+from src.presentation.macos.utils.layout import frame
 
 _LINE_GAP = 4.0
 _SYMBOLS = {

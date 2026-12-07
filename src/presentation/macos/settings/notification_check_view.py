@@ -13,12 +13,12 @@ from src.presentation.macos.components.native_views import (
     button,
     form_control_y,
     label,
-    place_label,
 )
 from src.presentation.macos.settings.notification_identity_controller import (
     NotificationIdentityController,
 )
 from src.presentation.macos.settings.settings_badge import SettingsBadge
+from src.presentation.macos.utils.layout import place_label
 
 TEST_BUTTON_WIDTH = 88.0
 

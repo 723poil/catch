@@ -17,13 +17,12 @@ from src.presentation.macos.components.native_views import (
     card_height,
     form_control_y,
     form_row_y,
-    frame,
     label,
-    place_label,
     row_label,
     settings_card,
 )
 from src.presentation.macos.settings.runtime_settings_controller import RuntimeSettingsController
+from src.presentation.macos.utils.layout import frame, place_label
 
 # 페이지 맨 위 카드와 스크롤 영역 위쪽 사이 여백이다.
 PAGE_TOP = 8.0

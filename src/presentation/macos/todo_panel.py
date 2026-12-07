@@ -36,12 +36,12 @@ from src.presentation.macos.components.native_views import (
     LIST_TITLE_SIZE,
     LIST_TITLE_X,
     button,
-    frame,
     icon_button,
     label,
     separator,
     symbol,
 )
+from src.presentation.macos.utils.layout import frame
 
 ROW_HEIGHT = 36
 

@@ -5,8 +5,8 @@ import httpx
 from src.application.errors import StatusReadError
 from src.application.notifications import DeliveryResult, NotificationJob
 from src.application.notion_links import notion_link
-from src.infrastructure.local_api_client.api_decoding import boolean, json_object, text
 from src.infrastructure.local_api_client.local_http import local_client, response_json
+from src.utils.json_values import boolean, json_object, text
 
 
 class LocalNotificationQueue:

@@ -23,11 +23,11 @@ from src.presentation.macos.components.native_views import (
     CARD_WIDTH,
     button,
     card,
-    frame,
     label,
     symbol,
 )
 from src.presentation.macos.settings.watch_rows import draw_watch_rows
+from src.presentation.macos.utils.layout import frame
 
 type Tab = Literal["inbox", "pages"]
 type Rows = tuple[PageRow | InboxRow, ...]

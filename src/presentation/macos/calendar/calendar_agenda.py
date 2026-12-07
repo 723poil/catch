@@ -16,8 +16,9 @@ from src.presentation.macos.calendar.calendar_style import (
     item_time,
     kind_color,
 )
-from src.presentation.macos.components.native_views import button, frame, label, symbol
+from src.presentation.macos.components.native_views import button, label, symbol
 from src.presentation.macos.entry_list import status_badge
+from src.presentation.macos.utils.layout import frame
 
 
 def agenda_height(item: CalendarItem) -> int:

@@ -15,15 +15,9 @@ from src.application.work_records import (
     WorkRecordsMonth,
 )
 from src.domain.daily_work import parse_clock, parse_leave
-from src.infrastructure.local_api_client.api_decoding import (
-    boolean,
-    instant,
-    integer,
-    json_object,
-    strings,
-    text,
-)
 from src.infrastructure.local_api_client.local_http import local_client, response_json
+from src.infrastructure.local_api_client.utils.api_decoding import instant, strings
+from src.utils.json_values import boolean, integer, json_object, text
 
 
 def _item(value: object) -> WorkRecordItem:

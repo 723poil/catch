@@ -1,19 +1,11 @@
 """기존 스냅샷과 알림 기준을 식별하는 의미 해시를 계산한다."""
 
-import hashlib
-import json
 from dataclasses import asdict
 
 from src.domain.alerts.source_alerts import SourceAlertRule
 from src.domain.main_list import ListFilter, MainListRules
 from src.domain.models import SourceMapping
-
-
-def fingerprint(value: object) -> str:
-    """객체 키 순서와 무관하게 기존 저장 형식과 동일한 해시를 계산한다."""
-    return hashlib.sha256(
-        json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
-    ).hexdigest()
+from src.utils.fingerprints import fingerprint
 
 
 def source_fingerprint(source: SourceMapping) -> str:

@@ -7,12 +7,11 @@ from src.presentation.macos.components.native_views import (
     ENTRY_TITLE_X,
     button,
     card,
-    frame,
     label,
-    place_label,
     symbol,
 )
 from src.presentation.macos.entry_list import EntryList
+from src.presentation.macos.utils.layout import frame, place_label
 
 
 class EntrySection:

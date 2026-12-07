@@ -25,15 +25,10 @@ from src.application.work_records import WorkRecordCorrection, WorkRecordsMonth
 from src.application.workday import LEAVE_LABELS, SELECTABLE_LEAVES, extra_work_label
 from src.domain.daily_work import LeaveType
 from src.domain.work_dates import SEOUL
-from src.presentation.macos.components.native_views import (
-    button,
-    card,
-    frame,
-    glass_container,
-    label,
-)
+from src.presentation.macos.components.native_views import button, card, glass_container, label
 from src.presentation.macos.glass_panel import auxiliary_window
 from src.presentation.macos.settings.settings_badge import SettingsBadge
+from src.presentation.macos.utils.layout import frame
 from src.presentation.macos.work_records_controller import WorkRecordsController
 from src.presentation.macos.work_records_fields import RecordClockPicker
 from src.presentation.macos.work_records_table import WEEKDAYS, WorkRecordsTable

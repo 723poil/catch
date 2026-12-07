@@ -42,15 +42,14 @@ from src.presentation.macos.components.native_views import (
     form_control_y,
     form_dividers,
     form_row_y,
-    frame,
     icon_button,
     label,
-    place_label,
 )
 from src.presentation.macos.settings.alert_source_scope_editor import AlertSource
 from src.presentation.macos.settings.category_configuration_sheet import CategoryConfigurationSheet
 from src.presentation.macos.settings.preferences_controller import PreferencesController
 from src.presentation.macos.settings.source_settings_form import SourceEditor
+from src.presentation.macos.utils.layout import frame, place_label
 
 # 페이지 맨 위 카드와 스크롤 영역 위쪽 사이 여백이다.
 PAGE_TOP = 8.0

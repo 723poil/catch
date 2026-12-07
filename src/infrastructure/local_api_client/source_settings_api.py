@@ -19,8 +19,9 @@ from src.application.settings.source_settings import (
     parse_tables,
 )
 from src.domain.event_classification import EVENT_CLASSIFICATION
-from src.infrastructure.local_api_client.api_decoding import json_object, strings
 from src.infrastructure.local_api_client.local_http import local_client, response_json
+from src.infrastructure.local_api_client.utils.api_decoding import strings
+from src.utils.json_values import json_object
 
 PATH = "/v1/source-settings"
 

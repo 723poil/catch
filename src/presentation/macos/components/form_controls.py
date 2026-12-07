@@ -10,7 +10,7 @@ from AppKit import (
     NSView,
 )
 
-from src.presentation.macos.components.native_views import frame
+from src.presentation.macos.utils.layout import frame
 
 
 def field(

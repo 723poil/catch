@@ -36,13 +36,12 @@ from src.presentation.macos.components.native_views import (
     form_control_y,
     form_dividers,
     form_row_y,
-    frame,
     label,
-    place_label,
     row_label,
 )
 from src.presentation.macos.settings.mcp_settings_controller import McpSettingsController
 from src.presentation.macos.settings.settings_badge import SettingsBadge
+from src.presentation.macos.utils.layout import frame, place_label
 
 PERIODS: tuple[tuple[str, int | None], ...] = (
     ("1일", 1),

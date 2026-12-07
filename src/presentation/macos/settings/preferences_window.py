@@ -41,9 +41,7 @@ from src.presentation.macos.components.native_views import (
     card_height,
     form_control_y,
     form_row_y,
-    frame,
     label,
-    place_label,
     row_label,
     settings_card,
 )
@@ -75,6 +73,7 @@ from src.presentation.macos.settings.slack_settings_view import SlackSettingsVie
 from src.presentation.macos.settings.watch_settings_view import WatchSettingsView
 from src.presentation.macos.settings.work_rules_form import WorkRulesEditor, WorkRulesForm
 from src.presentation.macos.update_button import UpdateChecks
+from src.presentation.macos.utils.layout import frame, place_label
 
 
 class PreferencesActions(NSObject):

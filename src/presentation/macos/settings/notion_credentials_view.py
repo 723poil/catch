@@ -21,7 +21,6 @@ from src.presentation.macos.components.native_views import (
     card_height,
     form_control_y,
     form_row_y,
-    frame,
     row_label,
     settings_card,
 )
@@ -34,6 +33,7 @@ from src.presentation.macos.settings.runtime_settings_form import (
     PAGE_TOP,
 )
 from src.presentation.macos.settings.settings_badge import SettingsBadge
+from src.presentation.macos.utils.layout import frame
 
 # 토큰 카드는 입력·상태 두 줄이며 계정 카드 바로 아래에 온다.
 TOKEN_HEIGHT = card_height(2)

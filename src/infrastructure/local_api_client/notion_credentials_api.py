@@ -5,8 +5,8 @@ import httpx
 from src.application.credentials import CredentialError, CredentialSecret
 from src.application.notion_credentials import NotionCredentialState, parse_credential_state
 from src.application.notion_people import MAX_PEOPLE, NotionPeople, parse_people
-from src.infrastructure.local_api_client.api_decoding import error_code
 from src.infrastructure.local_api_client.local_http import local_client, response_json
+from src.infrastructure.local_api_client.utils.api_decoding import error_code
 
 
 class NotionCredentialsApi:

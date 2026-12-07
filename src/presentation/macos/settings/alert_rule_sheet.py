@@ -36,11 +36,12 @@ from src.presentation.macos.components.form_controls import (
     set_entries,
     set_observed_choices,
 )
-from src.presentation.macos.components.native_views import button, frame, label
+from src.presentation.macos.components.native_views import button, label
 from src.presentation.macos.settings.alert_source_scope_editor import (
     AlertSource,
     AlertSourceScopeEditor,
 )
+from src.presentation.macos.utils.layout import frame
 
 CHANGE_CONDITIONS = ("조건 선택", "값이 바뀔 때", "특정 값으로 바뀔 때", "값이 비워질 때")
 SCHEDULE_CHOICES: tuple[tuple[ScheduleMode, str], ...] = (

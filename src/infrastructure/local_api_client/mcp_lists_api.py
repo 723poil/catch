@@ -3,8 +3,8 @@
 import httpx
 
 from src.application.errors import StatusReadError
-from src.infrastructure.local_api_client.api_decoding import json_object
 from src.infrastructure.local_api_client.local_http import response_json
+from src.utils.json_values import json_object
 
 
 class ListQueryApi:

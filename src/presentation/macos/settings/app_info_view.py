@@ -5,8 +5,9 @@ from importlib.metadata import version
 from AppKit import NSImage, NSImageView, NSScrollView, NSTextAlignmentCenter, NSView
 
 from src.assets import APP_ICON
-from src.presentation.macos.components.native_views import frame, label
+from src.presentation.macos.components.native_views import label
 from src.presentation.macos.update_button import UpdateChecks
+from src.presentation.macos.utils.layout import frame
 
 # 설정 페이지 스크롤 영역의 폭이다.
 PAGE_WIDTH = 584.0

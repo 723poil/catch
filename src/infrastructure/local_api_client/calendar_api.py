@@ -17,14 +17,12 @@ from src.domain.calendar import (
 )
 from src.domain.daily_work import parse_clock, parse_leave
 from src.domain.source_display import SOURCE_COLORS
-from src.infrastructure.local_api_client.api_decoding import (
-    boolean,
-    instant,
-    json_object,
-    parse_menu_display_fields,
-    text,
-)
 from src.infrastructure.local_api_client.local_http import local_client, response_json
+from src.infrastructure.local_api_client.utils.api_decoding import (
+    instant,
+    parse_menu_display_fields,
+)
+from src.utils.json_values import boolean, json_object, text
 
 
 def _kind(value: object) -> CalendarKind:

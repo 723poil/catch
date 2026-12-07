@@ -5,8 +5,8 @@ import httpx
 from src.application.credentials import CredentialError, CredentialSecret
 from src.application.errors import StatusReadError
 from src.application.slack_settings import SlackSettingsState, SlackTestError, parse_slack_state
-from src.infrastructure.local_api_client.api_decoding import error_code
 from src.infrastructure.local_api_client.local_http import local_client, response_json
+from src.infrastructure.local_api_client.utils.api_decoding import error_code
 
 
 class SlackSettingsApi:

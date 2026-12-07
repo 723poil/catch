@@ -25,15 +25,14 @@ from src.presentation.macos.components.native_views import (
     card_height,
     form_control_y,
     form_row_y,
-    frame,
     label,
-    place_label,
     row_label,
     settings_card,
 )
 from src.presentation.macos.settings.registration_status import registration_status
 from src.presentation.macos.settings.settings_badge import SettingsBadge
 from src.presentation.macos.settings.slack_settings_controller import SlackSettingsController
+from src.presentation.macos.utils.layout import frame, place_label
 
 # 페이지 맨 위 카드와 스크롤 영역 위쪽 사이 여백이다.
 PAGE_TOP = 8.0
