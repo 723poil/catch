@@ -5,7 +5,6 @@ from Foundation import NSObject
 
 from src.application.work_records import WorkRecordCorrection, WorkRecordItem
 from src.application.workday import LEAVE_LABELS, SELECTABLE_LEAVES, extra_work_label
-from src.domain.work_dates import SEOUL
 from src.presentation.macos.design_system.controls import button, label
 from src.presentation.macos.design_system.status_badge import StatusBadge
 from src.presentation.macos.utils.layout import frame
@@ -117,23 +116,9 @@ class WorkRecordCorrectionForm:
             if selected and selected.weekday() == 5
             else NSColor.labelColor()
         )
-        expected = (
-            detail.expected_departure
-            if detail is not None and detail.item.day == controller.selected
-            else None
-        )
-        self._expected.setFont_(
-            NSFont.boldSystemFontOfSize_(
-                14 if detail and detail.confirmation_blocked_reason else 18
-            )
-        )
-        self._expected.setStringValue_(
-            expected.astimezone(SEOUL).strftime(
-                "%m/%d %H:%M" if detail and detail.confirmation_blocked_reason else "%H:%M"
-            )
-            if expected
-            else "—"
-        )
+        expected_text, font_size = controller.expected_departure_display
+        self._expected.setFont_(NSFont.boldSystemFontOfSize_(font_size))
+        self._expected.setStringValue_(expected_text)
         reason = controller.confirmation_blocked_reason
         self._confirm.setEnabled_(reason is None)
         self._confirm.setToolTip_(reason or "퇴근 예정 시각을 실제 퇴근 시간으로 기록합니다.")

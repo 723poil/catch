@@ -202,6 +202,19 @@ class WorkRecordsController:
         self._save_pending = self._executor.submit(self._client.save, value)
 
     @property
+    def expected_departure_display(self) -> tuple[str, int]:
+        """선택한 날짜의 서울 기준 퇴근 예정 문구와 글자 크기를 반환한다."""
+        detail = self.detail
+        if detail is None or detail.item.day != self.selected or detail.expected_departure is None:
+            return "—", 18
+
+        expected = detail.expected_departure.astimezone(SEOUL)
+        # 당일 확정 범위를 벗어나면 버튼과 같은 판정으로 월·일도 표시한다.
+        if detail.confirmation_blocked_reason is not None:
+            return expected.strftime("%m/%d %H:%M"), 14
+        return expected.strftime("%H:%M"), 18
+
+    @property
     def confirmation_blocked_reason(self) -> str | None:
         """확정을 막는 현재 사유를 반환하고, 요청할 수 있으면 비워 둔다."""
         if self._closed:
