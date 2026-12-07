@@ -197,7 +197,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         assert not app.menu_panel.window.is_visible()
         # 근무 카드를 접어도 두 목록은 같은 공간을 쓰고 설정을 다시 열어 복구할 수 있다.
         settings._sidebar.select(SettingsPage.SCREEN)
-        settings._show_work_card.performClick_(None)
+        settings._screen_view.work_card_toggle.performClick_(None)
         settle()
         assert not SQLitePreferences(db).read().show_work_card
         settings.close()
@@ -216,7 +216,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         app.menu_panel.tabs.setSelectedSegment_(0)
         app.show_active_tab()
         app.open_settings(page=SettingsPage.SCREEN)
-        settings._show_work_card.performClick_(None)
+        settings._screen_view.work_card_toggle.performClick_(None)
         settle()
         assert SQLitePreferences(db).read().show_work_card and not app.menu_panel.body.isHidden()
         assert app.menu_panel.root.frame() == original_frame

@@ -14,6 +14,7 @@ from AppKit import (
 from Foundation import NSObject
 
 from src.application.notifications import NotificationChannel
+from src.domain.preferences import Preferences
 from src.presentation.macos.design_system.cards import (
     card,
     card_height,
@@ -249,6 +250,24 @@ class NotificationPreferences:
     def departure_controls(self) -> tuple[NSPopUpButton, ...]:
         """알림 사용 여부에 따라 함께 켜고 끄는 퇴근 알림 입력이다."""
         return (self.departure,)
+
+    def render(self, value: Preferences | None, *, editable: bool) -> None:
+        """알림 초안을 각 입력에 표시하고 사용 여부에 맞춰 편집을 허용한다."""
+        self.inbox_display.render(value.inbox_fields if value else (), editable=editable)
+        self.enabled.setEnabled_(editable)
+        for control in (
+            *self.channels.values(),
+            *self.departure_controls,
+        ):
+            control.setEnabled_(editable and value is not None and value.notifications_enabled)
+
+        if value is None:
+            return
+
+        self.enabled.setState_(int(value.notifications_enabled))
+        for key, control in self.channels.items():
+            control.setState_(int(key in value.channels))
+        self.show_offsets(value.departure_offsets)
 
     def _switch_row(self, parent: NSView, title: str, row: int, rows: int) -> NSSwitch:
         """이름은 왼쪽, 기본 스위치는 카드 오른쪽 여백에 맞춘다."""

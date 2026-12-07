@@ -12,7 +12,6 @@ from AppKit import (
     NSColor,
     NSNoBorder,
     NSNoTitle,
-    NSPopUpButton,
     NSScreen,
     NSScrollView,
     NSView,
@@ -31,18 +30,7 @@ from src.application.notifications import NotificationChannel
 from src.application.notion_people import NotionPeople
 from src.application.notion_watch_desktop import WatchClient
 from src.application.settings.work_rules_settings import WorkRulesDocument
-from src.domain.preferences import (
-    DEPARTURE_DISPLAYS,
-)
-from src.presentation.macos.design_system.cards import (
-    card_height,
-    form_control_y,
-    form_row_y,
-    row_label,
-    settings_card,
-)
 from src.presentation.macos.design_system.controls import button, label
-from src.presentation.macos.design_system.tokens import CARD_PADDING, FORM_CONTROL_X
 from src.presentation.macos.glass_panel import auxiliary_window
 from src.presentation.macos.settings.app_info_view import AppInfoView
 from src.presentation.macos.settings.data_backup_view import DataBackupView
@@ -66,6 +54,7 @@ from src.presentation.macos.settings.preferences_controller import PreferencesCo
 from src.presentation.macos.settings.preferences_sidebar import PreferencesSidebar, SettingsPage
 from src.presentation.macos.settings.runtime_settings_controller import RuntimeSettingsController
 from src.presentation.macos.settings.runtime_settings_form import RuntimeSettingsForm
+from src.presentation.macos.settings.screen_preferences import ScreenPreferences
 from src.presentation.macos.settings.slack_settings_controller import SlackSettingsController
 from src.presentation.macos.settings.slack_settings_view import SlackSettingsView
 from src.presentation.macos.settings.watch_settings_view import WatchSettingsView
@@ -299,7 +288,9 @@ class PreferencesWindow:
             if watch_client is not None and open_url is not None
             else None
         )
-        self._build_screen_page(self._pages[SettingsPage.SCREEN], viewport)
+        self._screen_view = ScreenPreferences(
+            self._pages[SettingsPage.SCREEN], viewport, self._actions
+        )
         self._build_notification_page(self._pages[SettingsPage.NOTIFICATIONS], viewport, channels)
         if runtime_controller is not None:
             self._runtime_form = RuntimeSettingsForm(
@@ -348,29 +339,6 @@ class PreferencesWindow:
         parent.addSubview_(view)
         return view
 
-    def _build_screen_page(self, page: NSScrollView, viewport: float) -> None:
-        """메뉴바 근무 카드의 퇴근 표시 방식을 설정한다."""
-        height = max(284.0, viewport)
-        document = NSView.alloc().initWithFrame_(frame(0, 0, 584, height))
-        page.setDocumentView_(document)
-        work_card = settings_card(document, "근무 카드", 2, top=height - CARD_PADDING)
-        row = form_row_y(card_height(2), 0)
-        self._show_work_card = NSButton.checkboxWithTitle_target_action_(
-            "메뉴바에 근무 카드 표시", self._actions, "workCardVisibility:"
-        )
-        self._show_work_card.setFrame_(frame(FORM_CONTROL_X, form_control_y(row, 24), 220, 24))
-        work_card.addSubview_(self._show_work_card)
-        row = form_row_y(card_height(2), 1)
-        row_label(work_card, "퇴근 표시", row)
-        self._departure_display = NSPopUpButton.alloc().initWithFrame_pullsDown_(
-            frame(FORM_CONTROL_X - 3, form_control_y(row, 26), 160, 26), False
-        )
-        self._departure_display.addItemsWithTitles_(["퇴근 시각", "남은 시간"])
-        self._departure_display.setTarget_(self._actions)
-        self._departure_display.setAction_("departureDisplay:")
-        work_card.addSubview_(self._departure_display)
-        document.scrollPoint_((0, max(0, height - viewport)))
-
     def _build_notification_page(
         self, page: NSScrollView, viewport: float, channels: tuple[NotificationChannel, ...]
     ) -> None:
@@ -387,8 +355,6 @@ class PreferencesWindow:
         if self._identity_controller is not None and controls.permission_row is not None:
             parent, row_y = controls.permission_row
             self._identity_view = NotificationCheckView(parent, row_y, self._identity_controller)
-        self._enabled = controls.enabled
-        self._channels = controls.channels
 
     def _show_page(self, selected: SettingsPage) -> None:
         """선택한 기능만 보여주고 다른 페이지의 입력 상태는 유지한다."""
@@ -442,10 +408,10 @@ class PreferencesWindow:
     def change_departure_display(self) -> None:
         """고른 퇴근 표시 방식만 바꾸고 나머지 설정은 그대로 둔다."""
         value = self.controller.value
-        index = self._departure_display.indexOfSelectedItem()
-        if value is None or not 0 <= index < len(DEPARTURE_DISPLAYS):
+        display = self._screen_view.selected_departure_display()
+        if value is None or display is None:
             return
-        self.controller.change(replace(value, departure_display=DEPARTURE_DISPLAYS[index]))
+        self.controller.change(replace(value, departure_display=display))
         self.render()
 
     def change_inbox_fields(self, fields: tuple[str, ...]) -> None:
@@ -481,9 +447,11 @@ class PreferencesWindow:
         self.controller.change(
             replace(
                 value,
-                notifications_enabled=self._enabled.state() == 1,
+                notifications_enabled=self._notification_view.enabled.state() == 1,
                 channels=tuple(
-                    key for key, control in self._channels.items() if control.state() == 1
+                    key
+                    for key, control in self._notification_view.channels.items()
+                    if control.state() == 1
                 ),
             )
         )
@@ -781,27 +749,9 @@ class PreferencesWindow:
             return
         self._render_state = state
         editable = value is not None and controller.error is None and not controller.loading
-        self._show_work_card.setEnabled_(editable)
-        self._show_work_card.setState_(bool(value and value.show_work_card))
-        self._departure_display.setEnabled_(editable and bool(value and value.show_work_card))
-        if value is not None:
-            self._departure_display.selectItemAtIndex_(
-                DEPARTURE_DISPLAYS.index(value.departure_display)
-            )
-        self._notification_view.inbox_display.render(
-            value.inbox_fields if value else (), editable=editable
-        )
-        self._enabled.setEnabled_(editable)
-        for control in (
-            *self._channels.values(),
-            *self._notification_view.departure_controls,
-        ):
-            control.setEnabled_(editable and value is not None and value.notifications_enabled)
-        if value is not None:
-            self._enabled.setState_(int(value.notifications_enabled))
-            for key, control in self._channels.items():
-                control.setState_(int(key in value.channels))
-            self._notification_view.show_offsets(value.departure_offsets)
+        self._screen_view.render(value, editable=editable)
+        self._notification_view.render(value, editable=editable)
+
         self._status.setToolTip_(None)
         self._reload.setEnabled_(not controller.busy)
         self._status.setStringValue_(
