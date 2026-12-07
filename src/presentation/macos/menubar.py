@@ -250,7 +250,6 @@ class MenuBarApp:
         self._records_window: WorkRecordsWindow | None = None
         self._watch_client = watch_client
         self._today = today
-        self._display_day = today()
         self._preview = preview
         self._notification_status = notification_status
         self._panel_requested = panel_requested
@@ -271,13 +270,9 @@ class MenuBarApp:
         )
         app_item.setSubmenu_(app_menu)
         self._application.setMainMenu_(menu)
-        self._controller = DesktopController(client)
-        self._dirty = False
-        self._save_blocked = False
-        self._last_edit = 0.0
+        self._controller = DesktopController(client, today())
         # 남은 시간 표시를 1분마다 다시 그리기 위해 마지막으로 그린 분을 기억한다.
         self._countdown_minute = 0
-        self._base: DayUpdate | None = None
         self._next_refresh = time.monotonic() + 15
         self._status_item = NSStatusBar.systemStatusBar().statusItemWithLength_(
             NSVariableStatusItemLength
@@ -300,7 +295,7 @@ class MenuBarApp:
             todos,
             watch_client,
             open_url,
-            date.fromisoformat(self._display_day),
+            date.fromisoformat(self._controller.day),
             records_enabled=self._records_controller is not None,
         )
         self.menu_panel.layout(
@@ -393,13 +388,16 @@ class MenuBarApp:
 
     def _selection(self) -> DayUpdate | None:
         """처음 읽은 날짜·버전과 현재 선택값을 결합한다."""
-        if self._base is None:
+        snapshot = self._controller.snapshot
+        if snapshot is None:
             return None
         selected = self.menu_panel.leave.indexOfSelectedItem()
         if not 0 <= selected < len(SELECTABLE_LEAVES):
             return None
         return replace(
-            self._base, attendance=self.menu_panel.arrival_text(), leave=SELECTABLE_LEAVES[selected]
+            self._controller.draft or snapshot.update,
+            attendance=self.menu_panel.arrival_text(),
+            leave=SELECTABLE_LEAVES[selected],
         )
 
     def _forecast(self) -> None:
@@ -412,7 +410,7 @@ class MenuBarApp:
         displayed: datetime | None
         if actual is not None:
             displayed = actual
-        elif not self._dirty and snapshot.update.attendance is not None:
+        elif not self._controller.dirty and snapshot.update.attendance is not None:
             # 서버가 오늘 규칙으로 갱신한 예정 시각을 표시한다.
             displayed = snapshot.departure
         else:
@@ -446,7 +444,9 @@ class MenuBarApp:
             and displayed.astimezone(SEOUL).date().isoformat() != update.day
         )
         # 아직 기록하지 않은 날의 예상은 흐리게 두어 별도 문구 없이 확정값과 구분한다.
-        recorded = actual is not None or self._dirty or snapshot.update.attendance is not None
+        recorded = (
+            actual is not None or self._controller.dirty or snapshot.update.attendance is not None
+        )
         self.menu_panel.departure_label.setTextColor_(
             NSColor.labelColor() if recorded else NSColor.tertiaryLabelColor()
         )
@@ -483,31 +483,17 @@ class MenuBarApp:
 
     def mark_dirty(self) -> None:
         """빠른 연속 선택은 마지막 값으로 모으고 계산은 즉시 갱신한다."""
-        if self._base is None:
+        update = self._selection()
+        if update is None:
             return
-        # 저장 중에는 응답이 도착할 때 최신 선택을 다시 비교한다.
-        self._dirty = (
-            self._selection() != self._base
-            or self._controller.operation == "save"
-            and self._controller.busy
-        )
-        self._last_edit = time.monotonic()
+        self._controller.edit(update, time.monotonic())
         self._forecast()
         self._set_message("")
         self._render_activity()
 
     def _reset_workday(self, day: str) -> None:
         """날짜가 바뀌면 전날 입력 초안과 예상만 비우고 저장 기록은 보존한다."""
-        self._display_day = day
         self.menu_panel.todos.advance_today(date.fromisoformat(day))
-        self._dirty = self._save_blocked = False
-        self._base = None
-        self._controller.draft = None
-        self._controller.connected = False
-        self._controller.error = None
-        self._controller.conflict = False
-        if not self._controller.busy:
-            self._controller.snapshot = None
         self.menu_panel.set_arrival(9, 0)
         self.menu_panel.leave.selectItemAtIndex_(0)
         self.menu_panel.arrival.setEnabled_(False)
@@ -590,47 +576,23 @@ class MenuBarApp:
         if self._settings_window is not None:
             self._settings_window.tick()
         today = self._today()
-        if today != self._display_day:
+        if self._controller.advance_day(today):
             self._reset_workday(today)
-        operation = self._controller.operation
         if self._controller.poll():
-            snapshot = self._controller.snapshot
-            if snapshot is not None and snapshot.update.day != today:
-                # 자정 전에 시작한 요청의 늦은 응답으로 전날 근무를 다시 표시하지 않는다.
-                self._reset_workday(today)
-                self.refresh()
-                return
-            if operation == "save":
-                snapshot = self._controller.snapshot
-                if self._controller.error is None and snapshot is not None:
-                    self._base = snapshot.update
-                    selected = self._selection()
-                    self._dirty = selected is not None and (
-                        selected.attendance != self._base.attendance
-                        or selected.leave != self._base.leave
-                    )
-                    self._set_message("")
-                else:
-                    self._save_blocked = True
-            elif self._controller.error is None and not self._dirty:
-                snapshot = self._controller.snapshot
-                if snapshot is not None:
-                    self._set_message("")
+            if self._controller.error is None:
+                self._set_message("")
             self._render()
+        if self._controller.autosave(time.monotonic()):
+            self._render_activity()
         if (
-            self._dirty
-            and not self._save_blocked
-            and time.monotonic() - self._last_edit >= 0.35
-            and self._controller.can_edit
+            time.monotonic() >= self._next_refresh
+            and not self._controller.busy
+            and not self._controller.dirty
         ):
-            update = self._selection()
-            if update is not None and self._controller.save(update):
-                self._render_activity()
-        if time.monotonic() >= self._next_refresh and not self._controller.busy and not self._dirty:
             self.refresh()
         if (
             self._notification_status is not None
-            and not self._dirty
+            and not self._controller.dirty
             and self._controller.error is None
         ):
             error = self._notification_status()
@@ -643,20 +605,15 @@ class MenuBarApp:
 
     def refresh(self, *, manual: bool = False) -> None:
         """명시적 새로고침만 실패한 입력을 확정 기록으로 되돌린다."""
-        if self._controller.busy:
-            return
-        if manual and self._save_blocked:
-            self._dirty = False
-            self._base = None
-            self._save_blocked = False
-            self._controller.draft = None
-        if self._controller.refresh():
+        if self._controller.refresh(manual=manual):
             self._next_refresh = time.monotonic() + 15
             self._render_activity()
 
     def _render_activity(self) -> None:
         """작업 중에는 새로고침 요청이 겹치지 않게 한다."""
         self.menu_panel.refresh_button.setEnabled_(not self._controller.busy)
+        self.menu_panel.arrival.setEnabled_(self._controller.accepts_input)
+        self.menu_panel.leave.setEnabled_(self._controller.accepts_input)
 
     def _fill_form(self, snapshot: DayView) -> None:
         """조회한 확정 값을 표시하되 새 날짜를 자동 출근 기록하지 않는다."""
@@ -665,7 +622,6 @@ class MenuBarApp:
         self.menu_panel.set_arrival(clock.hour, clock.minute)
         selected = base.leave if base.leave != LeaveType.UNSELECTED else LeaveType.NONE
         self.menu_panel.leave.selectItemAtIndex_(SELECTABLE_LEAVES.index(selected))
-        self._base = base
         self._forecast()
 
     def _set_status_description(self, state: str) -> None:
@@ -687,7 +643,7 @@ class MenuBarApp:
             self._set_status_description(title)
             self._render_activity()
             return
-        if not self._dirty:
+        if not self._controller.dirty:
             self._fill_form(snapshot)
         else:
             self._forecast()
@@ -709,13 +665,10 @@ class MenuBarApp:
         if (
             snapshot.state in {"weekend_manual", "non_workday"}
             and snapshot.update.attendance is None
-            and not self._dirty
+            and not self._controller.dirty
             and not controller.error
         ):
             self._set_message("휴무")
-        enabled = controller.connected and not controller.conflict
-        self.menu_panel.arrival.setEnabled_(enabled)
-        self.menu_panel.leave.setEnabled_(enabled)
 
     def open_main(self) -> None:
         """Finder와 메뉴바 버튼에서 같은 알림함을 연다."""
@@ -781,7 +734,7 @@ class MenuBarApp:
         """근무 카드나 기록 창에서 저장할 내용이 남았는지 확인한다."""
         records = self._records_controller
         return (
-            self._dirty
+            self._controller.dirty
             or (self._controller.busy and self._controller.operation == "save")
             or bool(records and (records.dirty or records.saving))
         )
@@ -828,7 +781,9 @@ class MenuBarApp:
             self._preferences_controller.dirty and self._preferences_controller.error is None
         ):
             return True
-        if self._dirty or (self._controller.busy and self._controller.operation == "save"):
+        if self._controller.dirty or (
+            self._controller.busy and self._controller.operation == "save"
+        ):
             self._set_message("저장 확인 후 종료")
             return True
         return self._update_pending()
