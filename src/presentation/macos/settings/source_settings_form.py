@@ -2,7 +2,6 @@
 
 from collections import Counter
 from collections.abc import Callable
-from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from uuid import uuid4
 
@@ -70,6 +69,7 @@ from src.presentation.macos.settings.connected_sources_view import (
     source_menu_name,
 )
 from src.presentation.macos.settings.settings_editor import SourceEditor
+from src.presentation.macos.settings.source_lookup import SourceLookup
 from src.presentation.macos.utils.layout import frame, place_label
 
 # 연결 카드는 Notion 표·표 선택·이름·표 종류·카테고리 다섯 줄이다.
@@ -183,18 +183,16 @@ class SourceSettingsForm:
         open_categories: Callable[[], None] | None = None,
     ) -> None:
         """컬렉션 편집과 칼럼 조회의 상태를 나눠 구성한다."""
-        self.editor, self._client, self._viewport = editor, client, viewport
+        self.editor, self._viewport = editor, viewport
         self._page = page
         self.open_categories = open_categories if open_categories is not None else lambda: None
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="source-columns")
-        self._pending: Future[tuple[SourceSchema, ...]] | None = None
+        self._lookup = SourceLookup(client)
         self._generation = -1
         self._selected = 0
         self._original: dict[str, object] = {}
         self._profiles: tuple[SourceSchema, ...] = ()
         self._schema: SourceSchema | None = None
         self._lookup_reference = ""
-        self._pending_reference = ""
         self._remove_pending = False
         self._categories: tuple[SourceCategory, ...] = ()
         self._options_open = False
@@ -214,7 +212,6 @@ class SourceSettingsForm:
         self._actions.owner = self
         self.document = NSView.alloc().initWithFrame_(frame(0, 0, 584, viewport))
         page.setDocumentView_(self.document)
-        self._tables_pending: Future[tuple[SourceTable, ...]] | None = None
         self._tables: tuple[SourceTable, ...] = ()
         # 연결한 표를 한 줄씩 보여 주는 목록 카드다. 줄은 상태가 바뀔 때 다시 그린다.
         self._source_list = ConnectedSourcesView(self.document, self._actions)
@@ -303,7 +300,7 @@ class SourceSettingsForm:
     @property
     def busy(self) -> bool:
         """저장·탭 조작과 칼럼 조회가 겹치지 않게 한다."""
-        return self._pending is not None
+        return self._lookup.inspecting
 
     @property
     def message(self) -> str:
@@ -413,10 +410,10 @@ class SourceSettingsForm:
 
     def find_tables(self) -> None:
         """사용자가 누를 때만 연동에 공유된 표 목록을 읽는다."""
-        if self.busy or self._tables_pending is not None or not self.editor.editable:
+        if self.busy or self._lookup.listing or not self.editor.editable:
             return
         self.error = None
-        self._tables_pending = self._executor.submit(self._client.tables, "notion")
+        self._lookup.list_tables()
 
     def _show_tables(self) -> None:
         """읽은 표 목록을 ‘찾기…’ 버튼 아래 메뉴로 보여 준다."""
@@ -679,38 +676,28 @@ class SourceSettingsForm:
             self.error = "원본 표 주소 또는 데이터 소스 ID를 입력하세요."
             return
         self.error = None
-        self._pending_reference = reference
-        self._pending = self._executor.submit(
-            self._client.inspect, "notion", reference, rounds=self._uses_rounds()
-        )
+        self._lookup.inspect(reference, rounds=self._uses_rounds())
 
     def poll(self) -> None:
         """완료한 응답만 현재 페이지 상태에 반영한다."""
-        if self._tables_pending is not None and self._tables_pending.done():
-            pending, self._tables_pending = self._tables_pending, None
-            try:
-                self._tables = pending.result()
-                self._show_tables()
-            except Exception as error:
-                self.error = (
-                    str(error)
-                    if isinstance(error, SourceSettingsError)
-                    else "표 목록을 읽지 못했습니다."
-                )
-        if self._pending is None or not self._pending.done():
-            return
-        result, self._pending = self._pending, None
         try:
-            profiles = result.result()
-        except Exception as error:
+            tables = self._lookup.take_tables()
+            if tables is not None:
+                self._tables = tables
+                self._show_tables()
+        except SourceSettingsError as error:
+            self.error = str(error)
+        except Exception:
+            self.error = "표 목록을 읽지 못했습니다."
+        try:
+            result = self._lookup.take_schema()
+        except SourceSettingsError as error:
             self._open_after_inspect = False
-            self.error = (
-                str(error)
-                if isinstance(error, SourceSettingsError)
-                else "칼럼 조회에 실패했습니다."
-            )
+            self.error = str(error)
             return
-        self._lookup_reference = self._pending_reference
+        if result is None:
+            return
+        self._lookup_reference, profiles = result
         prior_id = self._schema.id if self._schema else self._original.get("dataSourceId")
         # 조회 결과로 표 목록을 교체하기 전에 현재 폼이 저장된 표를 편집 중인지 확인한다.
         first_saved_lookup = self._schema is None and self._uses_saved_layout()
@@ -1401,9 +1388,7 @@ class SourceSettingsForm:
         self._header_title.setStringValue_(
             self.name.stringValue().strip() or ("새 연결" if not self._original else "연결")
         )
-        self._find.setEnabled_(
-            editable and not self._remove_pending and self._tables_pending is None
-        )
+        self._find.setEnabled_(editable and not self._remove_pending and not self._lookup.listing)
         self._remove.setTitle_("해제 취소" if self._remove_pending else "연결 해제")
         self._remove.setEnabled_(editable and bool(self._original))
         enabled = editable and not self._remove_pending
@@ -1448,4 +1433,4 @@ class SourceSettingsForm:
 
     def close(self) -> None:
         """설정 창을 종료할 때 자동으로 외부 조회를 반복하지 않는다."""
-        self._executor.shutdown(wait=False, cancel_futures=True)
+        self._lookup.close()
