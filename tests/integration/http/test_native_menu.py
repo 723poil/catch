@@ -155,7 +155,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         window.toggle_read(0)
         settle()
         assert not watch.row.read and not app.menu_panel.read_all_button.isHidden()
-        from AppKit import NSTextField
+        from AppKit import NSProgressIndicator, NSProgressIndicatorStyleSpinning, NSTextField
 
         # 여러 속성의 문맥은 도움말을 열지 않고도 두 줄 이상으로 읽힌다.
         document = window.scroll.documentView()
@@ -184,11 +184,13 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
             )
 
         def loading_positions() -> list[float]:
-            """문서 안 로딩 문구의 실제 세로 위치를 확인한다."""
+            """문서 안 회전 표시기의 실제 세로 위치를 확인한다."""
             return [
                 field.frame()[0][1]
                 for field in window.scroll.documentView().subviews()
-                if isinstance(field, NSTextField) and field.stringValue() == "불러오는 중…"
+                if isinstance(field, NSProgressIndicator)
+                and field.style() == NSProgressIndicatorStyleSpinning
+                and field.isIndeterminate()
             ]
 
         with patch.object(watch, "inbox", side_effect=paged_inbox):

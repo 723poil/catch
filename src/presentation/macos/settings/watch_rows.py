@@ -6,8 +6,9 @@ from datetime import datetime
 from AppKit import (
     NSButton,
     NSColor,
+    NSProgressIndicator,
+    NSProgressIndicatorStyleSpinning,
     NSScrollView,
-    NSTextAlignmentCenter,
     NSTextField,
     NSView,
 )
@@ -153,6 +154,10 @@ class WatchRowViewport:
     def __init__(self, scroll: NSScrollView) -> None:
         """첫 배치 전에는 스크롤 알림을 무시한다."""
         self.scroll = scroll
+        self.spinner = NSProgressIndicator.alloc().initWithFrame_(frame(0, 0, 16, 16))
+        self.spinner.setStyle_(NSProgressIndicatorStyleSpinning)
+        self.spinner.setIndeterminate_(True)
+        self.spinner.setDisplayedWhenStopped_(False)
         self.rows: tuple[PageRow | InboxRow, ...] = ()
         self.direction = 0
         self.edges = [0.0]
@@ -168,12 +173,14 @@ class WatchRowViewport:
         return max(0.0, top - y - height)
 
     def set_loading(self, direction: int) -> None:
-        """읽는 쪽 끝에 안내 행을 넣고 완료 시 현재 스크롤 위치를 복원한다."""
+        """읽는 쪽 끝에 회전 표시기을 넣고 완료 시 현재 스크롤 위치를 복원한다."""
         doc = self.doc
         if doc is None or self.direction == direction:
             return
         offset = self.top_offset()
         self.direction = direction
+        if not direction:
+            self.spinner.stopAnimation_(None)
         viewport = self.scroll.contentView().bounds()[1][1]
         height = max(viewport, self.edges[-1] + (_LOADING_HEIGHT if direction else 0))
         # 크기를 바꾸는 중 전달되는 스크롤 통지는 최종 좌표에서 한 번 처리한다.
@@ -249,8 +256,9 @@ class WatchRowViewport:
             if self.direction < 0:
                 height -= _LOADING_HEIGHT
             y = height if self.direction < 0 else height - self.edges[-1] - _LOADING_HEIGHT
-            indicator = label(doc, "불러오는 중…", 0, y + 4, self.width, secondary=True)
-            indicator.setAlignment_(NSTextAlignmentCenter)
+            self.spinner.setFrame_(frame((self.width - 16) / 2, y + 6, 16, 16))
+            doc.addSubview_(self.spinner)
+            self.spinner.startAnimation_(None)
         if first < last:
             card(
                 doc,
