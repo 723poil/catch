@@ -165,6 +165,7 @@ def identified_pid(pidfile: Path, roots: tuple[Path, ...], role: Role) -> int | 
             for root in roots
             for invocation in (
                 f"{executable} -m src {command}",
+                f"{executable} {root / '.venv/bin/catch'} {command}",
                 f"{executable} {root / '.venv/bin/maeng-mate'} {command}",
             )
         }

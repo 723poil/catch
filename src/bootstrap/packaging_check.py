@@ -35,7 +35,7 @@ def check_skill_install(home: Path) -> None:
         raise RuntimeError("두 대상의 스킬 설치 버전이 동봉 버전과 다릅니다.")
     expected = bundled_files()
     for root in (".agents", ".claude"):
-        destination = home / root / "skills/maeng-mate"
+        destination = home / root / "skills/catch"
         if any((destination / name).read_bytes() != data for name, data in expected.items()):
             raise RuntimeError("동봉 스킬 설치 결과가 일치하지 않습니다.")
 
@@ -51,7 +51,7 @@ def check_bundle() -> None:
         with (contents / "Info.plist").open("rb") as stream:
             info = plistlib.load(stream)
         profile = current_profile()
-        if info.get("CFBundleVersion") != version("maeng-mate"):
+        if info.get("CFBundleVersion") != version("catch"):
             raise RuntimeError("업데이트 비교 버전과 설치 버전이 다릅니다.")
         if info.get("SUPublicEDKey"):
             from src.infrastructure.sparkle_updates import load_controller
@@ -79,7 +79,7 @@ def check_bundle() -> None:
             )
             if result.returncode or result.stdout.strip() != "ready":
                 raise RuntimeError("동봉 알림 앱 확인 실패")
-    with tempfile.TemporaryDirectory(prefix="maeng-bundle-check-") as directory:
+    with tempfile.TemporaryDirectory(prefix="catch-bundle-check-") as directory:
         check_skill_install(Path(directory))
         path = str(Path(directory) / "app.sqlite3")
         initialize_database(path)
@@ -137,7 +137,7 @@ def check_bundle() -> None:
         json.dumps(
             {
                 "ok": True,
-                "version": version("maeng-mate"),
+                "version": version("catch"),
                 "architecture": platform.machine(),
                 "api": True,
                 "mcp": True,

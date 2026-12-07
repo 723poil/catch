@@ -16,7 +16,7 @@ VERSION = "2.10.1"
 DIGEST = "1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27"
 CACHE = ROOT / ".cache/sparkle"
 TOOLS = ROOT / "build/distribution-assets/sparkle"
-RELEASES = "https://github.com/723poil/maeng-mate/releases"
+RELEASES = "https://github.com/723poil/catch/releases"
 NAMESPACE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
 
 

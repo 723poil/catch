@@ -41,7 +41,7 @@ class UpdateChecks:
         pending: Callable[[], bool],
     ) -> None:
         """설정 창의 표시 여부와 무관하게 메뉴바에서 조회 상태를 보관한다."""
-        self.current = version("maeng-mate")
+        self.current = version("catch")
         self.actions = actions
         self.target = UpdateAction.alloc().init()
         self.target.owner = self

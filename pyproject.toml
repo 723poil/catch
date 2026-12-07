@@ -1,5 +1,5 @@
 [project]
-name = "maeng-mate"
+name = "catch"
 version = "1.1.2"
 description = "개인 PC 상주형 업무 비서"
 license = "MIT"
@@ -15,6 +15,8 @@ dependencies = [
 ]
 
 [project.scripts]
+catch = "src.bootstrap.cli:main"
+# 이전 stdio 연결 설정도 같은 CLI로 실행한다.
 maeng-mate = "src.bootstrap.cli:main"
 
 [project.optional-dependencies]

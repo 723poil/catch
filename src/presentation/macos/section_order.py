@@ -32,7 +32,7 @@ SECTION_LABELS = {
     "work": "근무",
     "calendar": "캘린더",
 }
-DRAG_TYPE = "local.maeng-mate.section-order"
+DRAG_TYPE = "local.catch.section-order"
 
 
 class DraggingInfo(Protocol):

@@ -31,7 +31,7 @@ class AppInfoView:
         name = label(document, "Catch", 0, top - 30, PAGE_WIDTH, size=22, bold=True)
         name.setAlignment_(NSTextAlignmentCenter)
         # 개발 실행본은 배포 버전과 섞이지 않게 버전 옆에 함께 밝힌다.
-        current = updates.current if updates is not None else version("maeng-mate")
+        current = updates.current if updates is not None else version("catch")
         development = updates is not None and updates.actions.is_development
         details = label(
             document,

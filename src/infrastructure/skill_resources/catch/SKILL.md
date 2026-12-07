@@ -1,5 +1,5 @@
 ---
-name: maeng-mate
+name: catch
 description: Catch MCP로 앱 연결 상태와 오늘의 개인 근무 기록을 조회한다.
 ---
 

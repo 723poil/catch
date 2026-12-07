@@ -117,9 +117,7 @@ def create_backup(
                 "workRules": saved_rules is not None,
             }
             # 사용자 위치에는 검증한 휴대용 자료만 쓰고, 동시 저장 때 기존 파일을 덮지 않는다.
-            with tempfile.TemporaryDirectory(
-                dir=target.parent, prefix=".maeng-mate-"
-            ) as publication:
+            with tempfile.TemporaryDirectory(dir=target.parent, prefix=".catch-") as publication:
                 output = Path(publication) / "backup"
                 descriptor = os.open(output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
                 stream = files.enter_context(os.fdopen(descriptor, "wb"))

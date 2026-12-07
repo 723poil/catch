@@ -79,7 +79,7 @@ def validate_ui(root: Path, address: str, admin: str) -> list[str]:
         slack_controller=slack,
     )
     # 로그인 서비스·기본 지원 폴더 없이 실제 제품 설정 창만 띄운다.
-    window._window.setTitle_("Maeng Mate · #49 isolated PDD")
+    window._window.setTitle_("Catch · #49 isolated PDD")
     window._window.orderFront_(None)
     results: list[str] = []
     try:
@@ -192,7 +192,7 @@ def validate_ui(root: Path, address: str, admin: str) -> list[str]:
 
 def main() -> None:
     """고유 임시 프로필·포트와 프로세스를 만들고 종료 후 비밀값을 제거한다."""
-    root = Path(tempfile.mkdtemp(prefix="maeng-mate-49-pdd-"))
+    root = Path(tempfile.mkdtemp(prefix="catch-49-pdd-"))
     admin = secrets.token_urlsafe(48)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))

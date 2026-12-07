@@ -81,7 +81,7 @@ def start() -> None:
             isolated.enter_context(
                 patch.object(work_rules, "SQLiteDayStore", partial(SQLiteDayStore, now=lambda: now))
             )
-        isolated.enter_context(patch.object(sys, "argv", ["maeng-mate", command]))
+        isolated.enter_context(patch.object(sys, "argv", ["catch", command]))
         main()
 
 

@@ -30,7 +30,7 @@
 
 ## 코드 구조
 
-소스는 `src/` 아래 역할별 계층으로 나눈다. `maeng_mate/` 같은 프로젝트명 패키지를 중간에 추가하지 않는다. import는 `src.domain`처럼 시작한다.
+소스는 `src/` 아래 역할별 계층으로 나눈다. `catch/` 같은 프로젝트명 패키지를 중간에 추가하지 않는다. import는 `src.domain`처럼 시작한다.
 
 - `domain/`: dataclass 업무 모델과 순수 전략. 다른 계층이나 SDK, 환경, DB에 의존하지 않는다.
 - `application/`: 유스케이스, 포트, 실행 DTO, 오류. domain과 같은 계층만 참조한다.

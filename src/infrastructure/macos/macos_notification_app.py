@@ -74,7 +74,7 @@ class MacNotificationApp:
                 self._revision = revision
                 return
             plist_path = self._bundle / "Contents/Info.plist"
-            icon_path = self._bundle / "Contents/Resources/MaengMate.icns"
+            icon_path = self._bundle / "Contents/Resources/Catch.icns"
             marker = self._bundle.parent / "notification-identity.json"
             if not plist_path.is_file() or self._bundle.is_symlink():
                 raise ValueError("알림 앱 설치가 필요합니다. service install을 실행하세요.")
@@ -93,7 +93,7 @@ class MacNotificationApp:
                 **current,
                 "CFBundleName": identity.name,
                 "CFBundleDisplayName": identity.name,
-                "CFBundleIconFile": "MaengMate.icns",
+                "CFBundleIconFile": "Catch.icns",
             }
             # 설정값이 같아도 업데이트로 기본 도안이 바뀌었으면 등록된 아이콘을 교체한다.
             desired_icon = icon_icns(

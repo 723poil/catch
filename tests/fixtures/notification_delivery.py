@@ -137,7 +137,7 @@ def run_app(environment: DeliveryEnvironment) -> None:
     from src.bootstrap.desktop import run_menubar
 
     profile = BuildProfile(
-        "local.maeng-mate.dev.notification-pdd." + secrets.token_hex(6),
+        "local.catch.dev.notification-pdd." + secrets.token_hex(6),
         "UnusedNotificationPdd",
         environment.port,
     )

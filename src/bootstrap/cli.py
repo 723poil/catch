@@ -10,7 +10,7 @@ from src.bootstrap.environment import ConfigError
 
 def main() -> None:
     """오류 원문 없이 종료하고 MCP stdout은 프로토콜 전용으로 유지한다."""
-    parser = argparse.ArgumentParser(prog="maeng-mate")
+    parser = argparse.ArgumentParser(prog="catch")
     parser.add_argument(
         "command",
         choices=[
