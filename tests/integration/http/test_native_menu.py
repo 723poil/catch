@@ -84,7 +84,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
             app._controller.busy
             or app._preferences_controller.busy
             or app._preferences_controller.dirty
-            or app._dirty
+            or app._controller.dirty
             or app.menu_panel.todos.controller.busy
             or app.menu_panel.panel_inbox.future is not None
             or (
@@ -119,7 +119,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
             window.root.frame()[0][1] + window.root.frame()[1][1]
             <= app.menu_panel.inbox_header.frame()[0][1]
         )
-        assert window.rows == (watch.row,)
+        assert window.rows[0] == watch.row
         panel_height = app.menu_panel.root.frame()[1][1]
         # 두 탭은 같은 크기를 사용하며 전환으로 알림의 읽음 상태를 바꾸지 않는다.
         # 패널 좌표에서 날짜와 탭의 시작점, 수집 주기의 오른쪽 여백을 확인한다.
@@ -164,18 +164,42 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
             for field in document.subviews()
             if isinstance(field, NSTextField) and "상태가 바뀌었습니다." in field.stringValue()
         ]
-        assert len(details) == 1 and details[0].frame()[1][1] >= 26
-        assert window.older_button.isEnabled() and not window.newer_button.isEnabled()
-        window.older()
+        assert details and all(field.frame()[1][1] >= 26 for field in details)
+        # 화면 끝에서 다음 커서의 결과가 기존 행 아래에 붙는다.
+        window.tick(True)
         settle()
-        assert window.rows == (watch.older_row,)
-        assert not window.older_button.isEnabled() and window.newer_button.isEnabled()
+        assert window.rows == (watch.row, watch.older_row)
         window.load()
         settle()
-        assert window.rows == (watch.older_row,)
-        window.newer()
+        assert window.rows == (watch.row, watch.older_row)
+        from dataclasses import replace
+
+        def paged_inbox(archived: bool, before: str | None = None) -> InboxPage:
+            """동일 시각의 합성 알림 175건을 커서로 나눠 반환한다."""
+            start = int(before or 0)
+            end = min(start + 50, 175)
+            return InboxPage(
+                tuple(replace(watch.row, id=str(n)) for n in range(start, end)),
+                str(end) if end < 175 else None,
+            )
+
+        with patch.object(watch, "inbox", side_effect=paged_inbox):
+            window.load()
+            settle()
+            for last_id in ("149", "174"):
+                window.scroll.documentView().scrollPoint_((0, 0))
+                window.tick(True)
+                settle()
+                assert window.rows[-1].id == last_id and len(window.rows) <= 100
+                assert len(window.scroll.documentView().subviews()) < 100
+            for first_id in ("50", "0"):
+                doc = window.scroll.documentView()
+                doc.scrollPoint_((0, doc.frame()[1][1]))
+                window.tick(True)
+                settle()
+                assert window.rows[0].id == first_id
+        window.load()
         settle()
-        assert window.rows == (watch.row,)
         window.open_row(0)
         settle()
         assert opened == [watch.url] and watch.row.read
@@ -266,7 +290,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         assert settings._selected_page == SettingsPage.SCREEN
         assert_on_screen()
         assert not settings._window.isVisible()
-        assert window.tab == "inbox" and window.rows == (watch.row,)
+        assert window.tab == "inbox" and window.rows[0] == watch.row
         assert app.menu_panel.arrival_text() == "09:00"
         assert asyncio.run(service.read())["revision"] == 0
         app.menu_panel.leave.selectItemAtIndex_(3)
@@ -284,7 +308,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
         app.menu_panel.set_arrival(10, 0)
         app.menu_panel.leave.selectItemAtIndex_(0)
         app.mark_dirty()
-        app._last_edit -= 1
+        app._controller._last_edit -= 1
         app.tick()
         assert app._controller.busy
         app.menu_panel.set_arrival(8, 30)

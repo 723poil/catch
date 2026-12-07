@@ -13,7 +13,7 @@ from AppKit import (
     NSTextField,
     NSView,
 )
-from Foundation import NSObject
+from Foundation import NSNotificationCenter, NSObject
 
 from src.application.notion_links import notion_link
 from src.application.notion_watch_desktop import InboxRow, PageRow, WatchClient
@@ -21,14 +21,12 @@ from src.presentation.macos.design_system.cards import card
 from src.presentation.macos.design_system.controls import button, label, symbol
 from src.presentation.macos.design_system.tokens import CARD_PADDING, CARD_WIDTH
 from src.presentation.macos.settings.watch_list_query import (
-    CursorPath,
-    InboxPosition,
     Rows,
     Tab,
     WatchListResult,
     read_watch_list,
 )
-from src.presentation.macos.settings.watch_rows import draw_watch_rows
+from src.presentation.macos.settings.watch_rows import WatchRowViewport
 from src.presentation.macos.utils.layout import frame
 
 
@@ -37,17 +35,13 @@ class WatchActions(NSObject):
 
     owner: "WatchSettingsView"
 
+    def scrolled_(self, sender: object) -> None:
+        """스크롤 좌표에 맞춰 보이는 행만 즉시 배치한다."""
+        self.owner.viewport.render()
+
     def reload_(self, sender: object) -> None:
         """저장된 현재 목록을 다시 읽는다."""
         self.owner.load()
-
-    def older_(self, sender: object) -> None:
-        """현재 커서보다 이전의 알림을 표시한다."""
-        self.owner.older()
-
-    def newer_(self, sender: object) -> None:
-        """직전에 본 더 최근 페이지를 다시 읽는다."""
-        self.owner.newer()
 
     def add_(self, sender: object) -> None:
         """입력한 감시 주소를 저장한다."""
@@ -116,29 +110,20 @@ class WatchSettingsView:
         self.scroll.setAutohidesScrollers_(True)
         self.root.addSubview_(self.scroll)
         self.status = label(self.root, "", 20, 14, 238, secondary=True)
-        self.newer_button = button(
-            self.root,
-            "최근 알림",
-            self.width - (194 if panel else 317),
-            10,
-            90,
-            self.actions,
-            "newer:",
-        )
-        self.older_button = button(
-            self.root,
-            "이전 알림",
-            self.width - (100 if panel else 223),
-            10,
-            90,
-            self.actions,
-            "older:",
-        )
         self.pages_empty_icon = None if panel else symbol(self.root, "tray", 272, self.height / 2)
         if self.pages_empty_icon is not None:
             self.pages_empty_icon.setFrame_(frame(self.width / 2 - 20, self.height / 2, 40, 40))
             self.pages_empty_icon.setHidden_(True)
-        self._position = InboxPosition()
+        self._window = WatchListResult()
+        self.viewport = WatchRowViewport(self.scroll)
+        NSNotificationCenter.defaultCenter().addObserver_selector_name_object_(
+            self.actions,
+            "scrolled:",
+            "NSViewBoundsDidChangeNotification",
+            self.scroll.contentView(),
+        )
+        self.scroll.contentView().setPostsBoundsChangedNotifications_(True)
+        self.retry_after = 0.0
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="watch-ui")
         self._mutating = False
         self.interval_seconds: int | None = None
@@ -152,14 +137,12 @@ class WatchSettingsView:
     def show(self, tab: Tab = "inbox") -> None:
         """열린 창을 재사용하고 다른 목록의 행은 즉시 지운다."""
         if tab != self.tab:
-            self._position = InboxPosition()
+            self._window = WatchListResult()
             self.rows = ()
             self.draw()
         self.tab = tab
         self.interval_seconds = None
         pages = tab == "pages"
-        self.older_button.setHidden_(pages or self._position.next_cursor is None)
-        self.newer_button.setHidden_(pages or self._position.newer is None)
         self.connection.setHidden_(not pages)
         self.scroll.setFrame_(
             frame(
@@ -177,9 +160,7 @@ class WatchSettingsView:
     def footer_height(self) -> float:
         """이전 목록이나 오류 안내가 있을 때만 조작 영역의 높이를 확보한다."""
         error = self.future is None and self.rows and self.status.stringValue()
-        return (
-            38.0 if self._position.next_cursor or self._position.newer is not None or error else 4.0
-        )
+        return 38.0 if error else 4.0
 
     def resize_panel(self, height: float) -> None:
         """알림 수에 맞춰 목록 높이를 바꾸고 위쪽 카드의 정렬을 유지한다."""
@@ -206,27 +187,11 @@ class WatchSettingsView:
         """입력한 페이지 주소와 확인 전 쓰기만 앱 종료에서 보호한다."""
         return self._mutating or bool(self.input.stringValue().strip())
 
-    def older(self) -> None:
-        """서버가 준 커서가 있을 때만 한 페이지 더 읽는다."""
-        path = self._position.older
-        if path is None:
-            return
-
-        self.load(cursors=path)
-
-    def newer(self) -> None:
-        """이전 조회의 기준만 보존하여 최근 방향으로 이동한다."""
-        path = self._position.newer
-        if path is None:
-            return
-
-        self.load(cursors=path)
-
     def load(
         self,
         mutation: Callable[[], None] | None = None,
         *,
-        cursors: CursorPath | None = None,
+        direction: int = 0,
         background: bool = False,
     ) -> None:
         """쓰기와 그 뒤의 조회를 같은 작업자에서 순서대로 실행한다."""
@@ -234,8 +199,9 @@ class WatchSettingsView:
             return
         tab = self.loaded_tab = self.tab
 
-        path = self._position.path if cursors is None else cursors
-        self.future = self.executor.submit(read_watch_list, self.client, tab, path, mutation)
+        self.future = self.executor.submit(
+            read_watch_list, self.client, tab, self._window, direction, mutation
+        )
         self._mutating = mutation is not None
         if not background:
             message = "저장 중…" if mutation else "불러오는 중…"
@@ -247,8 +213,6 @@ class WatchSettingsView:
                 self.progress_label.setStringValue_(message)
             self.status.setAlignment_(0)
             self.status.setFrame_(frame(20, 14, 238, 20))
-        self.older_button.setEnabled_(False)
-        self.newer_button.setEnabled_(False)
         self.reload_button.setEnabled_(False)
         self.add_button.setEnabled_(False)
         self.input.setEnabled_(False)
@@ -258,8 +222,16 @@ class WatchSettingsView:
     def tick(self, visible: bool) -> None:
         """완료 결과를 메인 스레드에 반영하고 열린 알림함만 다시 조회한다."""
         if self.future is None:
-            if visible and self.tab != "pages" and time.monotonic() >= self.next_refresh:
-                self.load(background=True)
+            if visible and self.tab == "inbox" and time.monotonic() >= self.retry_after:
+                clip = self.scroll.contentView().bounds()
+                pages = self._window.pages
+                # AppKit 기본 문서는 아래가 0이다. 현재 창 경계에서만 더 읽는다.
+                if pages and pages[-1].next_cursor and clip[0][1] <= 1:
+                    self.load(direction=1, background=True)
+                elif len(self._window.history) > 1 and self.viewport.top_offset() <= 1:
+                    self.load(direction=-1, background=True)
+                elif time.monotonic() >= self.next_refresh:
+                    self.load(background=True)
             return
         if not self.future.done():
             return
@@ -271,8 +243,8 @@ class WatchSettingsView:
             if self.loaded_tab == self.tab:
                 # 이동 실패 시 화면과 이동 이력을 함께 직전 성공 상태로 유지한다.
                 self.rows = result.rows
-                self._position = result.position
-                self.interval_seconds = result.interval_seconds
+                self._window = result
+                self.interval_seconds = result.pages[0].interval_seconds if result.pages else None
             self.status.setStringValue_(
                 ""
                 if self.rows
@@ -283,6 +255,7 @@ class WatchSettingsView:
             if self.clear_input:
                 self.input.setStringValue_("")
         except (ValueError, RuntimeError, OSError) as error:
+            self.retry_after = time.monotonic() + 15
             self.status.setStringValue_(str(error))
         self.clear_input = False
         self.future = None
@@ -291,10 +264,6 @@ class WatchSettingsView:
         self.input.setEnabled_(True)
         self.add_button.setEnabled_(True)
         self.reload_button.setEnabled_(True)
-        self.older_button.setEnabled_(self._position.next_cursor is not None)
-        self.newer_button.setEnabled_(self._position.newer is not None)
-        self.older_button.setHidden_(self._position.next_cursor is None)
-        self.newer_button.setHidden_(self._position.newer is None)
         if not self.rows and self.status.stringValue() in {
             "알림이 없습니다.",
             "연결한 페이지가 없습니다.",
@@ -320,8 +289,7 @@ class WatchSettingsView:
 
     def draw(self) -> None:
         """현재 표시 설정과 행을 네이티브 목록에 반영한다."""
-        self.content_height = draw_watch_rows(
-            self.scroll,
+        self.content_height = self.viewport.draw(
             self.list_width,
             self.rows,
             self.inbox_fields,
@@ -373,4 +341,5 @@ class WatchSettingsView:
 
     def close(self) -> None:
         """이미 시작한 변경을 마치고 작업자를 정리한다."""
+        NSNotificationCenter.defaultCenter().removeObserver_(self.actions)
         self.executor.shutdown(wait=True)
