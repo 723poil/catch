@@ -299,20 +299,31 @@ class MenuBarApp:
             records_enabled=self._records_controller is not None,
         )
         self.menu_panel.layout(
-            self._status_item.button(), show_work_card=self._preferences.show_work_card
+            self._status_item.button(),
+            show_work_card=self._preferences.show_work_card,
+            show_lists=bool(self._preferences.panel_lists),
         )
         self._timer: NSTimer | None = None
         self.refresh()
 
     def show_active_tab(self) -> None:
         """같은 본문 영역에서 선택한 목록만 표시하고 새로 읽는다."""
-        todo = self.menu_panel.tabs.selectedSegment() == 1
+        lists = self._preferences.panel_lists
+        # 단일 목록은 선택기를 숨기되 같은 선택 상태로 본문과 도구를 갱신한다.
+        if len(lists) == 1:
+            self.menu_panel.tabs.setSelectedSegment_(int(lists[0] == "todos"))
+        todo = "todos" in lists and self.menu_panel.tabs.selectedSegment() == 1
+        inbox = "inbox" in lists and not todo
+        self.menu_panel.inbox_header.setHidden_(not lists)
+        self.menu_panel.tabs.setHidden_(len(lists) != 2)
+        self.menu_panel.list_title.setHidden_(len(lists) != 1)
+        self.menu_panel.list_title.setStringValue_("할 일" if todo else "알림함")
         self.menu_panel.todos.root.setHidden_(not todo)
-        self.menu_panel.panel_inbox.root.setHidden_(todo)
-        self.menu_panel.inbox_progress.setHidden_(todo)
+        self.menu_panel.panel_inbox.root.setHidden_(not inbox)
+        self.menu_panel.inbox_progress.setHidden_(not inbox)
         if todo:
             self.menu_panel.todos.load()
-        else:
+        elif inbox:
             self.menu_panel.panel_inbox.show("inbox")
         self._update_interval()
         self._update_read_all()
@@ -521,12 +532,18 @@ class MenuBarApp:
             self._forecast()
         visible = self.menu_panel.window.is_visible()
         self.menu_panel.todos.tick()
-        self.menu_panel.panel_inbox.tick(visible and self.menu_panel.tabs.selectedSegment() == 0)
+        self.menu_panel.panel_inbox.tick(
+            visible
+            and "inbox" in self._preferences.panel_lists
+            and self.menu_panel.tabs.selectedSegment() == 0
+        )
         if visible:
             self._update_interval()
             self._update_read_all()
             self.menu_panel.layout(
-                self._status_item.button(), show_work_card=self._preferences.show_work_card
+                self._status_item.button(),
+                show_work_card=self._preferences.show_work_card,
+                show_lists=bool(self._preferences.panel_lists),
             )
         if self._panel_requested and self._panel_requested():
             self.open_main()
@@ -563,9 +580,14 @@ class MenuBarApp:
         if self._preferences_controller.tick():
             confirmed = self._preferences_controller.confirmed
             if confirmed is not None:
+                lists_changed = self._preferences.panel_lists != confirmed.panel_lists
                 self._preferences = confirmed
+                if lists_changed and visible:
+                    self.show_active_tab()
                 self.menu_panel.layout(
-                    self._status_item.button(), show_work_card=self._preferences.show_work_card
+                    self._status_item.button(),
+                    show_work_card=self._preferences.show_work_card,
+                    show_lists=bool(self._preferences.panel_lists),
                 )
                 self.menu_panel.panel_inbox.set_inbox_fields(confirmed.inbox_fields)
                 self._render()

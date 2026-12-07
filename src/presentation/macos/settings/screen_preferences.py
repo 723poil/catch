@@ -20,7 +20,7 @@ class ScreenPreferences:
 
     def __init__(self, page: NSScrollView, viewport: float, actions: NSObject) -> None:
         """메뉴바 근무 카드의 퇴근 표시 방식을 설정한다."""
-        height = max(284.0, viewport)
+        height = max(2 * card_height(2) + 3 * CARD_PADDING, viewport)
         document = NSView.alloc().initWithFrame_(frame(0, 0, PAGE_WIDTH, height))
         page.setDocumentView_(document)
         work_card = settings_card(document, "근무 카드", 2, top=height - CARD_PADDING)
@@ -39,6 +39,19 @@ class ScreenPreferences:
         self._departure_display.setTarget_(actions)
         self._departure_display.setAction_("departureDisplay:")
         work_card.addSubview_(self._departure_display)
+        list_card = settings_card(
+            document,
+            "메뉴바에 표시할 목록",
+            2,
+            top=height - 2 * CARD_PADDING - card_height(2),
+        )
+        self.list_toggles: dict[str, NSButton] = {}
+        for index, (key, title) in enumerate((("inbox", "알림함"), ("todos", "할 일"))):
+            toggle = NSButton.checkboxWithTitle_target_action_(title, actions, "panelLists:")
+            row = form_row_y(card_height(2), index)
+            toggle.setFrame_(frame(FORM_CONTROL_X, form_control_y(row, 24), 220, 24))
+            list_card.addSubview_(toggle)
+            self.list_toggles[key] = toggle
         document.scrollPoint_((0, max(0, height - viewport)))
 
     def selected_departure_display(self) -> DepartureDisplay | None:
@@ -51,6 +64,9 @@ class ScreenPreferences:
 
     def render(self, value: Preferences | None, *, editable: bool) -> None:
         """편집 가능 여부와 근무 카드 선택에 맞춰 컨트롤 상태를 반영한다."""
+        for key, toggle in self.list_toggles.items():
+            toggle.setEnabled_(editable)
+            toggle.setState_(bool(value and key in value.panel_lists))
         self.work_card_toggle.setEnabled_(editable)
         self.work_card_toggle.setState_(bool(value and value.show_work_card))
         self._departure_display.setEnabled_(editable and bool(value and value.show_work_card))
