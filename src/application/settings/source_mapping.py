@@ -32,8 +32,11 @@ def uses_saved_layout(
     return canonical_identity(schema_id) == canonical_identity(saved)
 
 
-def matches_property(candidate: str, previous: str, rounds: bool) -> bool:
+def matches_property(candidate: str, previous: str | None, rounds: bool) -> bool:
     """하위 표는 이름을 그대로 비교하고 일반 표는 속성 ID의 인코딩 차이를 허용한다."""
+    if previous is None:
+        return False
+
     return candidate == previous if rounds else unquote(candidate) == unquote(previous)
 
 

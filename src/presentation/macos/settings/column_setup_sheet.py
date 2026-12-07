@@ -1,13 +1,12 @@
 """수집 소스의 원본 속성을 이미 등록된 카테고리 칼럼에 연결한다."""
 
 from collections.abc import Callable, Mapping
-from urllib.parse import unquote
+from functools import partial
 from weakref import proxy
 
 from AppKit import (
     NSBackingStoreBuffered,
     NSPanel,
-    NSPopUpButton,
     NSSegmentedControl,
     NSSegmentSwitchTrackingSelectOne,
     NSView,
@@ -16,12 +15,12 @@ from AppKit import (
 )
 from Foundation import NSObject
 
-from src.application.settings.category_column_types import accepts_column_type
+from src.application.settings.source_mapping import matches_property
 from src.application.settings.source_settings_contracts import SourceColumn, SourceSettingsError
 from src.domain.category_configuration import CategoryColumn, ColumnBinding
 from src.presentation.macos.design_system.controls import button, label
-from src.presentation.macos.design_system.form_controls import popup, scroll
-from src.presentation.macos.settings.column_labels import TYPE_LABELS
+from src.presentation.macos.design_system.form_controls import scroll
+from src.presentation.macos.settings.column_bindings_editor import ColumnBindingsEditor
 from src.presentation.macos.settings.source_classification_editor import SourceClassificationEditor
 from src.presentation.macos.utils.layout import frame
 
@@ -55,7 +54,7 @@ class ColumnSetupSheet:
         columns: tuple[CategoryColumn, ...],
         available: tuple[SourceColumn, ...],
         links: Mapping[str, ColumnBinding],
-        apply: Callable[[dict[str, ColumnBinding]], str | None],
+        apply: Callable[[dict[str, ColumnBinding], dict[str, object]], str | None],
         closed: Callable[[bool], None],
         *,
         rounds: bool = False,
@@ -63,8 +62,6 @@ class ColumnSetupSheet:
     ) -> None:
         """현재 카테고리와 소스 조회기의 결과로 수집 속성·분류·저장 칼럼 연결을 구성한다."""
         self.parent, self._apply, self._closed = parent, apply, closed
-        self._links, self._rounds = links, rounds
-        self._connections: dict[str, tuple[NSPopUpButton, tuple[SourceColumn, ...]]] = {}
         self._actions = ColumnSheetActions.alloc().init()
         self._actions.owner = proxy(self)
         self.window = NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(
@@ -91,7 +88,9 @@ class ColumnSetupSheet:
             content.addSubview_(page)
             self._pages.append(page)
         roles, classification_page, category_columns = self._pages
-        self._layout_columns(category_columns, columns, available, links)
+        self._bindings = ColumnBindingsEditor(
+            category_columns, columns, available, links, rounds=rounds
+        )
         label(
             roles,
             "항목 제목과 날짜·필터에 사용할 원본 속성을 고르세요.",
@@ -100,67 +99,18 @@ class ColumnSetupSheet:
             605,
             secondary=True,
         )
-        self.classification = SourceClassificationEditor(
+        self._classification = SourceClassificationEditor(
             classification_page,
             scroll(classification_page, 0, 39, 642, 210),
             available,
             classification or {},
-            self.same_property,
+            partial(matches_property, rounds=rounds),
         )
         self._roles = scroll(roles, 0, 0, 642, 290)
         self._status = label(content, "", 22, 18, 413, size=12, secondary=True)
         button(content, "취소", 465, 15, 90, self._actions, "cancel:").setKeyEquivalent_("\x1b")
         button(content, "적용", 568, 15, 96, self._actions, "apply:").setKeyEquivalent_("\r")
         self.select_tab(0)
-
-    def _layout_columns(
-        self,
-        parent: NSView,
-        columns: tuple[CategoryColumn, ...],
-        available: tuple[SourceColumn, ...],
-        links: Mapping[str, ColumnBinding],
-    ) -> None:
-        """등록된 칼럼 값으로 읽을 수 있는 Notion 속성만 보여 준다."""
-        if not columns:
-            label(
-                parent,
-                "이 카테고리에 저장 칼럼이 없습니다. 카테고리 설정에서 먼저 추가하세요.",
-                8,
-                302,
-                622,
-                secondary=True,
-            )
-            return
-        label(parent, "카테고리 저장 칼럼", 10, 312, 210, bold=True)
-        label(parent, "Notion 원본 속성", 255, 312, 374, bold=True)
-        listing = scroll(parent, 0, 0, 642, 297)
-        height = max(297, 16 + 38 * len(columns))
-        rows = NSView.alloc().initWithFrame_(frame(0, 0, 628, height))
-        for index, column in enumerate(columns):
-            y = height - 36 - index * 38
-            name = label(rows, column.name, 10, y + 5, 151)
-            name.setToolTip_(column.name)
-            label(rows, TYPE_LABELS[column.kind], 164, y + 5, 80, secondary=True)
-            options = tuple(
-                item for item in available if accepts_column_type("notion", column.kind, item.kind)
-            )
-            picker = popup(rows, 255, y, 365, ["연결 안 함", *(item.name for item in options)])
-            previous = links.get(column.id)
-            selected = next(
-                (
-                    i
-                    for i, item in enumerate(options, 1)
-                    if previous is not None and self.same_property(item.id, previous.property_id)
-                ),
-                0,
-            )
-            picker.selectItemAtIndex_(selected)
-            picker.setEnabled_(bool(options))
-            if not options:
-                picker.setToolTip_("이 표에는 값 종류가 맞는 속성이 없습니다.")
-            self._connections[column.id] = (picker, options)
-        listing.setDocumentView_(rows)
-        rows.scrollPoint_((0, max(0, height - 297)))
 
     def show(self) -> None:
         """설정 창에 연결 시트를 연다."""
@@ -183,37 +133,21 @@ class ColumnSetupSheet:
 
     def apply(self) -> None:
         """카테고리마다 같은 칸에 현재 소스의 원본 속성을 연결한다."""
-        links = {}
-        for key, (control, candidates) in self._connections.items():
-            index = control.indexOfSelectedItem() - 1
-            if 0 <= index < len(candidates):
-                selected = candidates[index]
-                previous = self._links.get(key)
-                property_id = (
-                    previous.property_id
-                    if previous is not None
-                    and self.same_property(selected.id, previous.property_id)
-                    else selected.id
-                )
-                links[key] = ColumnBinding(property_id, selected.kind)
+        links = self._bindings.draft()
         try:
-            self.classification.draft()
+            classification = self._classification.draft()
         except SourceSettingsError as error:
             self.select_tab(1)
             self._status.setStringValue_(str(error))
             return
-        message = self._apply(links)
+
+        message = self._apply(links, classification)
         if message:
             self._status.setStringValue_(message)
             self.select_tab(0)
             return
-        self.finish(True)
 
-    def same_property(self, selected: str, previous: str | None) -> bool:
-        """일반 표는 ID 인코딩 차이를 허용하고 차시 이름은 정확히 비교한다."""
-        if previous is None:
-            return False
-        return selected == previous if self._rounds else unquote(selected) == unquote(previous)
+        self.finish(True)
 
     def finish(self, applied: bool) -> None:
         """시트를 닫고 변경 여부를 전달한다."""

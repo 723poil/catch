@@ -12,7 +12,7 @@
 
 설정 카드의 제목, 입력 행 이름과 구분선은 `src/presentation/macos/design_system/cards.py`에서 관리한다. 간격과 크기는 같은 패키지의 `tokens.py`, 입력 컨트롤은 `form_controls.py`, 설정과 근무 기록이 함께 쓰는 상태 배지는 `status_badge.py`에 둔다. 화면별 문구, 데이터 매핑, 이벤트 처리는 화면이 담당한다. 알림함과 연결 목록의 행 측정 및 배치는 `src/presentation/macos/settings/watch_rows.py`가 맡고, 조회와 사용자 조작은 `watch_settings_view.py`에서 처리한다.
 
-메뉴바 패널의 컨트롤 생성과 배치는 `menu_panel_view.py`에서 담당한다. `menubar.py`는 타이머, 조회·저장, 창 전환과 종료를 조정한다. 소스와 카테고리 설정 화면은 `settings_editor.py`의 편집 계약과 `column_labels.py`의 칼럼 표시명을 공유한다. 연결한 표 목록의 행·선택 강조·버튼은 `settings/connected_sources_view.py`에서 관리한다. 소스 설정 폼은 편집 상태에 따라 선택과 추가를 허용하고 목록에 표시할 저장값을 전달한다. 표 목록과 칼럼 조회는 `settings/source_lookup.py`가 단일 작업자에서 실행한다. 폼은 완료된 결과를 한 번 받아 메뉴와 입력값에 반영한다. 부모 표 정렬 메뉴는 `settings/parent_sort_options.py`에서 저장값과 현재 편집값으로 구성한다. 조회한 스키마에서 사라진 숫자 칼럼도 선택값으로 보존한다.
+메뉴바 패널의 컨트롤 생성과 배치는 `menu_panel_view.py`에서 담당한다. `menubar.py`는 타이머, 조회·저장, 창 전환과 종료를 조정한다. 소스와 카테고리 설정 화면은 `settings_editor.py`의 편집 계약과 `column_labels.py`의 칼럼 표시명을 공유한다. 연결한 표 목록의 행·선택 강조·버튼은 `settings/connected_sources_view.py`에서 관리한다. 소스 설정 폼은 편집 상태에 따라 선택과 추가를 허용하고 목록에 표시할 저장값을 전달한다. 표 목록과 칼럼 조회는 `settings/source_lookup.py`가 단일 작업자에서 실행한다. 폼은 완료된 결과를 한 번 받아 메뉴와 입력값에 반영한다. 부모 표 정렬 메뉴는 `settings/parent_sort_options.py`에서 저장값과 현재 편집값으로 구성한다. 조회한 스키마에서 사라진 숫자 칼럼도 선택값으로 보존한다. 칼럼 연결 시트는 적용할 때 칼럼 연결 편집기와 분류 편집기에서 초안을 읽어 폼에 함께 전달한다. 취소하면 시트를 열기 전의 역할 선택을 복원한다.
 
 ## 맥락
 

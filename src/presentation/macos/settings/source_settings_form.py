@@ -1077,7 +1077,9 @@ class SourceSettingsForm:
         self.render()
         self._column_panel.show()
 
-    def _apply_columns(self, selected: dict[str, ColumnBinding]) -> str | None:
+    def _apply_columns(
+        self, selected: dict[str, ColumnBinding], classification: dict[str, object]
+    ) -> str | None:
         """원본 연결을 검증한 뒤 소스 저장 초안에 반영한다."""
         try:
             self._validate_roles(self._selected_columns())
@@ -1085,8 +1087,8 @@ class SourceSettingsForm:
             return str(error)
         if self._mode() == "leave" and 1 not in self._selected_options().values():
             return "승인된 휴가에 쓰는 상태를 하나 이상 선택하세요."
-        if self._column_panel is not None:
-            self._classification = self._column_panel.classification.draft()
+
+        self._classification = classification
         self._category_links = selected
         return None
 
