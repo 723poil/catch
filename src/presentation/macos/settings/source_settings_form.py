@@ -9,12 +9,10 @@ from uuid import uuid4
 from AppKit import (
     NSBox,
     NSButton,
-    NSColor,
     NSMenu,
     NSMenuItem,
     NSPopUpButton,
     NSScrollView,
-    NSTextAlignmentRight,
     NSTextField,
     NSView,
 )
@@ -50,7 +48,6 @@ from src.presentation.macos.design_system.cards import (
     card_height,
     form_control_y,
     form_divider,
-    form_dividers,
     form_row_y,
 )
 from src.presentation.macos.design_system.controls import button, label
@@ -68,29 +65,20 @@ from src.presentation.macos.design_system.tokens import (
     PAGE_TOP,
 )
 from src.presentation.macos.settings.column_setup_sheet import ColumnSetupSheet
+from src.presentation.macos.settings.connected_sources_view import (
+    ConnectedSourcesView,
+    source_menu_name,
+)
 from src.presentation.macos.settings.settings_editor import SourceEditor
 from src.presentation.macos.utils.layout import frame, place_label
 
 # 연결 카드는 Notion 표·표 선택·이름·표 종류·카테고리 다섯 줄이다.
 HEADER_HEIGHT = card_height(5)
-# 연결한 표 목록 카드에서 한 줄의 높이다.
-SOURCE_ROW = FORM_ROW
 # 새 표에서 종류가 맞는 첫 칼럼을 미리 골라 둘 역할이다. 사람 칸은 본인 ID 설정이 필요해 고르지 않는다.
 AUTO_ROLES = frozenset({"title", "status", "dueDate", "period"})
 # 고급 카드를 접었을 때는 제목 줄만 남는다.
 COLLAPSED_OPTIONS = CARD_PADDING + CARD_TITLE + CARD_PADDING
 COLLECTION_MODES: tuple[SourceKind, ...] = ("task", "meeting", "leave")
-
-
-def source_menu_name(raw: dict[str, object], position: int) -> str:
-    """소스명을 표시하고 아직 카테고리가 필요한 연결을 표시한다."""
-    name = str(raw.get("name") or f"표 {position}")
-    return name if raw.get("categoryId") else f"{name} · 카테고리 선택 필요"
-
-
-def kind_title(kind: object) -> str:
-    """수집 방식을 사용자가 아는 표 종류 이름으로 바꾼다."""
-    return "일정" if kind == "meeting" else "휴가 승인" if kind == "leave" else "할 일"
 
 
 def recommended_mode(schema: SourceSchema) -> int:
@@ -229,9 +217,7 @@ class SourceSettingsForm:
         self._tables_pending: Future[tuple[SourceTable, ...]] | None = None
         self._tables: tuple[SourceTable, ...] = ()
         # 연결한 표를 한 줄씩 보여 주는 목록 카드다. 줄은 상태가 바뀔 때 다시 그린다.
-        self._sources_view = NSView.alloc().initWithFrame_(frame(16, 0, CARD_WIDTH, 0))
-        self.document.addSubview_(self._sources_view)
-        self._source_rows: list[NSButton] = []
+        self._source_list = ConnectedSourcesView(self.document, self._actions)
 
         # 연결 카드는 지금 필요한 줄만 보인다. 위치는 `_place_header`가 줄 구성에 맞춰 정한다.
         self._header = NSView.alloc().initWithFrame_(frame(16, 0, CARD_WIDTH, HEADER_HEIGHT))
@@ -413,69 +399,7 @@ class SourceSettingsForm:
         """연결한 표를 한 줄씩 그리고 지금 편집 중인 줄을 강조한다."""
         state = self.editor.state
         sources = state.settings.sources if state is not None else ()
-        names = {category.id: category.name for category in self._categories}
-        rows = [
-            (
-                source_menu_name(raw, index + 1),
-                f"{names.get(str(raw.get('categoryId')), '카테고리 없음')} · {kind_title(raw.get('kind'))}",
-            )
-            for index, raw in enumerate(sources)
-        ]
-        # 새 연결은 아래 연결 카드가 보여 주므로 목록에 줄을 만들지 않는다.
-        # 저장된 연결이 하나도 없으면 목록 카드 자체를 숨긴다.
-        height = card_height(len(rows)) if rows else 0.0
-        self._sources_view.setSubviews_([])
-        self._sources_view.setFrameSize_((CARD_WIDTH, height))
-        self._sources_view.setHidden_(not rows)
-        card(self._sources_view, 0, 0, CARD_WIDTH, height)
-        form_dividers(self._sources_view, height, len(rows))
-        title = label(self._sources_view, "연결한 표", 0, 0, 300, size=13, bold=True)
-        place_label(title, CARD_PADDING, height - CARD_PADDING - CARD_TITLE, 300, CARD_TITLE)
-        self._new = button(
-            self._sources_view,
-            "표 연결",
-            CARD_WIDTH - CARD_PADDING - 88 + BUTTON_BEZEL_INSET,
-            height - CARD_PADDING - CARD_TITLE - 3,
-            88,
-            self._actions,
-            "newSource:",
-        )
-        self._source_rows = []
-        for index, (name, detail) in enumerate(rows):
-            y = form_row_y(height, index)
-            selected = index == self._selected
-            if selected:
-                # 선택한 줄은 위아래로 여유를 둔 옅은 바탕으로만 표시한다.
-                mark = card(
-                    self._sources_view,
-                    CARD_PADDING / 2,
-                    y + 6,
-                    CARD_WIDTH - CARD_PADDING,
-                    SOURCE_ROW - 12,
-                    input_area=True,
-                )
-                mark.setFillColor_(NSColor.labelColor().colorWithAlphaComponent_(0.07))
-                mark.setBorderWidth_(0)
-            caption = label(self._sources_view, name, 0, 0, 260, size=13, bold=selected)
-            place_label(caption, CARD_PADDING, y, 260, SOURCE_ROW)
-            sub_caption = label(self._sources_view, detail, 0, 0, 240, size=12, secondary=True)
-            place_label(sub_caption, CARD_WIDTH - CARD_PADDING - 240, y, 240, SOURCE_ROW)
-            sub_caption.setAlignment_(NSTextAlignmentRight)
-            # 줄 전체를 누를 수 있게 투명 버튼을 맨 위에 둔다.
-            hit = button(
-                self._sources_view,
-                "",
-                0,
-                y,
-                CARD_WIDTH,
-                self._actions,
-                "pickSource:",
-                bordered=False,
-            )
-            hit.setFrame_(frame(0, y, CARD_WIDTH, SOURCE_ROW))
-            hit.setTransparent_(True)
-            hit.setTag_(index)
-            self._source_rows.append(hit)
+        self._source_list.render(sources, self._categories, self._selected)
 
     def pick_source(self, index: int) -> None:
         """목록 줄을 누르면 숨긴 선택 모델을 거쳐 기존 선택 흐름을 그대로 쓴다."""
@@ -989,7 +913,7 @@ class SourceSettingsForm:
             offset = max(0.0, old_height - self._viewport - origin)
         if self._body is not None:
             self._body.setHidden_(True)
-            self.document.setSubviews_([self._sources_view, self._header, self._detail])
+            self.document.setSubviews_([self._source_list.root, self._header, self._detail])
         self._role_names.clear()
         self._mapping.clear()
         self._options.clear()
@@ -1099,7 +1023,7 @@ class SourceSettingsForm:
     def _summary(self, offset: float = 0.0) -> None:
         """메인 폼에는 편집기 대신 선택 상태와 열기 버튼을 둔다."""
         if self._body is not None:
-            self.document.setSubviews_([self._sources_view, self._header, self._detail])
+            self.document.setSubviews_([self._source_list.root, self._header, self._detail])
         self._refresh_sort()
         height = card_height(1)
         body = NSView.alloc().initWithFrame_(frame(16, 0, CARD_WIDTH, height))
@@ -1317,7 +1241,7 @@ class SourceSettingsForm:
         # 하위 표를 모을 때만 부모 항목 줄과 안내 줄이 끼어든다.
         rows = ["url", "sort", "rounds", *(("parent", "hint") if nested else ()), "remove"]
         detail_height = card_height(len(rows)) if self._options_open else COLLAPSED_OPTIONS
-        sources_height = self._sources_view.frame()[1][1]
+        sources_height = self._source_list.root.frame()[1][1]
         header_height = self._place_header()
         sources_gap = CARD_GAP if sources_height else 0.0
         top_height = sources_height + sources_gap + header_height
@@ -1332,7 +1256,9 @@ class SourceSettingsForm:
         )
         self.document.setFrameSize_((584, height))
         top = height - PAGE_TOP
-        self._sources_view.setFrame_(frame(16, top - sources_height, CARD_WIDTH, sources_height))
+        self._source_list.root.setFrame_(
+            frame(16, top - sources_height, CARD_WIDTH, sources_height)
+        )
         top -= sources_height + sources_gap
         self._header.setFrame_(frame(16, top - header_height, CARD_WIDTH, header_height))
         top -= header_height + CARD_GAP
@@ -1471,8 +1397,7 @@ class SourceSettingsForm:
             self._layout(self._body_height)
         editable = self.editor.editable and not self.busy
         self.list.setEnabled_(editable and not self.editor.dirty)
-        for row in self._source_rows:
-            row.setEnabled_(editable and not self.editor.dirty)
+        self._source_list.set_enabled(editable and not self.editor.dirty)
         self._header_title.setStringValue_(
             self.name.stringValue().strip() or ("새 연결" if not self._original else "연결")
         )
@@ -1499,7 +1424,6 @@ class SourceSettingsForm:
         ):
             control.setEnabled_(enabled)
         self.sort_direction.setEnabled_(enabled and self.sort.indexOfSelectedItem() > 0)
-        self._new.setEnabled_(editable and not self.editor.dirty)
         self._manage.setEnabled_(editable and not self.editor.dirty)
         if not self._categories:
             for control in (
