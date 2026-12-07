@@ -1,15 +1,19 @@
 """선택한 근무일의 정정 입력과 확정 상태를 표시한다."""
 
+from datetime import date
+
 from AppKit import NSBox, NSBoxSeparator, NSButton, NSColor, NSFont, NSPopUpButton, NSView
 from Foundation import NSObject
 
-from src.application.work_records import WorkRecordCorrection, WorkRecordItem
-from src.application.workday import LEAVE_LABELS, SELECTABLE_LEAVES
+from src.application.work_records import WorkRecordDetail
+from src.application.workday import LEAVE_LABELS, SELECTABLE_LEAVES, extra_work_label
+from src.domain.work_dates import SEOUL
 from src.presentation.macos.design_system.controls import button, label
 from src.presentation.macos.design_system.status_badge import StatusBadge
 from src.presentation.macos.utils.layout import frame
-from src.presentation.macos.work_records_controller import WorkRecordsController
+from src.presentation.macos.work_records_controller import WorkRecordInput, WorkRecordsController
 from src.presentation.macos.work_records_fields import RecordClockPicker
+from src.presentation.macos.work_records_table import WEEKDAYS
 
 
 class WorkRecordCorrectionForm:
@@ -45,28 +49,13 @@ class WorkRecordCorrectionForm:
         self._cancel = button(content, "취소", 700, height - 370, 80, actions, "cancel:")
         self._save = button(content, "저장", 788, height - 370, 80, actions, "save:")
 
-    def is_changed(self, item: WorkRecordItem) -> bool:
-        """화면에 표시한 휴가 선택을 기준으로 확정값과 초안을 비교한다."""
-        leave = item.leave if item.leave in SELECTABLE_LEAVES else SELECTABLE_LEAVES[0]
-        return (
-            self._arrival.value() != item.arrival
-            or self._departure.value() != item.departure
-            or self._leave.indexOfSelectedItem() != SELECTABLE_LEAVES.index(leave)
-            or (self._overtime.state() == 1) != item.overtime
-        )
-
-    def correction(self, item: WorkRecordItem) -> WorkRecordCorrection | None:
-        """빈 실제 시각은 그대로 두고 조회한 리비전으로 정정 요청을 만든다."""
-        selected = self._leave.indexOfSelectedItem()
-        if not 0 <= selected < len(SELECTABLE_LEAVES):
-            return None
-
-        return WorkRecordCorrection(
-            item.day,
-            item.revision,
+    def read_input(self) -> WorkRecordInput:
+        """컨트롤에서 실제 입력을 읽고 유효한 휴가 선택만 값으로 변환한다."""
+        index = self._leave.indexOfSelectedItem()
+        return WorkRecordInput(
             self._arrival.value(),
             self._departure.value(),
-            SELECTABLE_LEAVES[selected],
+            SELECTABLE_LEAVES[index] if 0 <= index < len(SELECTABLE_LEAVES) else None,
             self._overtime.state() == 1,
         )
 
@@ -93,23 +82,45 @@ class WorkRecordCorrectionForm:
         self._departure.set_enabled(editable)
         self._leave.setEnabled_(editable)
         self._overtime.setEnabled_(editable)
-        labels = controller.selected_day_labels
-        self._day.setStringValue_(labels.title)
-        self._day.setTextColor_(
-            {
-                "label": NSColor.labelColor,
-                "blue": NSColor.systemBlueColor,
-                "red": NSColor.systemRedColor,
-            }[labels.tone]()
-        )
-        self._overtime.setTitle_(labels.work_label)
-        self._overtime.setToolTip_(labels.work_tooltip)
-        expected_text, font_size = controller.expected_departure_display
-        self._expected.setFont_(NSFont.boldSystemFontOfSize_(font_size))
-        self._expected.setStringValue_(expected_text)
-        enabled, tooltip = controller.confirmation_button_state
-        self._confirm.setEnabled_(enabled)
-        self._confirm.setToolTip_(tooltip)
+        self._show_day(controller.selected)
+        self._show_expected(detail if detail and detail.item.day == controller.selected else None)
+        reason = controller.confirmation_blocked_reason
+        self._confirm.setEnabled_(reason is None)
+        self._confirm.setToolTip_(reason or "퇴근 예정 시각을 실제 퇴근 시간으로 기록합니다.")
         self._save.setEnabled_(controller.can_save)
         self._cancel.setEnabled_(controller.can_cancel)
         self._badge.update(*controller.status_badge)
+
+    def _show_day(self, day: date | None) -> None:
+        """상세 응답을 기다리는 동안에도 선택한 날짜의 요일과 근무 유형을 표시한다."""
+        title = "날짜를 선택하세요."
+        color = NSColor.labelColor()
+        work_label = "야근"
+        if day is not None:
+            weekday = day.weekday()
+            title = f"{day.month}월 {day.day}일 {WEEKDAYS[weekday]}요일"
+            if weekday == 5:
+                color = NSColor.systemBlueColor()
+            elif weekday == 6:
+                color = NSColor.systemRedColor()
+            work_label = extra_work_label(day)
+
+        self._day.setStringValue_(title)
+        self._day.setTextColor_(color)
+        self._overtime.setTitle_(work_label)
+        self._overtime.setToolTip_(
+            f"{work_label} 여부를 기록합니다. 퇴근 예정 계산은 바뀌지 않습니다."
+        )
+
+    def _show_expected(self, detail: WorkRecordDetail | None) -> None:
+        """당일 확정 범위를 벗어난 예정 시각에는 월·일도 표시한다."""
+        text, size = "—", 18
+        if detail is not None and detail.expected_departure is not None:
+            expected = detail.expected_departure.astimezone(SEOUL)
+            if detail.confirmation_blocked_reason:
+                text, size = expected.strftime("%m/%d %H:%M"), 14
+            else:
+                text = expected.strftime("%H:%M")
+
+        self._expected.setStringValue_(text)
+        self._expected.setFont_(NSFont.boldSystemFontOfSize_(size))

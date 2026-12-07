@@ -12,25 +12,19 @@ from src.application.work_records import (
     WorkRecordsClient,
     WorkRecordsMonth,
 )
-from src.application.workday import extra_work_label
-from src.domain.daily_work import departure_due
+from src.application.workday import SELECTABLE_LEAVES
+from src.domain.daily_work import LeaveType, departure_due
 from src.domain.work_dates import SEOUL
-
-WEEKDAYS = ("월", "화", "수", "목", "금", "토", "일")
 
 
 @dataclass(frozen=True)
-class SelectedDayLabels:
-    """한 선택 날짜에서 정한 날짜 제목과 추가근무 체크박스 문구다."""
+class WorkRecordInput:
+    """폼에서 읽은 실제 시각과 휴가·추가근무 선택이다."""
 
-    title: str
-    tone: str
-    work_label: str
-
-    @property
-    def work_tooltip(self) -> str:
-        """체크박스 제목을 사용해 같은 근무 유형을 안내한다."""
-        return f"{self.work_label} 여부를 기록합니다. 퇴근 예정 계산은 바뀌지 않습니다."
+    arrival: str | None
+    departure: str | None
+    leave: LeaveType | None
+    overtime: bool
 
 
 @dataclass(frozen=True)
@@ -178,11 +172,33 @@ class WorkRecordsController:
         self.blocked = False
         self._detail_pending = self._executor.submit(self._client.detail, day)
 
-    def edited(self, changed: bool) -> None:
-        """자동 저장하지 않고 저장·취소 선택을 기다린다."""
-        if self.editable:
-            self.dirty = changed
-            self.error = None
+    def edited(self, values: WorkRecordInput) -> None:
+        """현재 폼 입력을 확정값과 비교하고 저장 또는 취소를 기다린다."""
+        if not self.editable or self.detail is None:
+            return
+
+        item = self.detail.item
+        # 선택 목록에 없는 기존 휴가 값은 폼에 표시한 기본 선택과 비교한다.
+        leave = item.leave if item.leave in SELECTABLE_LEAVES else SELECTABLE_LEAVES[0]
+        self.dirty = values != WorkRecordInput(item.arrival, item.departure, leave, item.overtime)
+        self.error = None
+
+    def save_input(self, values: WorkRecordInput) -> None:
+        """조회한 날짜와 리비전에 실제 입력을 결합해 정정 요청을 전달한다."""
+        if self.detail is None or values.leave is None:
+            return
+
+        item = self.detail.item
+        self.save(
+            WorkRecordCorrection(
+                item.day,
+                item.revision,
+                values.arrival,
+                values.departure,
+                values.leave,
+                values.overtime,
+            )
+        )
 
     @property
     def can_save(self) -> bool:
@@ -217,32 +233,6 @@ class WorkRecordsController:
             return
         self.error = None
         self._save_pending = self._executor.submit(self._client.save, value)
-
-    @property
-    def selected_day_labels(self) -> SelectedDayLabels:
-        """현재 선택에서 날짜 제목과 색조, 추가근무 문구를 함께 정한다."""
-        day = self.selected
-        if day is None:
-            return SelectedDayLabels("날짜를 선택하세요.", "label", "야근")
-
-        # 상세 조회가 끝나기 전에도 현재 선택한 요일을 표시한다.
-        weekday = day.weekday()
-        title = f"{day.month}월 {day.day}일 {WEEKDAYS[weekday]}요일"
-        tone = {5: "blue", 6: "red"}.get(weekday, "label")
-        return SelectedDayLabels(title, tone, extra_work_label(day))
-
-    @property
-    def expected_departure_display(self) -> tuple[str, int]:
-        """선택한 날짜의 서울 기준 퇴근 예정 문구와 글자 크기를 반환한다."""
-        detail = self.detail
-        if detail is None or detail.item.day != self.selected or detail.expected_departure is None:
-            return "—", 18
-
-        expected = detail.expected_departure.astimezone(SEOUL)
-        # 당일 확정 범위를 벗어나면 버튼과 같은 판정으로 월·일도 표시한다.
-        if detail.confirmation_blocked_reason is not None:
-            return expected.strftime("%m/%d %H:%M"), 14
-        return expected.strftime("%H:%M"), 18
 
     @property
     def confirmation_blocked_reason(self) -> str | None:
@@ -288,18 +278,9 @@ class WorkRecordsController:
         return self.confirmation_blocked_reason or ""
 
     @property
-    def confirmation_button_state(self) -> tuple[bool, str]:
-        """한 번 확인한 차단 사유로 확정 버튼의 활성 여부와 도움말을 함께 정한다."""
-        reason = self.confirmation_blocked_reason
-        if reason is not None:
-            return False, reason
-        return True, "퇴근 예정 시각을 실제 퇴근 시간으로 기록합니다."
-
-    @property
     def can_confirm(self) -> bool:
         """버튼의 비활성 사유가 없을 때만 확정 요청을 허용한다."""
-        enabled, _ = self.confirmation_button_state
-        return enabled
+        return self.confirmation_blocked_reason is None
 
     def confirm(self) -> None:
         """수정 저장과 구분된 버튼에서 선택 버전의 퇴근 예정시간을 확정한다."""

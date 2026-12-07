@@ -108,22 +108,12 @@ class WorkRecordsWindow:
 
     def changed(self) -> None:
         """폼의 초안 상태를 반영하고 월 이동과 버튼을 함께 갱신한다."""
-        detail = self.controller.detail
-        if detail is not None:
-            self.controller.edited(self._form.is_changed(detail.item))
+        self.controller.edited(self._form.read_input())
         self.render()
 
     def save(self) -> None:
         """선택 날짜의 정정 요청을 저장 제어기에 전달한다."""
-        detail = self.controller.detail
-        if detail is None:
-            return
-
-        correction = self._form.correction(detail.item)
-        if correction is None:
-            return
-
-        self.controller.save(correction)
+        self.controller.save_input(self._form.read_input())
         self.render()
 
     def render(self) -> None:
