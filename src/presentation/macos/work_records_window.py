@@ -10,12 +10,10 @@ from AppKit import (
     NSColor,
     NSFont,
     NSImage,
-    NSNoBorder,
     NSPopUpButton,
     NSProgressIndicator,
     NSProgressIndicatorStyleSpinning,
     NSScreen,
-    NSScrollView,
     NSTextAlignmentCenter,
     NSView,
 )
@@ -30,6 +28,7 @@ from src.presentation.macos.design_system.controls import button, label
 from src.presentation.macos.design_system.status_badge import StatusBadge
 from src.presentation.macos.glass_panel import auxiliary_window
 from src.presentation.macos.utils.layout import frame
+from src.presentation.macos.work_record_history_view import WorkRecordHistoryView
 from src.presentation.macos.work_records_controller import WorkRecordsController
 from src.presentation.macos.work_records_fields import RecordClockPicker
 from src.presentation.macos.work_records_table import WEEKDAYS, WorkRecordsTable
@@ -95,7 +94,6 @@ class WorkRecordsWindow:
         self.controller = controller
         self._month_generation = -1
         self._generation = -1
-        self._history_key: object = None
         self._actions = RecordsWindowActions.alloc().init()
         self._actions.owner = self
         screen = NSScreen.mainScreen()
@@ -152,16 +150,7 @@ class WorkRecordsWindow:
         # 저장·취소는 오른쪽 입력 폼의 동작이며 창 전체나 수정 이력의 동작이 아니다.
         self._cancel = button(content, "취소", 700, height - 370, 80, self._actions, "cancel:")
         self._save = button(content, "저장", 788, height - 370, 80, self._actions, "save:")
-        history_divider = NSBox.alloc().initWithFrame_(frame(548, height - 386, 320, 1))
-        history_divider.setBoxType_(NSBoxSeparator)
-        content.addSubview_(history_divider)
-        label(content, "수정 이력", 548, height - 414, 200, size=13, bold=True)
-        self._history = NSScrollView.alloc().initWithFrame_(frame(548, 74, 320, height - 506))
-        self._history.setHasVerticalScroller_(True)
-        self._history.setAutohidesScrollers_(True)
-        self._history.setDrawsBackground_(False)
-        self._history.setBorderType_(NSNoBorder)
-        content.addSubview_(self._history)
+        self._history = WorkRecordHistoryView(content, height)
         self._reload = button(content, "다시 불러오기", 24, 20, 112, self._actions, "reload:")
         self._status = label(content, "", 148, 24, 532, size=12, secondary=True)
         self.render()
@@ -383,40 +372,5 @@ class WorkRecordsWindow:
             self._spinner.startAnimation_(None)
         else:
             self._spinner.stopAnimation_(None)
-        self._render_history()
-
-    def _render_history(self) -> None:
-        """선택 날짜·버전이 바뀔 때만 이력을 그려 읽던 위치를 유지한다."""
-        detail = self.controller.detail
-        key = detail if detail and detail.item.day == self.controller.selected else None
-        if key == self._history_key:
-            return
-        self._history_key = key
-        versions = key.history if key else ()
-        viewport = self._history.frame()[1][1]
-        height = max(
-            viewport,
-            sum(26 + max(1, len(version.changes)) * 20 + 12 for version in versions)
-            + (24 if detail and detail.truncated else 0),
-        )
-        view = NSView.alloc().initWithFrame_(frame(0, 0, 320, height))
-        top = height - 4
-        if not versions:
-            label(view, "수정 이력 없음", 0, top - 24, 300, size=12, secondary=True)
-        for version in versions:
-            timestamp = (
-                version.updated_at.astimezone(SEOUL).strftime("%m.%d %H:%M")
-                if version.updated_at
-                else "수정 시각 없음"
-            )
-            label(view, timestamp, 0, top - 20, 300, size=11, bold=True, secondary=True)
-            top -= 26
-            for change in version.changes:
-                text = label(view, change, 0, top - 18, 300, size=12)
-                text.setToolTip_(change)
-                top -= 20
-            top -= 12
-        if detail and detail.truncated:
-            label(view, "최근 50회 표시", 0, top - 18, 300, size=11, secondary=True)
-        self._history.setDocumentView_(view)
-        view.scrollPoint_((0, max(0, height - viewport)))
+        detail = controller.detail
+        self._history.render(detail if detail and detail.item.day == controller.selected else None)
