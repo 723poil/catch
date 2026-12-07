@@ -75,7 +75,9 @@ class WorkRecordsWindow:
         self._window.setContentView_(glass_container(content, 900, height))
         self._month_header = WorkRecordsMonthHeader(content, height, self._actions)
         card(content, 16, 58, 500, height - 162, glass=True)
-        self._table = WorkRecordsTable(content, frame(24, 66, 484, height - 180), self.select)
+        self._table = WorkRecordsTable(
+            content, frame(24, 66, 484, height - 180), self.select, controller.can_select_day
+        )
         self._empty = label(content, "불러오는 중…", 100, height / 2, 320, size=13, secondary=True)
         card(content, 532, 58, 352, height - 162, glass=True)
         self._form = WorkRecordCorrectionForm(content, height, self._actions)
@@ -134,7 +136,6 @@ class WorkRecordsWindow:
             month.items if month else (),
             controller.selected,
             month.today if month else None,
-            not controller.busy and not controller.dirty,
         )
         self._empty.setHidden_(bool(month and month.items))
         self._empty.setStringValue_(

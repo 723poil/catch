@@ -62,7 +62,9 @@ class RecordsTableActions(NSObject):
 
     def tableView_shouldSelectRow_(self, table: NSTableView, row: int) -> bool:
         """저장 중·미저장 변경이 있을 때 다른 날짜 선택을 막는다."""
-        return self.owner.selectable and 0 <= row < len(self.owner.items)
+        if not 0 <= row < len(self.owner.items):
+            return False
+        return self.owner.can_select_day(self.owner.items[row].day)
 
     def tableView_rowViewForRow_(self, table: NSTableView, row: int) -> NSTableRowView:
         """기본 선택 동작은 유지하고 달력 색이 읽히는 행 강조만 제공한다."""
@@ -139,13 +141,14 @@ class WorkRecordsTable:
         parent: NSView,
         rect: tuple[tuple[float, float], tuple[float, float]],
         changed: Callable[[date], None],
+        can_select_day: Callable[[date], bool],
     ) -> None:
         """열 너비와 행 높이를 고정해 선택·갱신 때 흔들리지 않게 한다."""
         self.changed = changed
         self.items: tuple[WorkRecordItem, ...] = ()
         self.selected: date | None = None
         self.today: date | None = None
-        self.selectable = False
+        self.can_select_day = can_select_day
         self._updating = False
         self._actions = RecordsTableActions.alloc().init()
         self._actions.owner = self
@@ -202,10 +205,9 @@ class WorkRecordsTable:
         items: tuple[WorkRecordItem, ...],
         selected: date | None,
         today: date | None,
-        selectable: bool,
     ) -> None:
         """같은 자료는 다시 그리지 않고 선택·스크롤 위치를 유지한다."""
-        self.items, self.selected, self.today, self.selectable = items, selected, today, selectable
+        self.items, self.selected, self.today = items, selected, today
         key = (items, selected, today)
         if key == self._key:
             return

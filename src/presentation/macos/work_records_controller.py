@@ -116,16 +116,19 @@ class WorkRecordsController:
         self.dirty = False
         self.refresh_displayed_month()
 
+    def can_select_day(self, day: date) -> bool:
+        """초안과 진행 중인 요청을 보호하고 현재 목록에 있는 날짜만 허용한다."""
+        if self._closed or self.busy or self.dirty or self.month is None:
+            return False
+
+        # 같은 날짜도 월 재조회와 저장 실패 복구 때 상세 응답을 다시 읽어야 한다.
+        return any(item.day == day for item in self.month.items)
+
     def select(self, day: date) -> None:
-        """미저장 수정이 있을 때는 선택을 바꾸지 않는다."""
-        if (
-            self._closed
-            or self.busy
-            or self.dirty
-            or self.month is None
-            or day not in {item.day for item in self.month.items}
-        ):
+        """목록과 같은 기준으로 선택을 확인한 뒤 상세 조회를 시작한다."""
+        if not self.can_select_day(day):
             return
+
         self.selected = day
         self.detail = None
         self.generation += 1
