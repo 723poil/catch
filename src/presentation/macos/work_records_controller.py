@@ -177,14 +177,44 @@ class WorkRecordsController:
         self._save_pending = self._executor.submit(self._client.save, value)
 
     @property
-    def can_confirm(self) -> bool:
-        """미수정·미확정 기록만 허용하며 열린 창에서도 예정 시각 경과를 반영한다."""
+    def confirmation_blocked_reason(self) -> str | None:
+        """확정을 막는 현재 사유를 반환하고, 요청할 수 있으면 비워 둔다."""
+        if self._closed:
+            return "근무 기록 조회가 종료되었습니다."
+        if self.busy:
+            return self.message
+        if self.blocked:
+            return "선택한 기록을 다시 불러와 주세요."
+        if self.dirty:
+            return "바꾼 내용을 남기려면 ‘저장’을 누르세요."
+
         detail = self.detail
-        if not self.editable or self.dirty or detail is None or detail.item.departure is not None:
-            return False
-        return detail.can_confirm or departure_due(
+        if detail is None or detail.item.day != self.selected:
+            return "확정할 날짜의 기록을 선택하세요."
+        if not detail.can_edit:
+            return "수정할 수 없는 기록입니다."
+        if detail.item.departure is not None:
+            return "이미 퇴근을 확정했습니다. 시간을 바꾸려면 수정한 뒤 ‘저장’을 누르세요."
+        if reason := detail.confirmation_blocked_reason:
+            return reason
+
+        # 서버가 확인한 결과를 사용하고, 창을 연 뒤 예정 시각이 지난 경우도 반영한다.
+        if detail.can_confirm or departure_due(
             detail.expected_departure, detail.item.day, datetime.now(SEOUL)
-        )
+        ):
+            return None
+        if detail.expected_departure is not None:
+            return "퇴근 예정 시각부터 확정할 수 있습니다."
+        if detail.item.day.weekday() >= 5:
+            if detail.item.revision == 0:
+                return "휴무"
+            return "주말 근무는 실제 퇴근시간을 입력하고 저장하세요."
+        return "확정할 퇴근 예정 시각이 없습니다."
+
+    @property
+    def can_confirm(self) -> bool:
+        """버튼의 비활성 사유가 없을 때만 확정 요청을 허용한다."""
+        return self.confirmation_blocked_reason is None
 
     def confirm(self) -> None:
         """수정 저장과 구분된 버튼에서 선택 버전의 퇴근 예정시간을 확정한다."""

@@ -134,20 +134,9 @@ class WorkRecordCorrectionForm:
             if expected
             else "—"
         )
-        self._confirm.setEnabled_(controller.can_confirm)
-        self._confirm.setToolTip_(
-            "바꾼 내용을 남기려면 ‘저장’을 누르세요."
-            if controller.dirty
-            else detail.confirmation_blocked_reason
-            if detail and detail.confirmation_blocked_reason
-            else "휴무"
-            if detail and detail.item.day.weekday() >= 5 and detail.item.revision == 0
-            else "이미 퇴근을 확정했습니다. 시간을 바꾸려면 수정한 뒤 ‘저장’을 누르세요."
-            if detail and detail.item.departure
-            else "주말 근무는 실제 퇴근시간을 입력하고 저장하세요."
-            if detail and detail.item.day.weekday() >= 5
-            else "퇴근 예정 시각부터 ‘확정’을 눌러 그 시각을 실제 퇴근 시간으로 기록할 수 있습니다."
-        )
+        reason = controller.confirmation_blocked_reason
+        self._confirm.setEnabled_(reason is None)
+        self._confirm.setToolTip_(reason or "퇴근 예정 시각을 실제 퇴근 시간으로 기록합니다.")
         self._save.setEnabled_(controller.can_save)
         self._cancel.setEnabled_(controller.can_cancel)
         self._badge.update(
