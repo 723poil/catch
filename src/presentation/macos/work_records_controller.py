@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 
 from src.application.day_ports import DayInputError
@@ -14,6 +14,15 @@ from src.application.work_records import (
 )
 from src.domain.daily_work import departure_due
 from src.domain.work_dates import SEOUL
+
+
+@dataclass(frozen=True)
+class _RequestStatus:
+    """같은 요청 상태를 배지에는 짧게, 하단에는 설명으로 표시한다."""
+
+    label: str
+    tone: str
+    message: str
 
 
 class WorkRecordsController:
@@ -230,8 +239,8 @@ class WorkRecordsController:
     @property
     def footer_message(self) -> str:
         """요청 상태와 오류를 우선 표시하고 평상시에는 확정 버튼의 사유를 공유한다."""
-        if self.error or self.busy:
-            return self.message
+        if status := self._request_status:
+            return status.message
 
         return self.confirmation_blocked_reason or ""
 
@@ -318,27 +327,47 @@ class WorkRecordsController:
             )
 
     @property
+    def _request_status(self) -> _RequestStatus | None:
+        """배지와 하단 모두 오류를 우선하고 확정 요청을 일반 저장과 구분한다."""
+        if self.error:
+            return _RequestStatus("확인 필요", "orange", self.error)
+        if self.confirming:
+            return _RequestStatus("확정 중", "blue", "확정 중…")
+        if self.saving:
+            return _RequestStatus("저장 중", "blue", "저장 중…")
+        if self.busy:
+            return _RequestStatus("조회 중", "blue", "불러오는 중…")
+        return None
+
+    @property
+    def status_badge(self) -> tuple[str, str]:
+        """요청 상태가 없으면 현재 선택의 초안과 실제 기록을 표시한다."""
+        if status := self._request_status:
+            return status.label, status.tone
+        if self.dirty:
+            return "수정 중", "blue"
+
+        detail = self.detail
+        if detail is None or detail.item.day != self.selected:
+            return "미기록", "neutral"
+        if detail.item.departure is not None:
+            return "확정됨", "green"
+        if detail.expected_departure is not None:
+            return "미확정", "neutral"
+        if detail.item.revision:
+            return "저장됨", "neutral"
+        return "미기록", "neutral"
+
+    @property
     def message(self) -> str:
         """진행·실패·미저장 상태를 짧게 표시한다."""
-        return self.error or (
-            "확정 중…"
-            if self.confirming
-            else "저장 중…"
-            if self.saving
-            else "불러오는 중…"
-            if self.busy
-            else "수정 중 · 저장 또는 취소"
-            if self.dirty
-            else "확정됨"
-            if self.detail and self.detail.item.departure is not None
-            else "미확정"
-            if self.detail and self.detail.expected_departure is not None
-            else "저장됨"
-            if self.detail and self.detail.item.revision
-            else "미기록"
-            if self.detail
-            else "날짜를 선택하세요."
-        )
+        if status := self._request_status:
+            return status.message
+        if self.dirty:
+            return "수정 중 · 저장 또는 취소"
+        if self.detail is None:
+            return "날짜를 선택하세요."
+        return self.status_badge[0]
 
     def close(self) -> None:
         """앱 종료 시 추가 조회·저장을 중단한다."""

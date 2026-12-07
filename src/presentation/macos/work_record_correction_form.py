@@ -139,29 +139,4 @@ class WorkRecordCorrectionForm:
         self._confirm.setToolTip_(reason or "퇴근 예정 시각을 실제 퇴근 시간으로 기록합니다.")
         self._save.setEnabled_(controller.can_save)
         self._cancel.setEnabled_(controller.can_cancel)
-        self._badge.update(
-            "확인 필요"
-            if controller.error
-            else "확정 중"
-            if controller.confirming
-            else "저장 중"
-            if controller.saving
-            else "조회 중"
-            if controller.busy
-            else "수정 중"
-            if controller.dirty
-            else "확정됨"
-            if detail and detail.item.departure is not None
-            else "미확정"
-            if expected is not None
-            else "저장됨"
-            if detail and detail.item.revision
-            else "미기록",
-            "orange"
-            if controller.error
-            else "blue"
-            if controller.busy or controller.dirty
-            else "green"
-            if detail and detail.item.departure is not None
-            else "neutral",
-        )
+        self._badge.update(*controller.status_badge)
