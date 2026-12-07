@@ -104,9 +104,14 @@ class WorkRecordsController:
 
         return f"{target_year:04d}-{target_month:02d}"
 
+    @property
+    def can_reload(self) -> bool:
+        """일반 초안을 보호하되 저장 결과 확인이 필요하면 명시적 재조회를 허용한다."""
+        return not self._closed and not self.busy and (not self.dirty or self.blocked)
+
     def reload(self) -> None:
         """모호한 저장 결과를 명시적으로 다시 읽을 때만 초안을 초기화한다."""
-        if self.busy or (self.dirty and not self.blocked):
+        if not self.can_reload:
             return
         self.dirty = False
         self.refresh_displayed_month()

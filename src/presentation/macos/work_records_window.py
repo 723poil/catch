@@ -145,9 +145,7 @@ class WorkRecordsWindow:
             else "기록을 불러오지 못했습니다."
         )
         self._form.render(controller)
-        self._reload.setEnabled_(
-            not controller.busy and (not controller.dirty or controller.blocked)
-        )
+        self._reload.setEnabled_(controller.can_reload)
         # 익일 예정은 비활성 버튼의 이유를 도움말뿐 아니라 하단에도 표시한다.
         footer = (
             controller.message
