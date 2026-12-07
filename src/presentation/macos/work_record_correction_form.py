@@ -38,7 +38,7 @@ class WorkRecordCorrectionForm:
         self._leave.setTarget_(actions)
         self._leave.setAction_("changed:")
         content.addSubview_(self._leave)
-        self._overtime = NSButton.checkboxWithTitle_target_action_("야근", actions, "changed:")
+        self._overtime = NSButton.checkboxWithTitle_target_action_("", actions, "changed:")
         self._overtime.setFrame_(frame(774, height - 332, 94, 28))
         content.addSubview_(self._overtime)
         # 저장·취소는 오른쪽 입력 폼의 동작이며 창 전체나 수정 이력의 동작이 아니다.
@@ -93,19 +93,17 @@ class WorkRecordCorrectionForm:
         self._departure.set_enabled(editable)
         self._leave.setEnabled_(editable)
         self._overtime.setEnabled_(editable)
-        title, tone, work_label = controller.selected_day_labels
-        self._day.setStringValue_(title)
+        labels = controller.selected_day_labels
+        self._day.setStringValue_(labels.title)
         self._day.setTextColor_(
             {
                 "label": NSColor.labelColor,
                 "blue": NSColor.systemBlueColor,
                 "red": NSColor.systemRedColor,
-            }[tone]()
+            }[labels.tone]()
         )
-        self._overtime.setTitle_(work_label)
-        self._overtime.setToolTip_(
-            f"{work_label} 여부를 기록합니다. 퇴근 예정 계산은 바뀌지 않습니다."
-        )
+        self._overtime.setTitle_(labels.work_label)
+        self._overtime.setToolTip_(labels.work_tooltip)
         expected_text, font_size = controller.expected_departure_display
         self._expected.setFont_(NSFont.boldSystemFontOfSize_(font_size))
         self._expected.setStringValue_(expected_text)
