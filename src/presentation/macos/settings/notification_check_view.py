@@ -65,13 +65,11 @@ class NotificationCheckView:
             not controller.busy and (controller.applied is not None or controller.error is not None)
         )
         self._badge.update(
-            "확인 필요"
-            if controller.error
-            else "처리 중"
+            "처리 중" if controller.busy else controller.badge,
+            "blue"
             if controller.busy
-            else "준비됨"
-            if controller.applied
-            else "준비 중",
-            "orange" if controller.error else "blue" if controller.busy else "green",
+            else "green"
+            if controller.badge in {"허용됨", "요청됨"}
+            else "orange",
         )
         self._badge.set_tooltip(controller.error or controller.message)

@@ -158,45 +158,57 @@ class MacNotificationApp:
         with self._lock:
             if self._active is None:
                 return "failed"
-            try:
-                result = subprocess.run(
-                    [str(self._bundle / "Contents/MacOS/NotificationAgent")],
-                    input=json.dumps(
-                        {
-                            "mode": "authorize" if authorize_only else "request",
-                            "id": identifier,
-                            "title": title,
-                            "body": body,
-                            "url": notion_link(url),
-                        }
-                    ),
-                    text=True,
-                    capture_output=True,
-                    timeout=55 if authorize_only else 12,
-                    check=False,
-                )
-                state = result.stdout.strip()
-                return (
-                    state
-                    if result.returncode == 0
-                    and state
-                    in (
-                        {"requested", "failed", "unknown", "denied"}
-                        if authorize_only
-                        else {"requested", "failed", "unknown"}
-                    )
-                    else "failed"
-                )
-            except subprocess.TimeoutExpired:
-                return "unknown"
-            except OSError:
-                return "failed"
+            states = {"requested", "failed", "unknown"}
+            if authorize_only:
+                states.add("denied")
+
+            return self._invoke(
+                {
+                    "mode": "authorize" if authorize_only else "request",
+                    "id": identifier,
+                    "title": title,
+                    "body": body,
+                    "url": notion_link(url),
+                },
+                55 if authorize_only else 12,
+                states,
+            )
+
+    def _invoke(self, payload: dict[str, object], timeout: int, states: set[str]) -> str:
+        """stdin으로 모드를 전달하고 해당 요청에서 허용한 결과만 반환한다."""
+        try:
+            result = subprocess.run(
+                [str(self._bundle / "Contents/MacOS/NotificationAgent")],
+                input=json.dumps(payload),
+                text=True,
+                capture_output=True,
+                timeout=timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return "unknown"
+        except OSError:
+            return "failed"
+
+        state = result.stdout.strip()
+        return state if result.returncode == 0 and state in states else "failed"
+
+    def permission_status(self) -> str:
+        """설치된 발신 앱 자신의 권한만 확인하며 대화상자를 띄우지 않는다."""
+        return self._invoke({"mode": "status"}, 12, {"authorized", "denied", "not_determined"})
 
     def test(self) -> str:
         """사용자가 누른 테스트에서만 권한 요청을 오래 기다린다."""
-        state = self.request("permission", "", "", authorize_only=True)
-        if state != "requested":
-            return state
+        permission = self.permission_status()
+        if permission == "denied":
+            # 이미 거부된 권한은 시스템 설정에서만 바뀌며 재요청이 OS 오류로 끝날 수 있다.
+            return "denied"
+
+        if permission != "authorized":
+            state = self.request("permission", "", "", authorize_only=True)
+            if state != "requested":
+                return state
+
         return self.request(
             uuid.uuid4().hex, "테스트 알림", "이 알림의 앱 이름과 아이콘을 확인하세요."
         )
