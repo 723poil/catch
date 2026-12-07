@@ -18,7 +18,7 @@ from Foundation import NSObject
 
 from src.application.notion_links import notion_link
 from src.application.notion_watch_desktop import InboxRow, PageRow, WatchClient
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     CARD_PADDING,
     CARD_WIDTH,
     button,

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import httpx
 
-from src.application.work_rules_settings import (
+from src.application.settings.work_rules_settings import (
     WorkRulesDocument,
     WorkRulesService,
     document_payload,

@@ -14,7 +14,7 @@ from Foundation import NSObject
 
 from src.application.desktop import MenuEntry
 from src.domain.display_columns import display_line
-from src.presentation.macos.native_views import button, frame, label, place_label
+from src.presentation.macos.components.native_views import button, frame, label, place_label
 from src.presentation.macos.task_appearance import status_tone
 
 

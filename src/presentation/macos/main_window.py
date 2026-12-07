@@ -23,9 +23,7 @@ from src.presentation.macos.calendar.calendar_views import (
     CalendarPage,
     CompactCalendarView,
 )
-from src.presentation.macos.entry_list import EntryList
-from src.presentation.macos.glass_panel import auxiliary_window
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     button,
     card,
     frame,
@@ -33,6 +31,8 @@ from src.presentation.macos.native_views import (
     icon_button,
     label,
 )
+from src.presentation.macos.entry_list import EntryList
+from src.presentation.macos.glass_panel import auxiliary_window
 from src.presentation.macos.settings.preferences_sidebar import NavigationSidebar
 
 

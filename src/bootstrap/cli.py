@@ -31,12 +31,12 @@ def main() -> None:
         parser.error("이 명령은 하위 동작을 받지 않습니다.")
     try:
         if args.command == "restore":
-            from src.bootstrap.backup_restore import run_restore
+            from src.bootstrap.backup.backup_restore import run_restore
 
             run_restore(args.action)
             return
         if args.command in {"settings", "migrate", "api", "menubar", "run", "agent"}:
-            from src.bootstrap.backup_restore import guard_startup
+            from src.bootstrap.backup.backup_restore import guard_startup
 
             guard_startup(allow_trial=args.command in {"menubar", "run", "agent"})
         if args.command == "settings":

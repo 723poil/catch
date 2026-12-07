@@ -18,8 +18,8 @@ from AppKit import (
 from Foundation import NSObject
 
 from src.application.data_backup import BackupPreview, DataBackupActions, DataBackupError
-from src.application.runtime_settings_service import RestartOperation
-from src.presentation.macos.native_views import (
+from src.application.settings.runtime_settings_service import RestartOperation
+from src.presentation.macos.components.native_views import (
     BUTTON_BEZEL_INSET,
     CARD_PADDING,
     CARD_WIDTH,

@@ -4,9 +4,9 @@ import hashlib
 import json
 from dataclasses import asdict
 
+from src.domain.alerts.source_alerts import SourceAlertRule
 from src.domain.main_list import ListFilter, MainListRules
 from src.domain.models import SourceMapping
-from src.domain.source_alerts import SourceAlertRule
 
 
 def fingerprint(value: object) -> str:

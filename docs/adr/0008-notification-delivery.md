@@ -43,7 +43,7 @@
 
 - 알림 실행기는 처리 여부와 채널 실패 여부를 별도로 반환한다. 메뉴바 작업자는 정상 요청과 취소를 확정한 뒤 다음 한 건을 즉시 확인하고, 빈 큐, 채널 실패, 연결 예외, 복원 확정 대기에는 종료 신호로 중단할 수 있는 5초 대기를 둔다. 매 반복에서 종료와 복원 상태를 다시 확인하며 외부 발송을 병렬화하거나 실패한 실행권을 자동 재전송하지 않는다. 채널이 없는 논리 예약은 각기 짧은 트랜잭션에서 정리한 뒤 다음 예약을 확인해 빈 큐로 오인하지 않는다. 구현은 `src/application/notifications.py`, `src/bootstrap/notification_worker.py`, `src/infrastructure/sqlite/notifications.py`다.
 
-- 속성 알림의 활성 규칙, 본인 범위, 취소 항목 판정과 범위 키 구성은 `src/domain/field_alerts.py`에서 관리한다. 수집과 발송 준비가 같은 범위 키를 쓰도록 원본 매핑과 조건의 해시 형식은 `src/domain/source_fingerprints.py`에 유지한다. SQLite는 설정 재확인, 기준값 갱신, 예약과 취소를 기존 수집 트랜잭션에서 처리한다.
+- 속성 알림의 활성 규칙, 본인 범위, 취소 항목 판정과 범위 키 구성은 `src/domain/alerts/field_alerts.py`에서 관리한다. 수집과 발송 준비가 같은 범위 키를 쓰도록 원본 매핑과 조건의 해시 형식은 `src/domain/source_fingerprints.py`에 유지한다. SQLite는 설정 재확인, 기준값 갱신, 예약과 취소를 기존 수집 트랜잭션에서 처리한다.
 
 ## 결과와 검증
 

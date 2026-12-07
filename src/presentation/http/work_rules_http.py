@@ -5,7 +5,7 @@ import json
 
 from fastapi import APIRouter, HTTPException, Request
 
-from src.application.work_rules_settings import (
+from src.application.settings.work_rules_settings import (
     WorkRulesClient,
     WorkRulesConflictError,
     WorkRulesState,

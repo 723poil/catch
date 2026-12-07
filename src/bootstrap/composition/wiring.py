@@ -5,9 +5,9 @@ from collections.abc import Callable
 from fastapi import FastAPI
 
 from src.application.mcp_access import McpSettingsService
-from src.application.runtime_settings_service import RuntimeSettingsService
-from src.application.work_rules_settings import WorkRulesService
-from src.application.work_settings import Settings
+from src.application.settings.runtime_settings_service import RuntimeSettingsService
+from src.application.settings.work_rules_settings import WorkRulesService
+from src.application.settings.work_settings import Settings
 from src.bootstrap.composition.calendar_wiring import build_calendar_service
 from src.bootstrap.composition.day_wiring import build_day_services
 from src.bootstrap.composition.mcp_wiring import build_mcp

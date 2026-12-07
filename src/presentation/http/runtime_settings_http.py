@@ -6,8 +6,14 @@ import json
 from fastapi import APIRouter, HTTPException, Request
 
 from src.application.errors import SnapshotError
-from src.application.runtime_settings import RuntimeSettingsConflictError, parse_runtime_settings
-from src.application.runtime_settings_service import RuntimeSettingsClient, runtime_state_payload
+from src.application.settings.runtime_settings import (
+    RuntimeSettingsConflictError,
+    parse_runtime_settings,
+)
+from src.application.settings.runtime_settings_service import (
+    RuntimeSettingsClient,
+    runtime_state_payload,
+)
 from src.presentation.http.request_body import read_limited_body
 
 

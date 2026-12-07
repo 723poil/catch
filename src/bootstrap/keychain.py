@@ -7,7 +7,7 @@ from src.bootstrap.build_profile import current_profile
 from src.bootstrap.instance import state_directory
 
 if TYPE_CHECKING:
-    from src.infrastructure.macos_keychain import MacKeychain
+    from src.infrastructure.macos.macos_keychain import MacKeychain
 
 
 class KeychainAccount(Enum):
@@ -25,7 +25,7 @@ class KeychainAccount(Enum):
 
     def store(self) -> "MacKeychain":
         """macOS에서 해당 저장소가 필요할 때만 Security 프레임워크를 불러온다."""
-        from src.infrastructure.macos_keychain import MacKeychain
+        from src.infrastructure.macos.macos_keychain import MacKeychain
 
         return MacKeychain(
             state_directory() / f"{self.account}-keychain.lock",

@@ -9,9 +9,10 @@ from unittest.mock import patch
 
 import pytest
 
-from src.bootstrap import backup_restore, backup_retention, backup_transaction, packaged_app
-from src.bootstrap.backup_commands import preview_backup, stage_archive
-from src.bootstrap.backup_transaction import begin_restore, finish_restore, pending_restore
+from src.bootstrap import packaged_app
+from src.bootstrap.backup import backup_restore, backup_retention, backup_transaction
+from src.bootstrap.backup.backup_commands import preview_backup, stage_archive
+from src.bootstrap.backup.backup_transaction import begin_restore, finish_restore, pending_restore
 from src.infrastructure.data_backup import create_backup
 
 pytestmark = pytest.mark.skipif(

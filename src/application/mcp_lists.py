@@ -9,9 +9,9 @@ from typing import Protocol
 
 from src.application.errors import QueryReadError
 from src.application.ports import SnapshotReader
+from src.application.settings.work_settings import Settings
 from src.application.task_search import TaskSearch, TaskSearchInputError
 from src.application.today_metadata import source_metadata
-from src.application.work_settings import Settings
 from src.domain.models import SourceMapping, Task
 
 

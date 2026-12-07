@@ -117,7 +117,7 @@ async def test_calendar_navigation_reads_saved_attendance_only(db: Database) -> 
 
     from src.application.calendar import CalendarService
     from src.domain.daily_work import DayRecord
-    from src.infrastructure.calendar_api import parse_calendar
+    from src.infrastructure.local_api_client.calendar_api import parse_calendar
     from src.infrastructure.sqlite.day_records import SQLiteDayStore
     from src.presentation.http.server import create_app
 

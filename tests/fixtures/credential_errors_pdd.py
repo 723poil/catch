@@ -14,10 +14,10 @@ import httpx
 from AppKit import NSApplication, NSApplicationActivationPolicyAccessory
 from Foundation import NSDate, NSRunLoop
 
-from src.infrastructure.notion_credentials_api import NotionCredentialsApi
-from src.infrastructure.preferences_api import PreferencesApi
-from src.infrastructure.runtime_settings_api import RuntimeSettingsApi
-from src.infrastructure.slack_settings_api import SlackSettingsApi
+from src.infrastructure.local_api_client.notion_credentials_api import NotionCredentialsApi
+from src.infrastructure.local_api_client.preferences_api import PreferencesApi
+from src.infrastructure.local_api_client.runtime_settings_api import RuntimeSettingsApi
+from src.infrastructure.local_api_client.slack_settings_api import SlackSettingsApi
 from src.presentation.macos.settings.notion_credentials_controller import (
     NotionCredentialsController,
 )

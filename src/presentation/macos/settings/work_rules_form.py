@@ -10,9 +10,9 @@ from AppKit import (
 )
 from Foundation import NSNotification, NSObject
 
-from src.application.work_rules_settings import WorkRulesDocument, WorkRulesState
+from src.application.settings.work_rules_settings import WorkRulesDocument, WorkRulesState
 from src.domain.daily_work import DEFAULT_WORK_RULES, MAX_EXTRA_BREAKS, WorkRules, parse_rules
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     BUTTON_BEZEL_INSET,
     CARD_GAP,
     CARD_PADDING,

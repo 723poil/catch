@@ -9,15 +9,19 @@ from weakref import proxy
 from AppKit import NSButton, NSView
 from Foundation import NSObject, NSRunLoop, NSRunLoopCommonModes, NSTimer
 
-from src.application.category_column_types import LEGACY_CATEGORY_TYPES
-from src.application.source_settings import SourceSchema, SourceSettingsClient, SourceSettingsError
+from src.application.settings.category_column_types import LEGACY_CATEGORY_TYPES
+from src.application.settings.source_settings import (
+    SourceSchema,
+    SourceSettingsClient,
+    SourceSettingsError,
+)
 from src.domain.category_configuration import CategoryColumn
 from src.domain.event_classification import EVENT_CLASSIFICATION
 from src.domain.main_list import MainListRules
 from src.domain.source_scope import SourceScope, field_parts
 from src.domain.work_dates import canonical_identity
-from src.presentation.macos.native_views import button, frame, label
-from src.presentation.macos.settings.category_sheet_controls import popup, set_entries
+from src.presentation.macos.components.form_controls import popup, set_entries
+from src.presentation.macos.components.native_views import button, frame, label
 from src.presentation.macos.settings.main_list_editor import MainListEditor, OptionValues
 
 

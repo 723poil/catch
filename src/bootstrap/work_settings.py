@@ -1,6 +1,6 @@
 """이전 설치의 개인 근무 규칙만 읽는다."""
 
-from src.application.work_settings import Settings
+from src.application.settings.work_settings import Settings
 from src.bootstrap.environment import ConfigError
 from src.domain.daily_work import parse_rules
 from src.infrastructure.sqlite.connection import Database

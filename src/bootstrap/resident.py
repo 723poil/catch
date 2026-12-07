@@ -13,8 +13,8 @@ import uvicorn
 
 from src.application.errors import SnapshotError, SourceReadError
 from src.bootstrap.app_settings import application_environment
-from src.bootstrap.backup_restore import guard_startup
-from src.bootstrap.backup_transaction import pending_restore
+from src.bootstrap.backup.backup_restore import guard_startup
+from src.bootstrap.backup.backup_transaction import pending_restore
 from src.bootstrap.composition.wiring import build_api
 from src.bootstrap.environment import app_environment, required
 from src.bootstrap.instance import application_directory

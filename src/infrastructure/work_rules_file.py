@@ -6,7 +6,7 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import replace
 from pathlib import Path
 
-from src.application.work_rules_settings import (
+from src.application.settings.work_rules_settings import (
     WorkRulesConflictError,
     WorkRulesDocument,
     document_payload,

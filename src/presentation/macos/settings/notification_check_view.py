@@ -3,7 +3,7 @@
 from AppKit import NSView
 from Foundation import NSObject
 
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     BUTTON_BEZEL_INSET,
     CARD_PADDING,
     CARD_WIDTH,

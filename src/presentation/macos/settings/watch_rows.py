@@ -21,7 +21,7 @@ from src.application.notion_watch import (
 )
 from src.application.notion_watch_desktop import InboxRow, PageRow
 from src.domain.work_dates import SEOUL
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     CARD_PADDING,
     LIST_METADATA_SIZE,
     LIST_TITLE_SIZE,

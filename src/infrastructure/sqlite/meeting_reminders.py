@@ -9,7 +9,7 @@ from itertools import batched
 from src.application.errors import QueryReadError, SnapshotError
 from src.application.models import SyncRun
 from src.application.notion_links import notion_link
-from src.domain.meeting_reminders import MeetingReminderPolicy
+from src.domain.alerts.meeting_reminders import MeetingReminderPolicy
 from src.domain.models import CalendarEvent, SourceMapping, WorkItem
 from src.domain.work_dates import canonical_identity, seoul_clock
 from src.infrastructure.sqlite.decoding import decode_item

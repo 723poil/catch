@@ -4,9 +4,10 @@ import re
 from typing import Protocol
 
 from src.application.notification_identity import identity_payload, parse_identity
+from src.domain.alerts.notification_timing import departure_minutes
+from src.domain.alerts.source_alerts import is_source_alert_kind
 from src.domain.calendar import CALENDAR_KINDS, CalendarKind, CalendarPreferences
 from src.domain.notification_identity import NotificationIdentity
-from src.domain.notification_timing import departure_minutes
 from src.domain.preferences import (
     DEPARTURE_DISPLAYS,
     INBOX_FIELDS,
@@ -16,7 +17,6 @@ from src.domain.preferences import (
     Preferences,
     SectionPreference,
 )
-from src.domain.source_alerts import is_source_alert_kind
 
 
 class PreferencesConflictError(Exception):

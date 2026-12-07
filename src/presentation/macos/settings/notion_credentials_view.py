@@ -11,7 +11,7 @@ from AppKit import (
 )
 from Foundation import NSObject
 
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     BUTTON_BEZEL_INSET,
     CARD_GAP,
     CARD_PADDING,

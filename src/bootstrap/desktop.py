@@ -16,9 +16,9 @@ from src.application.app_updates import AppUpdates
 from src.application.data_backup import DataBackupActions
 from src.application.desktop import preview_departure
 from src.application.notifications import NotificationRunner
-from src.application.runtime_settings_service import RestartOperation
+from src.application.settings.runtime_settings_service import RestartOperation
 from src.bootstrap.app_settings import application_environment
-from src.bootstrap.backup_commands import export_backup, launch_restore, preview_backup
+from src.bootstrap.backup.backup_commands import export_backup, launch_restore, preview_backup
 from src.bootstrap.build_profile import RELEASE, current_profile
 from src.bootstrap.environment import ConfigError, McpEnvironment, local_api_settings
 from src.bootstrap.executable import (
@@ -40,21 +40,21 @@ from src.bootstrap.notification_worker import NotificationWorker
 from src.bootstrap.service_startup import LABELS
 from src.domain.daily_work import FlexibleDeparturePolicy
 from src.infrastructure.ai_skills import UserSkillInstaller
-from src.infrastructure.desktop_api import DesktopApi
 from src.infrastructure.github_release import LATEST_RELEASE, latest_version
-from src.infrastructure.macos_launchd import MacLaunchd
-from src.infrastructure.macos_notification_app import MacNotificationApp
-from src.infrastructure.mcp_settings_api import McpSettingsApi
-from src.infrastructure.notification_api import LocalNotificationQueue
-from src.infrastructure.notion_credentials_api import NotionCredentialsApi
-from src.infrastructure.notion_watch_api import NotionWatchApi
-from src.infrastructure.preferences_api import PreferencesApi
-from src.infrastructure.runtime_settings_api import RuntimeSettingsApi
-from src.infrastructure.slack_notification_api import SlackNotificationApi
-from src.infrastructure.slack_settings_api import SlackSettingsApi
-from src.infrastructure.todo_api import TodoApi
-from src.infrastructure.work_records_api import WorkRecordsApi
-from src.infrastructure.work_rules_api import WorkRulesApi
+from src.infrastructure.local_api_client.desktop_api import DesktopApi
+from src.infrastructure.local_api_client.mcp_settings_api import McpSettingsApi
+from src.infrastructure.local_api_client.notification_api import LocalNotificationQueue
+from src.infrastructure.local_api_client.notion_credentials_api import NotionCredentialsApi
+from src.infrastructure.local_api_client.notion_watch_api import NotionWatchApi
+from src.infrastructure.local_api_client.preferences_api import PreferencesApi
+from src.infrastructure.local_api_client.runtime_settings_api import RuntimeSettingsApi
+from src.infrastructure.local_api_client.slack_notification_api import SlackNotificationApi
+from src.infrastructure.local_api_client.slack_settings_api import SlackSettingsApi
+from src.infrastructure.local_api_client.todo_api import TodoApi
+from src.infrastructure.local_api_client.work_records_api import WorkRecordsApi
+from src.infrastructure.local_api_client.work_rules_api import WorkRulesApi
+from src.infrastructure.macos.macos_launchd import MacLaunchd
+from src.infrastructure.macos.macos_notification_app import MacNotificationApp
 
 
 def restart_services() -> RestartOperation:

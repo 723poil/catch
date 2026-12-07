@@ -3,8 +3,7 @@
 from AppKit import NSView
 from Foundation import NSObject
 
-from src.presentation.macos.entry_list import EntryList
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     ENTRY_TITLE_X,
     button,
     card,
@@ -13,6 +12,7 @@ from src.presentation.macos.native_views import (
     place_label,
     symbol,
 )
+from src.presentation.macos.entry_list import EntryList
 
 
 class EntrySection:

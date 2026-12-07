@@ -14,7 +14,7 @@ from AppKit import (
 from Foundation import NSObject
 
 from src.application.notifications import NotificationChannel
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     CARD_GAP,
     CARD_PADDING,
     CARD_WIDTH,

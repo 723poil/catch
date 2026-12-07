@@ -12,7 +12,7 @@ from src.application.credentials import CredentialRecord, CredentialSecret
 from src.bootstrap.build_profile import DEVELOPMENT, RELEASE, current_profile
 from src.bootstrap.environment import mcp_environment
 from src.bootstrap.packaged_entry import main as packaged_main
-from src.infrastructure.macos_keychain import MacKeychain
+from src.infrastructure.macos.macos_keychain import MacKeychain
 from tests.fixtures.mcp_lists import ADMIN
 
 
@@ -48,7 +48,7 @@ def main() -> None:
             patch("src.bootstrap.app_settings.application_directory", return_value=root)
         )
         isolated.enter_context(
-            patch("src.bootstrap.backup_restore.application_directory", return_value=root)
+            patch("src.bootstrap.backup.backup_restore.application_directory", return_value=root)
         )
         isolated.enter_context(patch.object(MacKeychain, "read", read))
         assert current_profile() == expected

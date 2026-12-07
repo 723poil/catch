@@ -6,11 +6,10 @@ from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime
 
-from src.application.category_upgrade import upgrade_category_preferences
 from src.application.notion_page_links import page_url
 from src.application.preferences import parse_preferences, preferences_payload
-from src.application.today_metadata import source_metadata
-from src.application.work_settings import (
+from src.application.settings.category_upgrade import upgrade_category_preferences
+from src.application.settings.work_settings import (
     Settings,
     WorkSettingsDocument,
     WorkSettingsError,
@@ -18,8 +17,12 @@ from src.application.work_settings import (
     parse_settings,
     source_documents,
 )
-from src.application.work_settings_upgrade import settings_up_to_date, upgrade_work_settings
-from src.domain.category_event_alerts import EVENT_ALERT_TRIGGERS, EventAlertSelection
+from src.application.settings.work_settings_upgrade import (
+    settings_up_to_date,
+    upgrade_work_settings,
+)
+from src.application.today_metadata import source_metadata
+from src.domain.alerts.category_event_alerts import EVENT_ALERT_TRIGGERS, EventAlertSelection
 from src.domain.event_classification import EVENT_CLASSIFICATION
 from src.domain.preferences import (
     NOTIFICATION_TYPES,

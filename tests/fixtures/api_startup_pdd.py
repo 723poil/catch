@@ -18,7 +18,7 @@ from pathlib import Path
 
 import httpx
 
-from src.application.work_rules_settings import WorkRulesDocument
+from src.application.settings.work_rules_settings import WorkRulesDocument
 from src.domain.daily_work import DEFAULT_WORK_RULES, DayRecord, FlexibleDeparturePolicy
 from src.domain.work_dates import SEOUL
 from src.infrastructure.sqlite.connection import Database

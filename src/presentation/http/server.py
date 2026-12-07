@@ -20,11 +20,11 @@ from src.application.mcp_access import McpAccessStore, McpSettingsClient, is_mcp
 from src.application.notifications import NotificationStore
 from src.application.notion_credentials import NotionCredentialsClient
 from src.application.preferences import PreferencesStore
-from src.application.runtime_settings_service import RuntimeSettingsClient
+from src.application.settings.runtime_settings_service import RuntimeSettingsClient
+from src.application.settings.work_rules_settings import WorkRulesClient
 from src.application.slack_notifications import SlackNotificationDelivery
 from src.application.slack_settings import SlackSettingsClient
 from src.application.work_records import WorkRecordsService
-from src.application.work_rules_settings import WorkRulesClient
 from src.presentation.http.calendar_http import create_calendar_router
 from src.presentation.http.day_http import create_day_router
 from src.presentation.http.mcp_settings_http import create_mcp_settings_router

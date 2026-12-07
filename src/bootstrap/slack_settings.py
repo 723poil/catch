@@ -7,8 +7,8 @@ from src.application.slack_settings import SlackSettingsService
 from src.bootstrap.environment import AppEnvironment
 from src.bootstrap.keychain import KeychainAccount
 from src.domain.runtime_settings import GeneralSettings, NotionSettings, RuntimeSettings
-from src.infrastructure.slack_auth import SlackAuth
-from src.infrastructure.slack_messages import SlackMessages
+from src.infrastructure.slack.slack_auth import SlackAuth
+from src.infrastructure.slack.slack_messages import SlackMessages
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.runtime_settings import SQLiteRuntimeSettings
 

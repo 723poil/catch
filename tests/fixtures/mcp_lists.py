@@ -8,7 +8,7 @@ from pathlib import Path
 
 import httpx
 
-from src.application.work_settings import Settings
+from src.application.settings.work_settings import Settings
 from src.bootstrap.clock import now
 from src.domain.category_configuration import CategoryConfiguration
 from src.domain.display_columns import DisplayColumn

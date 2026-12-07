@@ -30,12 +30,11 @@ from src.application.data_backup import DataBackupActions
 from src.application.notifications import NotificationChannel
 from src.application.notion_people import NotionPeople
 from src.application.notion_watch_desktop import WatchClient
-from src.application.work_rules_settings import WorkRulesDocument
+from src.application.settings.work_rules_settings import WorkRulesDocument
 from src.domain.preferences import (
     DEPARTURE_DISPLAYS,
 )
-from src.presentation.macos.glass_panel import auxiliary_window
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     CARD_PADDING,
     FORM_CONTROL_X,
     button,
@@ -48,6 +47,7 @@ from src.presentation.macos.native_views import (
     row_label,
     settings_card,
 )
+from src.presentation.macos.glass_panel import auxiliary_window
 from src.presentation.macos.settings.app_info_view import AppInfoView
 from src.presentation.macos.settings.data_backup_view import DataBackupView
 from src.presentation.macos.settings.mcp_settings_controller import McpSettingsController

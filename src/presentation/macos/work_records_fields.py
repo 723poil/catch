@@ -3,7 +3,7 @@
 from AppKit import NSFont, NSPopUpButton, NSView
 from Foundation import NSObject
 
-from src.presentation.macos.native_views import frame
+from src.presentation.macos.components.native_views import frame
 
 
 class RecordClockPicker:

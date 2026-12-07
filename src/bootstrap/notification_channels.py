@@ -2,8 +2,8 @@
 
 from src.application.notifications import NotificationChannel, NotificationQueue, NotificationSender
 from src.application.preferences import PreferencesClient
-from src.infrastructure.macos_notification_app import MacNotificationApp
-from src.infrastructure.macos_notifications import MacNotificationSender
+from src.infrastructure.macos.macos_notification_app import MacNotificationApp
+from src.infrastructure.macos.macos_notifications import MacNotificationSender
 
 CHANNELS = (NotificationChannel("macos", "macOS 알림"), NotificationChannel("slack", "Slack DM"))
 

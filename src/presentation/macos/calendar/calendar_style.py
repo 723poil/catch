@@ -8,7 +8,7 @@ from src.application.workday import LEAVE_LABELS, extra_work_label
 from src.domain.calendar import CalendarAttendance, CalendarItem, CalendarKind
 from src.domain.daily_work import LeaveType
 from src.domain.work_dates import SEOUL
-from src.presentation.macos.native_views import frame
+from src.presentation.macos.components.native_views import frame
 
 KIND_LABELS: dict[CalendarKind, str] = {
     "meeting": "회의",

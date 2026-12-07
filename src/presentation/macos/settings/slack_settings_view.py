@@ -13,7 +13,7 @@ from Foundation import NSNotification, NSObject
 
 from src.application.credentials import CredentialError, validated_secret
 from src.application.slack_settings import validated_app_token
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     BUTTON_BEZEL_INSET,
     CARD_GAP,
     CARD_PADDING,

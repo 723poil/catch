@@ -22,7 +22,7 @@ from Foundation import NSIndexSet, NSObject
 from src.application.work_records import WorkRecordItem
 from src.application.workday import LEAVE_LABELS, extra_work_label
 from src.domain.daily_work import LeaveType
-from src.presentation.macos.native_views import frame, label, place_label
+from src.presentation.macos.components.native_views import frame, label, place_label
 from src.presentation.macos.settings.settings_badge import SettingsBadge
 
 WEEKDAYS = ("월", "화", "수", "목", "금", "토", "일")

@@ -6,7 +6,7 @@ from uuid import UUID
 
 import pytest
 
-from src.application.work_settings import empty_work_settings
+from src.application.settings.work_settings import empty_work_settings
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.notion_watch import SQLiteWatchStore
 from src.infrastructure.sqlite.portable_backup import (

@@ -26,7 +26,7 @@ from src.application.notifications import DeliveryResult, NotificationJob
 from src.bootstrap.build_profile import BuildProfile
 from src.bootstrap.notification_worker import NotificationWorker
 from src.domain.preferences import Preferences
-from src.infrastructure.notification_api import LocalNotificationQueue
+from src.infrastructure.local_api_client.notification_api import LocalNotificationQueue
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.notifications import SQLiteNotifications
 from src.infrastructure.sqlite.preferences import SQLitePreferences
@@ -190,7 +190,7 @@ def run_app(environment: DeliveryEnvironment) -> None:
             "src.bootstrap.notification_worker.application_directory", return_value=environment.root
         ),
         patch(
-            "src.infrastructure.macos_keychain.MacKeychain.read",
+            "src.infrastructure.macos.macos_keychain.MacKeychain.read",
             return_value=CredentialRecord(1, CredentialSecret(environment.token)),
         ),
         patch(

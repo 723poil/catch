@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import Literal
 
 from src.application.credentials import CredentialError, CredentialSecret
-from src.application.runtime_settings import parse_slack_user
+from src.application.settings.runtime_settings import parse_slack_user
 from src.application.slack_settings import (
     SlackIdentity,
     SlackSettingsClient,

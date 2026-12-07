@@ -29,8 +29,8 @@ from src.bootstrap.instance import (
 from src.bootstrap.packaged_app import initialize_database, prepare_connection
 from src.bootstrap.runtime_settings import load_runtime_environment
 from src.bootstrap.storage import require_migrated_database
-from src.infrastructure.local_http import local_client
-from src.infrastructure.macos_launchd import MacLaunchd
+from src.infrastructure.local_api_client.local_http import local_client
+from src.infrastructure.macos.macos_launchd import MacLaunchd
 from src.infrastructure.sqlite.connection import Database
 
 LABELS: dict[Role, str] = {

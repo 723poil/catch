@@ -24,7 +24,7 @@ from src.presentation.macos.calendar.calendar_style import (
     item_summary,
     kind_color,
 )
-from src.presentation.macos.native_views import button, frame, label, symbol
+from src.presentation.macos.components.native_views import button, frame, label, symbol
 
 # 오늘·선택 날짜를 감싸는 원의 지름이다.
 DAY_MARK = 22

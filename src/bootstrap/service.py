@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from src.bootstrap.app_settings import application_environment
-from src.bootstrap.backup_restore import recover_before_start
+from src.bootstrap.backup.backup_restore import recover_before_start
 from src.bootstrap.deployment import move_active_data, prepare_runtime
 from src.bootstrap.environment import (
     ConfigError,
@@ -28,7 +28,7 @@ from src.bootstrap.packaged_app import (
     record_installation,
 )
 from src.bootstrap.service_startup import LABELS, preflight, service_status, start_apps, wait_ready
-from src.infrastructure.macos_launchd import AgentDefinition, LaunchdError, MacLaunchd
+from src.infrastructure.macos.macos_launchd import AgentDefinition, LaunchdError, MacLaunchd
 
 
 def definitions(root: Path) -> tuple[AgentDefinition, ...]:

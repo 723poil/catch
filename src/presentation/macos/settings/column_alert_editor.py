@@ -7,15 +7,19 @@ from weakref import proxy
 from AppKit import NSButton, NSLineBreakByTruncatingTail, NSView
 from Foundation import NSObject
 
-from src.application.source_settings import SourceSettingsClient
+from src.application.settings.source_settings import SourceSettingsClient
+from src.domain.alerts.source_alerts import (
+    COLLECTION_STATE,
+    MAX_SOURCE_ALERT_RULES,
+    SourceAlertRule,
+)
 from src.domain.category_configuration import CategoryColumn
 from src.domain.main_list import MainListRules
-from src.domain.source_alerts import COLLECTION_STATE, MAX_SOURCE_ALERT_RULES, SourceAlertRule
 from src.domain.source_scope import SourceScope
-from src.presentation.macos.native_views import button, card, frame, label
+from src.presentation.macos.components.form_controls import scroll
+from src.presentation.macos.components.native_views import button, card, frame, label
 from src.presentation.macos.settings.alert_rule_sheet import AlertRuleSheet
 from src.presentation.macos.settings.alert_source_scope_editor import AlertSource
-from src.presentation.macos.settings.column_setup_sheet import scroll
 
 
 class AlertListActions(NSObject):

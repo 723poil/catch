@@ -5,14 +5,14 @@ from datetime import UTC, date, datetime
 from urllib.parse import unquote, urlsplit
 from zoneinfo import ZoneInfo
 
-from src.application.category_column_types import scope_property_kinds
+from src.application.settings.category_column_types import scope_property_kinds
+from src.domain.alerts.notification_timing import calendar_alert_expiry
+from src.domain.alerts.source_alerts import SourceAlertRule, alert_value_key
 from src.domain.display_columns import DISPLAY_VALUE_LIMIT, TITLE_COLUMN_TYPES
 from src.domain.event_classification import classify_event
 from src.domain.main_list import ListFilter
 from src.domain.models import CalendarEvent, Leave, Period, SourceMapping, Task, WorkItem
-from src.domain.notification_timing import calendar_alert_expiry
 from src.domain.raw_fields import checked_raw_field
-from src.domain.source_alerts import SourceAlertRule, alert_value_key
 from src.domain.source_scope import SourceScope, field_parts
 from src.domain.work_dates import canonical_identity, seoul_clock, seoul_datetime
 from src.infrastructure.notion.errors import SourceError

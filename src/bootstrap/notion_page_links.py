@@ -5,7 +5,7 @@ from typing import Literal
 
 from src.application.notion_page_links import NotionPageLink, NotionPageLinksService, page_url
 from src.application.notion_source_summary import source_summary
-from src.application.work_settings import Settings
+from src.application.settings.work_settings import Settings
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.notion_page_links import SQLiteNotionPageLinks
 

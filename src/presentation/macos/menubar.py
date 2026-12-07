@@ -54,11 +54,14 @@ from src.application.notifications import NotificationChannel
 from src.application.notion_credentials import NotionCredentialsClient
 from src.application.notion_watch_desktop import InboxRow, WatchClient
 from src.application.preferences import PreferencesClient
-from src.application.runtime_settings_service import RestartOperation, RuntimeSettingsClient
+from src.application.settings.runtime_settings_service import (
+    RestartOperation,
+    RuntimeSettingsClient,
+)
+from src.application.settings.work_rules_settings import WorkRulesClient
 from src.application.slack_settings import SlackSettingsClient
 from src.application.todos import TodoList
 from src.application.work_records import WorkRecordsClient
-from src.application.work_rules_settings import WorkRulesClient
 from src.application.workday import LEAVE_LABELS, SELECTABLE_LEAVES
 from src.domain.daily_work import (
     OVERNIGHT_DEPARTURE_REASON,
@@ -69,9 +72,7 @@ from src.domain.daily_work import (
 )
 from src.domain.preferences import DepartureDisplay, Preferences
 from src.domain.work_dates import SEOUL
-from src.presentation.macos.desktop_controller import DesktopController
-from src.presentation.macos.glass_panel import GlassPanel
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     ENTRY_TITLE_X,
     button,
     card,
@@ -81,6 +82,8 @@ from src.presentation.macos.native_views import (
     place_label,
     symbol,
 )
+from src.presentation.macos.desktop_controller import DesktopController
+from src.presentation.macos.glass_panel import GlassPanel
 from src.presentation.macos.settings.mcp_settings_controller import McpSettingsController
 from src.presentation.macos.settings.notification_identity_controller import (
     NotificationIdentityController,

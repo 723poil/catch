@@ -20,17 +20,17 @@ from AppKit import (
 )
 from Foundation import NSObject
 
-from src.application.category_settings_codec import (
+from src.application.settings.category_settings_codec import (
     category_bindings,
     category_documents,
     parse_categories,
 )
-from src.application.source_settings import CategoryDraft, SourceSettingsClient
-from src.application.source_settings_codec import parse_source
+from src.application.settings.source_settings import CategoryDraft, SourceSettingsClient
+from src.application.settings.source_settings_codec import parse_source
 from src.domain.category_configuration import CategoryConfiguration
 from src.domain.event_classification import EVENT_CLASSIFICATION
 from src.domain.source_display import SourceCategory
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     BUTTON_BEZEL_INSET,
     CARD_PADDING,
     CARD_TITLE,

@@ -15,7 +15,7 @@ from io import BufferedReader, FileIO
 from pathlib import Path
 from zipfile import ZIP_STORED, BadZipFile, ZipFile
 
-from src.application.work_rules_settings import document_payload
+from src.application.settings.work_rules_settings import document_payload
 from src.infrastructure.private_files import private_file_lock, write_private_file
 from src.infrastructure.sqlite.backup import copy_database
 from src.infrastructure.sqlite.portable_backup import (

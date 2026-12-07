@@ -22,7 +22,7 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
     from src.application.desktop import DayUpdate, DayView
     from src.application.notion_watch_desktop import InboxPage
     from src.domain.daily_work import FlexibleDeparturePolicy, WorkRules
-    from src.infrastructure.day_response import day_view
+    from src.infrastructure.local_api_client.day_response import day_view
     from src.infrastructure.sqlite.connection import Database
     from src.infrastructure.sqlite.day_records import SQLiteDayStore
     from src.infrastructure.sqlite.preferences import SQLitePreferences

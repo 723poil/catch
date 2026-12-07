@@ -19,7 +19,7 @@ from AppKit import (
 )
 from Foundation import NSIndexSet, NSObject
 
-from src.presentation.macos.native_views import frame, label, symbol
+from src.presentation.macos.components.native_views import frame, label, symbol
 
 
 class SettingsPage(Enum):

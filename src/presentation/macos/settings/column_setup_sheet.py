@@ -6,11 +6,8 @@ from weakref import proxy
 
 from AppKit import (
     NSBackingStoreBuffered,
-    NSMenuItem,
-    NSNoBorder,
     NSPanel,
     NSPopUpButton,
-    NSScrollView,
     NSSegmentedControl,
     NSSegmentSwitchTrackingSelectOne,
     NSView,
@@ -19,10 +16,11 @@ from AppKit import (
 )
 from Foundation import NSObject
 
-from src.application.category_column_types import accepts_column_type
-from src.application.source_settings import SourceColumn, SourceSettingsError
+from src.application.settings.category_column_types import accepts_column_type
+from src.application.settings.source_settings import SourceColumn, SourceSettingsError
 from src.domain.category_configuration import CategoryColumn, ColumnBinding
-from src.presentation.macos.native_views import button, frame, label
+from src.presentation.macos.components.form_controls import popup, scroll
+from src.presentation.macos.components.native_views import button, frame, label
 from src.presentation.macos.settings.source_classification_editor import SourceClassificationEditor
 
 TYPE_LABELS = {
@@ -152,12 +150,7 @@ class ColumnSetupSheet:
             options = tuple(
                 item for item in available if accepts_column_type("notion", column.kind, item.kind)
             )
-            picker = NSPopUpButton.alloc().initWithFrame_pullsDown_(frame(255, y, 365, 26), False)
-            picker.removeAllItems()
-            for title in ("연결 안 함", *(item.name for item in options)):
-                picker.menu().addItem_(
-                    NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, None, "")
-                )
+            picker = popup(rows, 255, y, 365, ["연결 안 함", *(item.name for item in options)])
             previous = links.get(column.id)
             selected = next(
                 (
@@ -171,7 +164,6 @@ class ColumnSetupSheet:
             picker.setEnabled_(bool(options))
             if not options:
                 picker.setToolTip_("이 표에는 값 종류가 맞는 속성이 없습니다.")
-            rows.addSubview_(picker)
             self._connections[column.id] = (picker, options)
         listing.setDocumentView_(rows)
         rows.scrollPoint_((0, max(0, height - 297)))
@@ -237,14 +229,3 @@ class ColumnSetupSheet:
         """시트가 사라지면 부모 화면을 갱신한다."""
         self.window.orderOut_(None)
         self._closed(result == 1)
-
-
-def scroll(parent: NSView, x: float, y: float, width: float, height: float) -> NSScrollView:
-    """카테고리와 원본 연결에 같은 투명 스크롤 스타일을 적용한다."""
-    view = NSScrollView.alloc().initWithFrame_(frame(x, y, width, height))
-    view.setBorderType_(NSNoBorder)
-    view.setDrawsBackground_(False)
-    view.setHasVerticalScroller_(True)
-    view.setAutohidesScrollers_(True)
-    parent.addSubview_(view)
-    return view

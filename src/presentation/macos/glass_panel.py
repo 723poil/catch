@@ -36,7 +36,7 @@ from AppKit import (
 from Foundation import NSNotificationCenter, NSObject
 from objc import super
 
-from src.presentation.macos.native_views import frame
+from src.presentation.macos.components.native_views import frame
 
 # 본 키보드의 Return과 숫자 키패드의 Enter다.
 RETURN_KEY_CODES = {36, 76}

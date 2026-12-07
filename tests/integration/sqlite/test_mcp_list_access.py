@@ -8,7 +8,7 @@ import pytest
 
 from src.application.mcp_access import McpSettingsService
 from src.application.mcp_lists import ListAccessError, ListQueries
-from src.application.work_settings import empty_work_settings
+from src.application.settings.work_settings import empty_work_settings
 from src.bootstrap.clock import now
 from src.infrastructure.sqlite.mcp_access import SQLiteMcpAccess
 from src.infrastructure.sqlite.mcp_lists import SQLiteListAccess

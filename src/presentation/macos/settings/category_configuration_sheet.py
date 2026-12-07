@@ -26,11 +26,12 @@ from AppKit import (
 )
 from Foundation import NSObject
 
-from src.application.category_settings_codec import (
+from src.application.settings.category_settings_codec import (
     category_configuration_payload,
     parse_category_configuration,
 )
-from src.application.source_settings import SourceSettingsClient, SourceSettingsError
+from src.application.settings.source_settings import SourceSettingsClient, SourceSettingsError
+from src.domain.alerts.source_alerts import COLLECTION_STATE, SourceAlertRule
 from src.domain.category_configuration import (
     CATEGORY_COLUMN_TYPES,
     CategoryAlert,
@@ -38,13 +39,12 @@ from src.domain.category_configuration import (
     CategoryConfiguration,
 )
 from src.domain.display_columns import display_line
-from src.domain.source_alerts import COLLECTION_STATE, SourceAlertRule
 from src.domain.source_display import SOURCE_COLORS, SourceCategory
-from src.presentation.macos.native_views import button, card, frame, label
+from src.presentation.macos.components.form_controls import field, popup, scroll, set_entries
+from src.presentation.macos.components.native_views import button, card, frame, label
 from src.presentation.macos.settings.alert_source_scope_editor import AlertSource
-from src.presentation.macos.settings.category_sheet_controls import field, popup, set_entries
 from src.presentation.macos.settings.column_alert_editor import ColumnAlertEditor
-from src.presentation.macos.settings.column_setup_sheet import TYPE_LABELS, scroll
+from src.presentation.macos.settings.column_setup_sheet import TYPE_LABELS
 from src.presentation.macos.settings.main_list_editor import MainListEditor
 
 BADGE_OPTIONS = (None, False, True)

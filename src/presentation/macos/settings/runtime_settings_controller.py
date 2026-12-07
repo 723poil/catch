@@ -5,7 +5,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Protocol
 
 from src.application.errors import SettingsInputRejected
-from src.application.runtime_settings_service import (
+from src.application.settings.runtime_settings_service import (
     RestartOperation,
     RuntimeSettingsState,
 )

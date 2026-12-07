@@ -22,7 +22,7 @@ from Foundation import NSNotification, NSObject
 from src.application.ai_skills import SkillTarget, SkillVersions, UnversionedSkill
 from src.domain.mcp_access import McpAccessToken
 from src.domain.work_dates import SEOUL
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     BUTTON_BEZEL_INSET,
     CARD_GAP,
     CARD_PADDING,

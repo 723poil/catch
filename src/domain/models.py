@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
+from src.domain.alerts.source_alerts import SourceAlertRule
 from src.domain.display_columns import DisplayColumn
-from src.domain.source_alerts import SourceAlertRule
 
 SourceKind = Literal["task", "meeting", "leave"]
 EventType = Literal["meeting", "leave", "other"]

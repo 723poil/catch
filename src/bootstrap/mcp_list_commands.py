@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 
 from src.bootstrap.environment import ConfigError, local_api_settings
-from src.infrastructure.local_http import local_client, response_json
+from src.infrastructure.local_api_client.local_http import local_client, response_json
 
 
 def run_list_access(env: Mapping[str, str], file: str | None) -> None:

@@ -18,9 +18,8 @@ from AppKit import (
 from Foundation import NSObject
 
 from src.application.errors import COLLECTION_FAILURE_CODES
-from src.application.source_settings import SourceSettingsClient, SourceSettingsError
-from src.domain.category_configuration import CategoryColumn
-from src.domain.source_alerts import (
+from src.application.settings.source_settings import SourceSettingsClient, SourceSettingsError
+from src.domain.alerts.source_alerts import (
     COLLECTION_STATE,
     UNBOUND_COLUMN,
     AlertDelivery,
@@ -29,17 +28,18 @@ from src.domain.source_alerts import (
     SourceAlertRule,
     alert_body_token,
 )
-from src.presentation.macos.native_views import button, frame, label
-from src.presentation.macos.settings.alert_source_scope_editor import (
-    AlertSource,
-    AlertSourceScopeEditor,
-)
-from src.presentation.macos.settings.category_sheet_controls import (
+from src.domain.category_configuration import CategoryColumn
+from src.presentation.macos.components.form_controls import (
     field,
     observed_field,
     popup,
     set_entries,
     set_observed_choices,
+)
+from src.presentation.macos.components.native_views import button, frame, label
+from src.presentation.macos.settings.alert_source_scope_editor import (
+    AlertSource,
+    AlertSourceScopeEditor,
 )
 
 CHANGE_CONDITIONS = ("조건 선택", "값이 바뀔 때", "특정 값으로 바뀔 때", "값이 비워질 때")

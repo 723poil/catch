@@ -6,7 +6,7 @@ from AppKit import NSMinYEdge, NSPopover, NSPopoverBehaviorTransient, NSView, NS
 
 from src.domain.calendar import CalendarPreferences
 from src.presentation.macos.calendar.calendar_controls import CalendarFilterChoice, CalendarFilters
-from src.presentation.macos.native_views import card, frame, label
+from src.presentation.macos.components.native_views import card, frame, label
 
 
 class CalendarFilterPopover:

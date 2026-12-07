@@ -5,7 +5,7 @@ from threading import Lock
 from types import MappingProxyType
 
 from src.application.notion_page_links import PageLinksError, StoredPageLinks
-from src.application.work_settings import Settings, WorkSettingsDocument, WorkSettingsError
+from src.application.settings.work_settings import Settings, WorkSettingsDocument, WorkSettingsError
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.work_settings import (
     SQLiteWorkSettings,

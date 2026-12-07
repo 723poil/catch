@@ -7,7 +7,7 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 
 from src.bootstrap.environment import McpEnvironment
-from src.infrastructure.local_api import LocalStatusReader
+from src.infrastructure.local_api_client.local_api import LocalStatusReader
 from src.presentation.mcp.server import create_server
 
 

@@ -7,12 +7,10 @@ from datetime import UTC, datetime
 
 from src.application.models import SyncRun
 from src.application.notion_links import notion_link
-from src.application.work_settings import Settings, parse_settings
-from src.domain.event_classification import EVENT_CLASSIFICATION
-from src.domain.field_alerts import field_alert_scopes, includes_item
-from src.domain.models import CalendarEvent, Leave, SourceMapping, Task, WorkItem
-from src.domain.notification_timing import calendar_alert_expiry
-from src.domain.source_alerts import (
+from src.application.settings.work_settings import Settings, parse_settings
+from src.domain.alerts.field_alerts import field_alert_scopes, includes_item
+from src.domain.alerts.notification_timing import calendar_alert_expiry
+from src.domain.alerts.source_alerts import (
     CHANGE_BODY,
     MEETING_BODY,
     AlertSchedule,
@@ -20,6 +18,8 @@ from src.domain.source_alerts import (
     alert_body_token,
     alert_value_key,
 )
+from src.domain.event_classification import EVENT_CLASSIFICATION
+from src.domain.models import CalendarEvent, Leave, SourceMapping, Task, WorkItem
 from src.domain.source_fingerprints import (
     alert_scope_fingerprint,
     fingerprint,

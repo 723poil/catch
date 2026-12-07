@@ -10,7 +10,7 @@ from AppKit import NSAlert, NSApplication, NSButton, NSView
 from Foundation import NSObject
 
 from src.application.app_updates import AppUpdates
-from src.presentation.macos.native_views import button
+from src.presentation.macos.components.native_views import button
 
 
 class UpdateAction(NSObject):

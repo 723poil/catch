@@ -7,17 +7,17 @@ from weakref import proxy
 from AppKit import NSButton, NSComboBox, NSPopUpButton, NSScrollView, NSTextField, NSView
 from Foundation import NSObject
 
-from src.application.category_column_types import accepts_column_type
-from src.application.source_settings import SourceColumn, SourceSettingsError
-from src.application.source_settings_codec import parse_classification_rules
+from src.application.settings.category_column_types import accepts_column_type
+from src.application.settings.source_settings import SourceColumn, SourceSettingsError
+from src.application.settings.source_settings_codec import parse_classification_rules
 from src.domain.models import ClassificationCondition, ClassificationRule
-from src.presentation.macos.native_views import button, frame, label
-from src.presentation.macos.settings.category_sheet_controls import (
+from src.presentation.macos.components.form_controls import (
     field,
     observed_field,
     popup,
     set_observed_choices,
 )
+from src.presentation.macos.components.native_views import button, frame, label
 
 
 @dataclass

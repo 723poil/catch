@@ -23,7 +23,7 @@ from src.domain.calendar import CalendarKind, CalendarPreferences
 from src.domain.source_display import SourceDisplay, display_groups
 from src.presentation.macos.calendar.calendar_controller import CalendarController
 from src.presentation.macos.calendar.calendar_style import box, kind_color
-from src.presentation.macos.native_views import button, frame, icon_button, label
+from src.presentation.macos.components.native_views import button, frame, icon_button, label
 
 
 class CalendarControlActions(NSObject):

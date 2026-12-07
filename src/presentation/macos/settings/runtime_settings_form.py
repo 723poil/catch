@@ -7,9 +7,9 @@ from AppKit import NSMenuItem, NSPopUpButton, NSScrollView, NSTextField, NSView
 from Foundation import NSObject
 
 from src.application.notion_people import NotionPeople
-from src.application.runtime_settings import parse_runtime_settings
+from src.application.settings.runtime_settings import parse_runtime_settings
 from src.domain.runtime_settings import RuntimeSettings
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     CARD_PADDING,
     CARD_WIDTH,
     FORM_CONTROL_X,

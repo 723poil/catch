@@ -8,7 +8,7 @@ from urllib.parse import quote
 import httpx
 
 from src.application.credentials import CredentialError, CredentialSecret
-from src.application.source_settings import (
+from src.application.settings.source_settings import (
     MAX_SOURCE_TABLES,
     SourceColumn,
     SourceSchema,

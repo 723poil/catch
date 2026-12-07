@@ -4,7 +4,7 @@ from AppKit import NSFont, NSTextField, NSView
 from Foundation import NSNotification, NSObject
 
 from src.application.notion_page_links import PageLinksError, page_url
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     BUTTON_BEZEL_INSET,
     CARD_GAP,
     CARD_PADDING,

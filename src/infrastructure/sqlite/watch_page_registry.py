@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from src.application.notion_links import notion_link
-from src.application.work_settings import source_documents
+from src.application.settings.work_settings import source_documents
 
 
 def watch_page_link(url: object) -> tuple[str, str] | None:

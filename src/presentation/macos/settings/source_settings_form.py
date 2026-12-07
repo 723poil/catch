@@ -20,8 +20,8 @@ from AppKit import (
 )
 from Foundation import NSObject
 
-from src.application.category_settings_codec import category_bindings
-from src.application.source_edit import (
+from src.application.settings.category_settings_codec import category_bindings
+from src.application.settings.source_edit import (
     EVENT_CHOICES,
     SourceEdit,
     TableEdit,
@@ -31,7 +31,7 @@ from src.application.source_edit import (
     uses_saved_layout,
     validate_roles,
 )
-from src.application.source_settings import (
+from src.application.settings.source_settings import (
     CollectionDraft,
     SourceColumn,
     SourceDraft,
@@ -47,7 +47,8 @@ from src.domain.models import SourceKind
 from src.domain.source_display import SOURCE_SORTS, SourceCategory
 from src.domain.source_roles import ROLE_TEMPLATES, ColumnRole, source_roles
 from src.domain.work_dates import canonical_identity
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.form_controls import popup, set_entries
+from src.presentation.macos.components.native_views import (
     BUTTON_BEZEL_INSET,
     CARD_GAP,
     CARD_PADDING,
@@ -82,15 +83,6 @@ AUTO_ROLES = frozenset({"title", "status", "dueDate", "period"})
 COLLAPSED_OPTIONS = CARD_PADDING + CARD_TITLE + CARD_PADDING
 PAGE_TOP = 8.0
 COLLECTION_MODES: tuple[SourceKind, ...] = ("task", "meeting", "leave")
-
-
-def set_titles(control: NSPopUpButton, titles: list[str]) -> None:
-    """같은 표시명이라도 원래 배열과 같은 수의 선택 항목을 유지한다."""
-    control.removeAllItems()
-    for title in titles:
-        item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, None, "")
-        control.menu().addItem_(item)
-    control.selectItemAtIndex_(0)
 
 
 def source_menu_name(raw: dict[str, object], position: int) -> str:
@@ -345,11 +337,9 @@ class SourceSettingsForm:
         self, view: NSView, x: float, y: float, width: float, titles: list[str], action: str
     ) -> NSPopUpButton:
         """Cocoa 기본 목록으로 이름과 타입을 표시한다."""
-        control = NSPopUpButton.alloc().initWithFrame_pullsDown_(frame(x, y, width, 26), False)
-        set_titles(control, titles)
+        control = popup(view, x, y, width, titles)
         control.setTarget_(self._actions)
         control.setAction_(action)
-        view.addSubview_(control)
         return control
 
     def _header_rows(self) -> list[str]:
@@ -625,7 +615,7 @@ class SourceSettingsForm:
         titles = ["할 일", "일정"]
         if mode == "leave":
             titles.append("휴가 승인")
-        set_titles(self.mode, titles)
+        set_entries(self.mode, titles)
         self.mode.selectItemAtIndex_(1 if mode == "meeting" else 2 if mode == "leave" else 0)
         self._roles = source_roles(self._mode(), raw.get("columnRoles"))
         self.rounds.setState_(int("parentTitleProperty" in raw or "roundTitleProperty" in raw))
@@ -646,7 +636,7 @@ class SourceSettingsForm:
             [item for item in config.columns if item.id in self._category_links] if config else []
         )
         self._sort_keys = [*SOURCE_SORTS, *(f"column:{item.id}" for item in columns)]
-        set_titles(self.sort, ["기본 정렬", "날짜순", "제목순", *(item.name for item in columns)])
+        set_entries(self.sort, ["기본 정렬", "날짜순", "제목순", *(item.name for item in columns)])
         self.sort.selectItemAtIndex_(
             self._sort_keys.index(selected) if selected in self._sort_keys else 0
         )
@@ -655,7 +645,7 @@ class SourceSettingsForm:
         """설정에서 등록한 카테고리 중 하나를 ID로 연결한다."""
         state = self.editor.state
         self._categories = state.categories if state is not None else ()
-        set_titles(
+        set_entries(
             self.category,
             [
                 "카테고리 선택" if self._categories else "등록된 카테고리 없음",
@@ -712,7 +702,7 @@ class SourceSettingsForm:
             if self._profiles
             else ["연결된 표" if self._original else "불러온 뒤 선택"]
         )
-        set_titles(self.schemas, titles)
+        set_entries(self.schemas, titles)
 
     def select(self) -> None:
         """저장 또는 다시 불러오기 전에는 다른 소스로 이동하지 않는다."""
@@ -982,7 +972,7 @@ class SourceSettingsForm:
         ):
             titles.append(f"누락된 숫자 칼럼 · {selected[1]}")
             self._parent_orders.append(selected)
-        set_titles(self.parent_sort, titles)
+        set_entries(self.parent_sort, titles)
         self.parent_sort.selectItemAtIndex_(
             self._parent_orders.index(selected) if selected in self._parent_orders else 0
         )
@@ -1473,7 +1463,7 @@ class SourceSettingsForm:
             names = [source_menu_name(raw, i + 1) for i, raw in enumerate(sources)]
             # 같은 표 이름과 별칭을 사용하는 뷰도 선택 목록에서 구별한다.
             counts = Counter(names)
-            set_titles(
+            set_entries(
                 self.list,
                 [f"{name} ({i})" if counts[name] > 1 else name for i, name in enumerate(names, 1)]
                 + ["새 소스"],

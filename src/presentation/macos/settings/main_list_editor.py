@@ -16,14 +16,14 @@ from src.domain.main_list import (
     MainListRules,
     operators_for,
 )
-from src.presentation.macos.native_views import button, card, frame, label
-from src.presentation.macos.settings.category_sheet_controls import (
+from src.presentation.macos.components.form_controls import (
     field,
     observed_field,
     popup,
+    scroll,
     set_observed_choices,
 )
-from src.presentation.macos.settings.column_setup_sheet import scroll
+from src.presentation.macos.components.native_views import button, card, frame, label
 
 FIELD_NAMES = {
     "title": "제목",

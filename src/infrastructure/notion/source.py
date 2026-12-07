@@ -10,9 +10,9 @@ from urllib.parse import quote, unquote
 
 import httpx
 
-from src.application.category_column_types import scope_property_kinds
 from src.application.models import CollectedWork
-from src.application.source_settings import SourceSchema
+from src.application.settings.category_column_types import scope_property_kinds
+from src.application.settings.source_settings import SourceSchema
 from src.domain.display_columns import DisplayColumn
 from src.domain.main_list import ListFilter
 from src.domain.models import SourceMapping, Task, WorkItem

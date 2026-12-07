@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from src.bootstrap.build_profile import RELEASE, DEVELOPMENT
 
-from src.infrastructure.macos_icon import icon_icns, icon_png
+from src.infrastructure.macos.macos_icon import icon_icns, icon_png
 
 # 사용자 설정을 반영하기 전의 독립 발신 앱도 같은 기본 아이콘으로 등록한다.
 icon = Path(workpath) / "MaengMate.icns"

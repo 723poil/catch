@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from src.bootstrap.app_settings import application_environment, save_bootstrap
-from src.bootstrap.backup_retention import prune_copies, register_copy
+from src.bootstrap.backup.backup_retention import prune_copies, register_copy
 from src.bootstrap.environment import ConfigError, required
 from src.bootstrap.executable import bundle_contents
 from src.bootstrap.instance import application_directory

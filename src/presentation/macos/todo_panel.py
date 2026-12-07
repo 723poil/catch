@@ -27,7 +27,7 @@ from Foundation import NSNotification, NSObject
 
 from src.application.todos import Todo, TodoList
 from src.presentation.macos.calendar.todo_calendar import TodoCalendar
-from src.presentation.macos.native_views import (
+from src.presentation.macos.components.native_views import (
     BUTTON_BEZEL_INSET,
     BUTTON_HEIGHT,
     CARD_PADDING,

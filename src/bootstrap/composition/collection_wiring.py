@@ -3,8 +3,8 @@
 import httpx
 
 from src.application.ports import SnapshotStore, WorkSource
-from src.application.source_settings import ProviderSources
-from src.domain.meeting_reminders import TenMinuteMeetingReminderPolicy
+from src.application.settings.source_settings import ProviderSources
+from src.domain.alerts.meeting_reminders import TenMinuteMeetingReminderPolicy
 from src.domain.retry import TransientRetryPolicy
 from src.domain.task_changes import AssignedTaskChangePolicy
 from src.infrastructure.notion.source import NotionSource

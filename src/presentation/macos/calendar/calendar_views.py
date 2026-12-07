@@ -25,7 +25,7 @@ from src.presentation.macos.calendar.calendar_style import (
     attendance_summary,
     item_summary,
 )
-from src.presentation.macos.native_views import card, frame, label
+from src.presentation.macos.components.native_views import card, frame, label
 
 COMPACT_CALENDAR_HEIGHT = 324.0
 

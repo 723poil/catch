@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 
 from src.application.errors import SOURCE_ERROR_CODES, SnapshotError
 from src.application.models import SyncRun
-from src.domain.meeting_reminders import MeetingReminderPolicy
+from src.domain.alerts.meeting_reminders import MeetingReminderPolicy
 from src.domain.models import SourceMapping, WorkItem
 from src.domain.retry import RetryPolicy
 from src.domain.source_fingerprints import source_fingerprint
