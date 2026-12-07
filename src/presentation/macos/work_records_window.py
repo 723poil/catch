@@ -23,11 +23,13 @@ class RecordsWindowActions(NSObject):
 
     def previous_(self, sender: object) -> None:
         """수정 중이 아닐 때 이전 달로 이동한다."""
-        self.owner.shift_month(-1)
+        self.owner.controller.shift_month(-1)
+        self.owner.render()
 
     def next_(self, sender: object) -> None:
         """현재 월보다 미래로 이동하지 않는다."""
-        self.owner.shift_month(1)
+        self.owner.controller.shift_month(1)
+        self.owner.render()
 
     def current_(self, sender: object) -> None:
         """서버 기준 이번 달 목록을 다시 읽는다."""
@@ -84,8 +86,7 @@ class WorkRecordsWindow:
 
     def show(self) -> None:
         """재열기에서 초안·선택을 보존하고 수정 중이 아닐 때 최신 기록을 읽는다."""
-        if not self.controller.dirty and not self.controller.busy:
-            self.controller.load(self.controller.month.month if self.controller.month else None)
+        self.controller.refresh_displayed_month()
         self.render()
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
         self._window.makeKeyAndOrderFront_(None)
@@ -101,19 +102,6 @@ class WorkRecordsWindow:
     def select(self, day: date) -> None:
         """날짜 선택 즉시 진행 상태를 표시한다."""
         self.controller.select(day)
-        self.render()
-
-    def shift_month(self, amount: int) -> None:
-        """월 끝·연도 경계를 날짜 값으로 안전하게 이동한다."""
-        month = self.controller.month
-        if month is None:
-            return
-        year, number = map(int, month.month.split("-"))
-        index = year * 12 + number - 1 + amount
-        target = f"{index // 12:04d}-{index % 12 + 1:02d}"
-        if index // 12 < 1 or target > month.today.strftime("%Y-%m"):
-            return
-        self.controller.load(target)
         self.render()
 
     def changed(self) -> None:

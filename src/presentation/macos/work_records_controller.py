@@ -70,12 +70,31 @@ class WorkRecordsController:
         self.blocked = False
         self._month_pending = self._executor.submit(self._client.month, month)
 
+    def refresh_displayed_month(self) -> None:
+        """표시한 월을 다시 읽고 첫 조회는 서버 기준 이번 달을 사용한다."""
+        self.load(self.month.month if self.month else None)
+
+    def shift_month(self, amount: int) -> None:
+        """조회된 월에서 지정한 개월 수만큼 이동한다."""
+        month = self.month
+        if month is None:
+            return
+
+        year, number = map(int, month.month.split("-"))
+        target_year, zero_based_month = divmod(year * 12 + number - 1 + amount, 12)
+        target_month = zero_based_month + 1
+        # 연도 경계와 미래 월을 조회 전에 막고 초안·진행 중 요청은 load에서 보호한다.
+        if target_year < 1 or (target_year, target_month) > (month.today.year, month.today.month):
+            return
+
+        self.load(f"{target_year:04d}-{target_month:02d}")
+
     def reload(self) -> None:
         """모호한 저장 결과를 명시적으로 다시 읽을 때만 초안을 초기화한다."""
         if self.busy or (self.dirty and not self.blocked):
             return
         self.dirty = False
-        self.load(self.month.month if self.month else None)
+        self.refresh_displayed_month()
 
     def select(self, day: date) -> None:
         """미저장 수정이 있을 때는 선택을 바꾸지 않는다."""
