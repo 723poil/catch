@@ -288,9 +288,18 @@ class WorkRecordsController:
         return self.confirmation_blocked_reason or ""
 
     @property
+    def confirmation_button_state(self) -> tuple[bool, str]:
+        """한 번 확인한 차단 사유로 확정 버튼의 활성 여부와 도움말을 함께 정한다."""
+        reason = self.confirmation_blocked_reason
+        if reason is not None:
+            return False, reason
+        return True, "퇴근 예정 시각을 실제 퇴근 시간으로 기록합니다."
+
+    @property
     def can_confirm(self) -> bool:
         """버튼의 비활성 사유가 없을 때만 확정 요청을 허용한다."""
-        return self.confirmation_blocked_reason is None
+        enabled, _ = self.confirmation_button_state
+        return enabled
 
     def confirm(self) -> None:
         """수정 저장과 구분된 버튼에서 선택 버전의 퇴근 예정시간을 확정한다."""

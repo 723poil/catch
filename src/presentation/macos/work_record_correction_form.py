@@ -107,9 +107,9 @@ class WorkRecordCorrectionForm:
         expected_text, font_size = controller.expected_departure_display
         self._expected.setFont_(NSFont.boldSystemFontOfSize_(font_size))
         self._expected.setStringValue_(expected_text)
-        reason = controller.confirmation_blocked_reason
-        self._confirm.setEnabled_(reason is None)
-        self._confirm.setToolTip_(reason or "퇴근 예정 시각을 실제 퇴근 시간으로 기록합니다.")
+        enabled, tooltip = controller.confirmation_button_state
+        self._confirm.setEnabled_(enabled)
+        self._confirm.setToolTip_(tooltip)
         self._save.setEnabled_(controller.can_save)
         self._cancel.setEnabled_(controller.can_cancel)
         self._badge.update(*controller.status_badge)
