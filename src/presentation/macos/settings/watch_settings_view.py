@@ -227,9 +227,9 @@ class WatchSettingsView:
                 pages = self._window.pages
                 # AppKit 기본 문서는 아래가 0이다. 현재 창 경계에서만 더 읽는다.
                 if pages and pages[-1].next_cursor and clip[0][1] <= 1:
-                    self.load(direction=1, background=True)
+                    self.load(direction=1)
                 elif len(self._window.history) > 1 and self.viewport.top_offset() <= 1:
-                    self.load(direction=-1, background=True)
+                    self.load(direction=-1)
                 elif time.monotonic() >= self.next_refresh:
                     self.load(background=True)
             return

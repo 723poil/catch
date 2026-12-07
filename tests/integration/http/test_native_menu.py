@@ -189,14 +189,18 @@ def test_native_menu_renders_and_saves_attendance(tmp_path: Path) -> None:
             for last_id in ("149", "174"):
                 window.scroll.documentView().scrollPoint_((0, 0))
                 window.tick(True)
+                assert app.menu_panel.inbox_progress.stringValue() == "불러오는 중…"
                 settle()
+                assert app.menu_panel.inbox_progress.stringValue() == ""
                 assert window.rows[-1].id == last_id and len(window.rows) <= 100
                 assert len(window.scroll.documentView().subviews()) < 100
             for first_id in ("50", "0"):
                 doc = window.scroll.documentView()
                 doc.scrollPoint_((0, doc.frame()[1][1]))
                 window.tick(True)
+                assert app.menu_panel.inbox_progress.stringValue() == "불러오는 중…"
                 settle()
+                assert app.menu_panel.inbox_progress.stringValue() == ""
                 assert window.rows[0].id == first_id
         window.load()
         settle()
