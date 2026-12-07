@@ -25,8 +25,8 @@ from src.domain.daily_work import LeaveType
 from src.presentation.macos.design_system.controls import label
 from src.presentation.macos.design_system.status_badge import StatusBadge
 from src.presentation.macos.utils.layout import frame, place_label
+from src.presentation.macos.work_records_controller import WEEKDAYS
 
-WEEKDAYS = ("월", "화", "수", "목", "금", "토", "일")
 COLUMNS = (
     ("date", "날짜", 140.0),
     ("arrival", "출근", 76.0),

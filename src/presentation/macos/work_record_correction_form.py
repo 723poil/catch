@@ -10,7 +10,6 @@ from src.presentation.macos.design_system.status_badge import StatusBadge
 from src.presentation.macos.utils.layout import frame
 from src.presentation.macos.work_records_controller import WorkRecordsController
 from src.presentation.macos.work_records_fields import RecordClockPicker
-from src.presentation.macos.work_records_table import WEEKDAYS
 
 
 class WorkRecordCorrectionForm:
@@ -19,7 +18,7 @@ class WorkRecordCorrectionForm:
     def __init__(self, content: NSView, height: float, actions: NSObject) -> None:
         """입력과 저장 버튼을 창의 동작에 연결한다."""
         self._generation = -1
-        self._day = label(content, "날짜를 선택하세요.", 548, height - 144, 210, size=16, bold=True)
+        self._day = label(content, "", 548, height - 144, 210, size=16, bold=True)
         self._badge = StatusBadge(content, 786, height - 145, 82)
         label(content, "퇴근 예정", 548, height - 188, 88, size=12, secondary=True)
         self._expected = label(content, "—", 640, height - 191, 112, size=18, bold=True)
@@ -94,13 +93,8 @@ class WorkRecordCorrectionForm:
         self._departure.set_enabled(editable)
         self._leave.setEnabled_(editable)
         self._overtime.setEnabled_(editable)
-        selected = controller.selected
-        tone, work_label = controller.selected_day_labels
-        self._day.setStringValue_(
-            f"{selected.month}월 {selected.day}일 {WEEKDAYS[selected.weekday()]}요일"
-            if selected
-            else "날짜를 선택하세요."
-        )
+        title, tone, work_label = controller.selected_day_labels
+        self._day.setStringValue_(title)
         self._day.setTextColor_(
             {
                 "label": NSColor.labelColor,

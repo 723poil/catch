@@ -16,6 +16,8 @@ from src.application.workday import extra_work_label
 from src.domain.daily_work import departure_due
 from src.domain.work_dates import SEOUL
 
+WEEKDAYS = ("월", "화", "수", "목", "금", "토", "일")
+
 
 @dataclass(frozen=True)
 class _RequestStatus:
@@ -203,15 +205,17 @@ class WorkRecordsController:
         self._save_pending = self._executor.submit(self._client.save, value)
 
     @property
-    def selected_day_labels(self) -> tuple[str, str]:
-        """선택한 날짜 제목의 색조와 추가근무 체크박스의 문구를 정한다."""
+    def selected_day_labels(self) -> tuple[str, str, str]:
+        """현재 선택에서 날짜 제목과 색조, 추가근무 문구를 함께 정한다."""
         day = self.selected
         if day is None:
-            return "label", "야근"
+            return "날짜를 선택하세요.", "label", "야근"
 
         # 상세 조회가 끝나기 전에도 현재 선택한 요일을 표시한다.
-        tone = {5: "blue", 6: "red"}.get(day.weekday(), "label")
-        return tone, extra_work_label(day)
+        weekday = day.weekday()
+        title = f"{day.month}월 {day.day}일 {WEEKDAYS[weekday]}요일"
+        tone = {5: "blue", 6: "red"}.get(weekday, "label")
+        return title, tone, extra_work_label(day)
 
     @property
     def expected_departure_display(self) -> tuple[str, int]:
