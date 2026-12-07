@@ -8,7 +8,6 @@ from src.application.errors import SettingsInputRejected
 from src.application.settings.runtime_settings_service import (
     RestartOperation,
 )
-from src.application.settings.source_settings_contracts import CollectionDraft, SourceSettingsState
 from src.presentation.macos.read_retry import ReadRetry
 
 
@@ -201,6 +200,3 @@ class SettingsEditor[Value, State: EditableSettingsState]:
         self._closed = True
         self._read_retry.cancel()
         self._executor.shutdown(wait=False, cancel_futures=True)
-
-
-type SourceEditor = SettingsEditor[CollectionDraft, SourceSettingsState]

@@ -3,7 +3,6 @@
 import json
 import sqlite3
 
-from src.application.models import SyncRun
 from src.application.settings.work_settings import parse_settings
 from src.domain.alerts.source_alerts import SourceAlertRule
 from src.domain.source_fingerprints import source_fingerprint
@@ -12,6 +11,7 @@ from src.infrastructure.sqlite.notification_keys import (
     notification_key,
     sync_error_scope,
 )
+from tests.fixtures.legacy.models import SyncRun
 
 
 def saved_failure_rules(

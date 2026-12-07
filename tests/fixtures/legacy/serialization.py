@@ -4,10 +4,10 @@ import json
 from collections.abc import Iterator, Sequence
 
 from src.application.errors import SnapshotError
-from src.application.models import SyncRun
 from src.domain.models import CalendarEvent, SourceMapping, Task, WorkItem
 from src.domain.source_fingerprints import alert_scope_fingerprint, source_fingerprint
 from src.utils.fingerprints import fingerprint
+from tests.fixtures.legacy.models import SyncRun
 
 
 def collection_fingerprint(source: SourceMapping) -> str:

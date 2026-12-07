@@ -12,7 +12,7 @@
 - 표현 계층은 전송 방식과 화면 환경에 따라 `src/presentation/http/`, `mcp/`, `macos/`로 나눈다. Cocoa의 캘린더와 설정 화면은 각각 `macos/calendar/`, `macos/settings/`에서 관리한다. 유스케이스와 어댑터의 조립 모듈은 `src/bootstrap/composition/`에 모으고 CLI와 패키지 실행 진입점은 기존 위치에 둔다.
 - 알림 판정 규칙은 `domain/alerts/`, 설정 검증과 저장 형식 이전은 `application/settings/`, 백업 실행은 `bootstrap/backup/`에 둔다. 인프라 어댑터는 연결 대상에 따라 `local_api_client/`, `slack/`, `macos/`로 나눈다. 루프백 응답 디코더는 오류 코드를 읽고 호출자가 업무별 오류로 변환한다. 여러 Cocoa 화면에서 쓰는 컨트롤은 `presentation/macos/design_system/`가 소유한다.
 - 업무 모델과 SDK에 의존하지 않는 공용 순수 함수는 모든 계층에서 `src/utils/`를 통해 사용한다. JSON 타입 검증과 해시 계산이 여기에 속한다. 특정 환경이나 응답 계약에 묶인 유틸은 소유 패키지 아래의 `utils/`에 둔다. 예를 들어 Cocoa 좌표와 레이블 배치는 `presentation/macos/utils/layout.py`, 로컬 API 오류 및 표시 필드 해석은 `infrastructure/local_api_client/utils/api_decoding.py`에서 관리한다.
-- 상주 명령 `run`은 API 서버와 수집기를 관리한다. 메뉴바는 인증된 로컬 API를 사용한다. `api`는 서버만, `sync`는 수동 한 번, `mcp`는 stdio 조회만 실행한다. HTTP MCP의 수명은 상주 API에 묶는다. [ADR 0007](0007-mcp-access.md)
+- 상주 명령 `run`은 API 서버와 Notion 페이지 감시기를 관리한다. 메뉴바는 인증된 로컬 API를 사용한다. `api`는 서버만, `mcp`는 개인 stdio 조회만 실행한다. HTTP MCP의 수명은 상주 API에 묶는다. [ADR 0007](0007-mcp-access.md)
 - 단독 `api`와 상주 `run`은 역할 잠금을 얻고 루프백 리스너를 확보한 뒤 설정, 오늘 기록, 알림 예약을 보정한다. 포트 충돌 시 보정이 저장되는 일을 막기 위해 확보한 소켓을 Uvicorn에 직접 전달한다. 조립 실패와 서버 종료 시 리스너를 닫는다.
 - HTTP는 루프백에 바인딩하고 Bearer 인증을 요구한다. JSON 입력 경로는 허용 바이트 수와 초과 시 오류를 지정한다. 공통 본문 판독기는 실제로 받은 조각의 누적 크기를 확인한 뒤 버퍼에 추가한다. 데이터는 단일 사용자 SQLite 파일에 저장한다. 쓰기는 WAL, 외래키, 짧은 트랜잭션으로 보호하고 읽기 연결은 파일을 만들지 않는다. 작업 스레드마다 연결을 열고 닫으며 외부 요청 동안 DB 트랜잭션을 유지하지 않는다.
 - 메뉴바의 동기 로컬 HTTP 어댑터는 `src/infrastructure/local_api_client/local_http.py`에서 인증 헤더, 프록시, 리다이렉트 정책을 공유한다. 각 경로에서 제한 시간, 응답 크기와 오류 변환을 정한다. 공통 JSON 값과 하루 근무 응답은 메뉴바와 MCP에서 같은 디코더로 검증한다.

@@ -12,7 +12,7 @@
 
 ## 결정
 
-소스 편집값과 포트는 `application/settings/source_settings_contracts.py`, HTTP 요청·응답 변환은 `source_settings_payloads.py`, 검증과 저장 흐름은 `source_settings.py`에서 관리한다. HTTP 처리기와 로컬 API 클라이언트가 같은 변환 함수를 사용한다. 편집기의 저장 매핑 복원, 역할별 칼럼 후보와 초기 선택 규칙은 `application/settings/source_mapping.py`에 둔다. 일반 표는 속성 ID, 차시별 하위 표는 이름을 기준으로 선택을 복원한다.
+이전 소스·카테고리와 이동 주소 편집용 HTTP 경로, 클라이언트, 쓰기 서비스를 제거했다. 기존 저장 문서의 파싱과 주소 이전은 유지한다. 아래 소스 편집 동작은 이전 버전의 기록이다.
 
 비밀값과 형식 검증, 버전이 있는 저장 레코드, 저장소 포트와 공개 오류 분류는 `src/application/credentials.py`에서 공유한다. Notion의 환경값 복귀, Slack 앱 토큰의 형식, MCP 토큰 발급은 각 유스케이스에서 결정한다.
 
@@ -58,5 +58,3 @@ Notion과 Slack 관리 API는 공통 자격 정보 오류를 `src/presentation/h
 ## 결과와 검증
 
 서비스는 시작 파일, DB, Keychain으로 조립된다. 직접 실행하는 CLI에는 환경변수를 명시적으로 주입할 수 있다. `src/bootstrap/app_settings.py`, `work_settings.py`, `src/application/settings/runtime_settings_service.py`, `notion_credentials.py`, `notion_page_links.py`에서 구현한다. 임시 자료로 기존 값 보존, 연결 실패, 충돌, 토큰 삭제와 링크 즉시 반영을 확인한다.
-
-`tests/fixtures/source_edit_pdd.py`는 AppKit 폼과 임시 SQLite에서 레거시 부모 제목 이전, 같은 표 재편집, 다른 표 선택, 삭제 후의 문서와 revision을 확인한다.

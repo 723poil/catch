@@ -20,6 +20,8 @@ async def test_old_snapshot_is_private_after_transition(tmp_path: Path) -> None:
         headers={"Authorization": f"Bearer {ADMIN}"},
     ) as client:
         for path in (
+            "/v1/source-settings",
+            "/v1/notion/page-links",
             "/v1/today",
             "/v1/tasks/statuses",
             "/v1/mcp/list-access/tokens",
@@ -28,6 +30,11 @@ async def test_old_snapshot_is_private_after_transition(tmp_path: Path) -> None:
             response = await client.get(path)
             assert response.status_code == 404
             assert RAW_TEXT not in response.text
+        for method, path in (("POST", "/v1/tasks/search"), ("PUT", "/v1/collection/interval")):
+            assert (await client.request(method, path)).status_code == 404
         assert (await client.get("/v1/notion-watch/pages")).json() == {"pages": []}
-        assert (await client.get("/v1/notion-watch/inbox")).json() == {"items": []}
+        assert (await client.get("/v1/notion-watch/inbox")).json() == {
+            "items": [],
+            "intervalSeconds": None,
+        }
     assert await business_state(database) == before

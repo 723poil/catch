@@ -8,24 +8,22 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from src.application.errors import SOURCE_ERROR_CODES, SnapshotError
-from src.application.models import SyncRun
-from src.domain.alerts.meeting_reminders import MeetingReminderPolicy
 from src.domain.models import SourceMapping, WorkItem
-from src.domain.retry import RetryPolicy
 from src.domain.source_fingerprints import source_fingerprint
 from src.domain.task_changes import TaskChangePolicy
 from src.infrastructure.sqlite.connection import Database
-from src.infrastructure.sqlite.field_alerts import record_field_alerts, seed_converted_baselines
-from src.infrastructure.sqlite.meeting_reminders import enqueue_meeting_reminders
 from src.infrastructure.sqlite.notifications import enqueue_calendar
-from src.infrastructure.sqlite.schedules import advance_schedule, fail_schedule
-from src.infrastructure.sqlite.serialization import staging_rows
-from src.infrastructure.sqlite.sync_alerts import (
+from tests.fixtures.legacy.field_alerts import record_field_alerts, seed_converted_baselines
+from tests.fixtures.legacy.meeting_reminders import enqueue_meeting_reminders
+from tests.fixtures.legacy.models import SyncRun
+from tests.fixtures.legacy.reminder_policy import MeetingReminderPolicy
+from tests.fixtures.legacy.serialization import staging_rows
+from tests.fixtures.legacy.sync_alerts import (
     enqueue_sync_failure,
     resolve_sync_failure,
     saved_failure_rules,
 )
-from src.infrastructure.sqlite.task_changes import record_task_changes
+from tests.fixtures.legacy.task_changes import record_task_changes
 
 
 class SQLiteSnapshots:
@@ -35,21 +33,17 @@ class SQLiteSnapshots:
         self,
         database: Database,
         *,
-        scheduled: bool = False,
         clock: Callable[[], float] = time.time,
         notification_user_id: str | None = None,
         task_change_policy: TaskChangePolicy | None = None,
         meeting_reminder_policy: MeetingReminderPolicy | None = None,
-        retry_policy: RetryPolicy | None = None,
     ) -> None:
         """교체 가능한 저장 계약에 필요한 DB 경계만 받는다."""
         self._database = database
-        self._scheduled = scheduled
         self._clock = clock
         self._notification_user_id = notification_user_id
         self._task_change_policy = task_change_policy
         self._meeting_reminder_policy = meeting_reminder_policy
-        self._retry_policy = retry_policy
 
     async def begin_run(self, source: SourceMapping, started_at: str) -> SyncRun:
         """수집 시작의 짧은 DB 작업만 스레드에서 실행한다."""
@@ -82,19 +76,6 @@ class SQLiteSnapshots:
                 # 시계가 뒤로 이동해 이전 기록이 미래이면 새 수집을 영구 차단하지 않는다.
                 if datetime.fromisoformat(started_at).timestamp() < previous_epoch <= epoch:
                     raise SnapshotError("newer_observation")
-            if self._scheduled:
-                schedule = connection.execute(
-                    "SELECT next_run_at FROM sync_schedules WHERE source_id=?", (source.source_id,)
-                ).fetchone()
-                if schedule is None:
-                    raise SnapshotError("storage_failed")
-                if schedule["next_run_at"] > epoch:
-                    raise SnapshotError("source_not_due")
-            connection.execute(
-                """UPDATE sync_schedules SET retry_count=CASE WHEN ? THEN retry_count ELSE 0 END,
-                retry_pending=0 WHERE source_id=?""",
-                (self._scheduled, source.source_id),
-            )
             generation = int(row["generation"]) + 1
             connection.execute(
                 "UPDATE work_source_state SET generation=?,kind=?,lease_until=? WHERE source_id=?",
@@ -251,7 +232,6 @@ class SQLiteSnapshots:
             resolve_sync_failure(connection, run.source_id)
             record_field_alerts(connection, run, items, self._notification_user_id, completed_at)
             connection.execute("DELETE FROM sync_staging WHERE run_id=?", (run.id,))
-            advance_schedule(connection, run.source_id, self._clock())
 
     async def fail_run(self, run: SyncRun, code: str, *, retry_after: float | None = None) -> None:
         """실패 기록도 작업 스레드의 짧은 트랜잭션으로 처리한다."""
@@ -275,18 +255,15 @@ class SQLiteSnapshots:
             )
             if updated.rowcount == 0:
                 return  # 이전 세대의 뒤늦은 실패는 새 예약을 변경할 수 없다.
-            retrying = fail_schedule(
-                connection, run, code, finished, self._retry_policy, retry_after
-            )
             # 종료·업데이트 취소는 실행권만 정리하고 장애 배너를 만들지 않는다.
             if code != "cancelled":
                 for rule in saved_failure_rules(connection, run):
                     if rule.enabled and rule.target in (None, code):
                         enqueue_sync_failure(
-                            connection, run, finished, code, retrying=retrying, rule=rule
+                            connection, run, finished, code, retrying=False, rule=rule
                         )
                 if run.source is not None and run.source.allows_event_alert("sync_error"):
-                    enqueue_sync_failure(connection, run, finished, code, retrying=retrying)
+                    enqueue_sync_failure(connection, run, finished, code, retrying=False)
             connection.execute(
                 "UPDATE work_source_state SET lease_until=NULL WHERE source_id=? AND generation=?",
                 (run.source_id, run.generation),

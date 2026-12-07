@@ -8,12 +8,12 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from src.application.errors import QueryReadError, SnapshotError
-from src.application.today_models import SourceSnapshot
 from src.domain.models import SourceMapping
 from src.domain.source_fingerprints import source_fingerprint
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.decoding import decode_item
 from src.utils.fingerprints import fingerprint
+from tests.fixtures.legacy.snapshot_models import SourceSnapshot
 
 ITEMS_QUERY = """
 SELECT item_id, payload FROM item_snapshots
