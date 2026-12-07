@@ -199,6 +199,8 @@ class MenuPanelView:
         self.tabs.setAction_("panelTab:")
         self.tabs.setToolTip_("메뉴바 목록 전환")
         self.inbox_header.addSubview_(self.tabs)
+        self.list_title = label(self.inbox_header, "", 0, 6, 120, size=14, bold=True)
+        self.list_title.setHidden_(True)
         self.read_all_button = button(
             self.inbox_header, "모두 읽음", 0, 3, 80, self._callbacks, "readAll:", bordered=False
         )
@@ -248,21 +250,23 @@ class MenuPanelView:
         self.arrival.setEnabled_(False)
         self.leave.setEnabled_(False)
 
-    def layout(self, anchor_button: NSButton, *, show_work_card: bool) -> None:
+    def layout(self, anchor_button: NSButton, *, show_work_card: bool, show_lists: bool) -> None:
         """근무 카드와 알림함을 고정 높이로 배치한다."""
         anchor = anchor_button.window()
         monitor = anchor.screen() if anchor is not None else NSScreen.mainScreen()
         # 카드가 비운 공간만큼 패널을 줄여 알림함 높이를 유지한다.
         hidden_height = 0 if show_work_card else 126
         chrome_height = PANEL_CHROME_HEIGHT - hidden_height
-        target_height = chrome_height + INBOX_HEIGHT
+        target_height = chrome_height + INBOX_HEIGHT if show_lists else chrome_height - 36
         # 알림 개수와 읽음 변경은 패널 크기를 바꾸지 않고 작은 화면에서만 줄인다.
         height = min(target_height, monitor.visibleFrame()[1][1] - 22) if monitor else target_height
         hidden = not show_work_card
         if height == self._panel_height and self.body.isHidden() == hidden:
-            self.panel_inbox.resize_panel(height - chrome_height)
+            if show_lists:
+                self.panel_inbox.resize_panel(height - chrome_height)
             return
-        self.todos.resize(height - chrome_height)
+        if show_lists:
+            self.todos.resize(height - chrome_height)
         self.body.setHidden_(hidden)
         self._panel_height = height
         self.window.resize(POPOVER_WIDTH, height)
@@ -273,7 +277,8 @@ class MenuPanelView:
         self.body.setFrame_(frame(0, height - 169, POPOVER_WIDTH, 126))
         (left, _), size = self.inbox_header.frame()
         self.inbox_header.setFrame_(frame(left, height - 197 + hidden_height, *size))
-        self.panel_inbox.resize_panel(height - chrome_height)
+        if show_lists:
+            self.panel_inbox.resize_panel(height - chrome_height)
 
     def _selector(
         self, x: float, y: float, width: float, titles: list[str], *, parent: NSView | None = None

@@ -13,6 +13,7 @@ from src.domain.preferences import (
     INBOX_FIELDS,
     LEGACY_SECTIONS,
     NOTIFICATION_TYPES,
+    PANEL_LISTS,
     SECTIONS,
     Preferences,
     SectionPreference,
@@ -70,6 +71,7 @@ def preferences_payload(value: Preferences) -> dict[str, object]:
         "mutedSourceNotifications": {
             key: list(events) for key, events in value.muted_source_notifications.items()
         },
+        "panelLists": list(value.panel_lists),
         "showWorkCard": value.show_work_card,
         "departureDisplay": value.departure_display,
         "inboxFields": list(value.inbox_fields),
@@ -114,6 +116,7 @@ def parse_preferences(
             "notificationIdentity",
             "calendar",
             "mutedSourceNotifications",
+            "panelLists",
             "showWorkCard",
             "departureDisplay",
             "inboxFields",
@@ -209,6 +212,11 @@ def parse_preferences(
         display,
         inbox_fields,
         visible,
+        selected_values(value["panelLists"], PANEL_LISTS)
+        if "panelLists" in value
+        else current.panel_lists
+        if current
+        else PANEL_LISTS,
     )
 
 

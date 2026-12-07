@@ -10,6 +10,7 @@ from src.domain.calendar import CalendarPreferences
 from src.domain.notification_identity import NotificationIdentity
 
 SECTIONS = ("work", "calendar")
+PANEL_LISTS = ("inbox", "todos")
 INBOX_FIELDS = ("title", "body", "time")
 LEGACY_SECTIONS = ("tasks", "qa", "meetings")
 NOTIFICATION_TYPES = (
@@ -55,6 +56,7 @@ class Preferences:
     departure_display: DepartureDisplay = "time"
     inbox_fields: tuple[str, ...] = INBOX_FIELDS
     show_work_card: bool = True
+    panel_lists: tuple[str, ...] = PANEL_LISTS
 
     @property
     def departure_offsets(self) -> tuple[int, ...]:

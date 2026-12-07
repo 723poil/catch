@@ -72,6 +72,10 @@ class PreferencesActions(NSObject):
         """선택 변경을 자동 저장 초안으로 전달한다."""
         self.owner.changed()
 
+    def panelLists_(self, sender: NSButton) -> None:
+        """두 목록의 현재 선택을 함께 저장한다."""
+        self.owner.change_panel_lists()
+
     def workCardVisibility_(self, sender: NSButton) -> None:
         """근무 카드 표시 선택을 자동 저장한다."""
         value = self.owner.controller.value
@@ -404,6 +408,16 @@ class PreferencesWindow:
         self.render()
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
         self._window.makeKeyAndOrderFront_(None)
+
+    def change_panel_lists(self) -> None:
+        """모두 숨김도 사용자가 고른 표시 설정으로 보존한다."""
+        value = self.controller.value
+        if value is not None:
+            keys = tuple(
+                key for key, toggle in self._screen_view.list_toggles.items() if toggle.state()
+            )
+            self.controller.change(replace(value, panel_lists=keys))
+            self.render()
 
     def change_departure_display(self) -> None:
         """고른 퇴근 표시 방식만 바꾸고 나머지 설정은 그대로 둔다."""
