@@ -49,7 +49,8 @@ class ScreenPreferences:
         for index, (key, title) in enumerate((("inbox", "알림함"), ("todos", "할 일"))):
             toggle = NSButton.checkboxWithTitle_target_action_(title, actions, "panelLists:")
             row = form_row_y(card_height(2), index)
-            toggle.setFrame_(frame(FORM_CONTROL_X, form_control_y(row, 24), 220, 24))
+            # 별도 행 이름이 없는 체크박스는 카드 제목의 왼쪽 여백을 따른다.
+            toggle.setFrame_(frame(CARD_PADDING, form_control_y(row, 24), 220, 24))
             list_card.addSubview_(toggle)
             self.list_toggles[key] = toggle
         document.scrollPoint_((0, max(0, height - viewport)))
