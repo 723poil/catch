@@ -19,22 +19,18 @@ from Foundation import NSObject
 
 from src.application.data_backup import BackupPreview, DataBackupActions, DataBackupError
 from src.application.settings.runtime_settings_service import RestartOperation
-from src.presentation.macos.components.native_views import (
+from src.presentation.macos.design_system.cards import card, form_control_y, form_divider
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.design_system.tokens import (
     BUTTON_BEZEL_INSET,
     CARD_PADDING,
     CARD_WIDTH,
     FORM_LABEL_WIDTH,
     FORM_ROW,
-    button,
-    card,
-    form_control_y,
-    form_divider,
-    label,
+    PAGE_TOP,
 )
 from src.presentation.macos.utils.layout import frame, place_label
 
-# 페이지 맨 위 카드와 스크롤 영역 위쪽 사이 여백이다.
-PAGE_TOP = 8.0
 # 버튼은 같은 폭으로 카드 오른쪽 끝에 붙인다(테두리가 프레임 안쪽에 그려진다).
 ACTION_WIDTH = 124.0
 ACTION_X = CARD_WIDTH - CARD_PADDING - ACTION_WIDTH + BUTTON_BEZEL_INSET

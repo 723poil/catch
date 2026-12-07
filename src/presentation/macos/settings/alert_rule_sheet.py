@@ -29,14 +29,14 @@ from src.domain.alerts.source_alerts import (
     alert_body_token,
 )
 from src.domain.category_configuration import CategoryColumn
-from src.presentation.macos.components.form_controls import (
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.design_system.form_controls import (
     field,
     observed_field,
     popup,
     set_entries,
     set_observed_choices,
 )
-from src.presentation.macos.components.native_views import button, label
 from src.presentation.macos.settings.alert_source_scope_editor import (
     AlertSource,
     AlertSourceScopeEditor,

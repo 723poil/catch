@@ -25,7 +25,7 @@ from AppKit import (
 from Foundation import NSObject
 
 from src.domain.preferences import SECTIONS, SectionPreference
-from src.presentation.macos.components.native_views import button, symbol
+from src.presentation.macos.design_system.controls import button, symbol
 from src.presentation.macos.utils.layout import frame
 
 SECTION_LABELS = {

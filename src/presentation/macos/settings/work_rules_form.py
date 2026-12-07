@@ -12,7 +12,18 @@ from Foundation import NSNotification, NSObject
 
 from src.application.settings.work_rules_settings import WorkRulesDocument, WorkRulesState
 from src.domain.daily_work import DEFAULT_WORK_RULES, MAX_EXTRA_BREAKS, WorkRules, parse_rules
-from src.presentation.macos.components.native_views import (
+from src.presentation.macos.design_system.cards import (
+    card,
+    card_height,
+    card_title,
+    form_control_y,
+    form_divider,
+    form_row_y,
+    row_label,
+    settings_card,
+)
+from src.presentation.macos.design_system.controls import Chip, button, icon_button, label
+from src.presentation.macos.design_system.tokens import (
     BUTTON_BEZEL_INSET,
     CARD_GAP,
     CARD_PADDING,
@@ -20,21 +31,11 @@ from src.presentation.macos.components.native_views import (
     CARD_TITLE_GAP,
     CARD_WIDTH,
     CHIP_GAP,
+    FIELD_HEIGHT,
     FORM_CONTROL_X,
     FORM_ROW,
     FORM_ROW_GAP,
-    Chip,
-    button,
-    card,
-    card_height,
-    card_title,
-    form_control_y,
-    form_divider,
-    form_row_y,
-    icon_button,
-    label,
-    row_label,
-    settings_card,
+    PAGE_TOP,
 )
 from src.presentation.macos.settings.runtime_settings_controller import SettingsEditor
 from src.presentation.macos.utils.layout import frame, place_label
@@ -46,9 +47,6 @@ DAY_WIDTH = 28.0
 # 숫자·시각 입력칸 폭과 기본 입력 높이다.
 NUMBER_WIDTH = 64.0
 TIME_WIDTH = 64.0
-FIELD_HEIGHT = 22.0
-# 페이지 맨 위 카드와 스크롤 영역 위쪽 사이 여백이다.
-PAGE_TOP = 8.0
 # 휴게 카드에서 제목과 점심 줄을 묶은 머리 높이다.
 REST_HEADER = CARD_PADDING + CARD_TITLE + CARD_TITLE_GAP + FORM_ROW
 

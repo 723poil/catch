@@ -25,9 +25,10 @@ from src.application.work_records import WorkRecordCorrection, WorkRecordsMonth
 from src.application.workday import LEAVE_LABELS, SELECTABLE_LEAVES, extra_work_label
 from src.domain.daily_work import LeaveType
 from src.domain.work_dates import SEOUL
-from src.presentation.macos.components.native_views import button, card, glass_container, label
+from src.presentation.macos.design_system.cards import card, glass_container
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.design_system.status_badge import StatusBadge
 from src.presentation.macos.glass_panel import auxiliary_window
-from src.presentation.macos.settings.settings_badge import SettingsBadge
 from src.presentation.macos.utils.layout import frame
 from src.presentation.macos.work_records_controller import WorkRecordsController
 from src.presentation.macos.work_records_fields import RecordClockPicker
@@ -126,7 +127,7 @@ class WorkRecordsWindow:
         self._empty = label(content, "불러오는 중…", 100, height / 2, 320, size=13, secondary=True)
         card(content, 532, 58, 352, height - 162, glass=True)
         self._day = label(content, "날짜를 선택하세요.", 548, height - 144, 210, size=16, bold=True)
-        self._badge = SettingsBadge(content, 786, height - 145, 82)
+        self._badge = StatusBadge(content, 786, height - 145, 82)
         label(content, "퇴근 예정", 548, height - 188, 88, size=12, secondary=True)
         self._expected = label(content, "—", 640, height - 191, 112, size=18, bold=True)
         self._confirm = button(content, "확정", 788, height - 194, 80, self._actions, "confirm:")

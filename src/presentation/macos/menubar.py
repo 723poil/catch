@@ -72,14 +72,9 @@ from src.domain.daily_work import (
 )
 from src.domain.preferences import DepartureDisplay, Preferences
 from src.domain.work_dates import SEOUL
-from src.presentation.macos.components.native_views import (
-    ENTRY_TITLE_X,
-    button,
-    card,
-    glass_container,
-    label,
-    symbol,
-)
+from src.presentation.macos.design_system.cards import card, glass_container
+from src.presentation.macos.design_system.controls import button, label, symbol
+from src.presentation.macos.design_system.tokens import ENTRY_TITLE_X
 from src.presentation.macos.desktop_controller import DesktopController
 from src.presentation.macos.glass_panel import GlassPanel
 from src.presentation.macos.settings.mcp_settings_controller import McpSettingsController

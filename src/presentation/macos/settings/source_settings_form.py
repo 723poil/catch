@@ -47,8 +47,17 @@ from src.domain.models import SourceKind
 from src.domain.source_display import SOURCE_SORTS, SourceCategory
 from src.domain.source_roles import ROLE_TEMPLATES, ColumnRole, source_roles
 from src.domain.work_dates import canonical_identity
-from src.presentation.macos.components.form_controls import popup, set_entries
-from src.presentation.macos.components.native_views import (
+from src.presentation.macos.design_system.cards import (
+    card,
+    card_height,
+    form_control_y,
+    form_divider,
+    form_dividers,
+    form_row_y,
+)
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.design_system.form_controls import popup, set_entries
+from src.presentation.macos.design_system.tokens import (
     BUTTON_BEZEL_INSET,
     CARD_GAP,
     CARD_PADDING,
@@ -58,14 +67,7 @@ from src.presentation.macos.components.native_views import (
     FORM_LABEL_WIDTH,
     FORM_ROW,
     FORM_ROW_GAP,
-    button,
-    card,
-    card_height,
-    form_control_y,
-    form_divider,
-    form_dividers,
-    form_row_y,
-    label,
+    PAGE_TOP,
 )
 from src.presentation.macos.settings.column_setup_sheet import ColumnSetupSheet
 from src.presentation.macos.settings.runtime_settings_controller import SettingsEditor
@@ -80,7 +82,6 @@ SOURCE_ROW = FORM_ROW
 AUTO_ROLES = frozenset({"title", "status", "dueDate", "period"})
 # 고급 카드를 접었을 때는 제목 줄만 남는다.
 COLLAPSED_OPTIONS = CARD_PADDING + CARD_TITLE + CARD_PADDING
-PAGE_TOP = 8.0
 COLLECTION_MODES: tuple[SourceKind, ...] = ("task", "meeting", "leave")
 
 

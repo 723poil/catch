@@ -1,0 +1,159 @@
+"""카드와 유리 표면, 설정 행의 배치를 관리한다."""
+
+from AppKit import (
+    NSAppearance,
+    NSAppearanceNameAqua,
+    NSAppearanceNameDarkAqua,
+    NSBox,
+    NSColor,
+    NSGlassEffectView,
+    NSGlassEffectViewStyleRegular,
+    NSTextField,
+    NSView,
+)
+
+from src.presentation.macos.design_system.controls import label, separator
+from src.presentation.macos.design_system.tokens import (
+    BUTTON_HEIGHT,
+    CARD_BOTTOM,
+    CARD_PADDING,
+    CARD_TITLE,
+    CARD_TITLE_GAP,
+    CARD_WIDTH,
+    FORM_LABEL_WIDTH,
+    FORM_ROW,
+    FORM_ROW_GAP,
+)
+from src.presentation.macos.utils.layout import frame, place_label
+
+
+def card_height(rows: int) -> float:
+    """제목 한 줄과 입력 rows줄을 담는 설정 카드의 높이다."""
+    body = rows * FORM_ROW + max(0, rows - 1) * FORM_ROW_GAP
+    return CARD_PADDING + CARD_TITLE + CARD_TITLE_GAP + body + CARD_BOTTOM
+
+
+def form_divider(parent: NSView, y: float) -> NSBox:
+    """카드 안쪽 여백 사이를 가로지르는 줄 구분선이다."""
+    return separator(parent, y, x=CARD_PADDING, width=CARD_WIDTH - 2 * CARD_PADDING)
+
+
+def form_dividers(parent: NSView, height: float, rows: int) -> None:
+    """높이 height인 카드의 입력 줄 사이마다 줄 간격 가운데에 구분선을 긋는다."""
+    for row in range(rows - 1):
+        form_divider(parent, form_row_y(height, row) - FORM_ROW_GAP / 2)
+
+
+def card_title(parent: NSView, text: str, height: float) -> None:
+    """카드 제목은 왼쪽 위 안쪽 여백에 같은 크기로 둔다."""
+    title = label(parent, text, CARD_PADDING, 0, 300, size=13, bold=True)
+    place_label(title, CARD_PADDING, height - CARD_PADDING - CARD_TITLE, 300, CARD_TITLE)
+
+
+def row_label(
+    parent: NSView, text: str, row_y: float, *, width: float = FORM_LABEL_WIDTH - 8
+) -> NSTextField:
+    """항목 이름은 왼쪽 칸에서 입력 줄 높이의 가운데에 둔다."""
+    name = label(parent, text, CARD_PADDING, 0, width)
+    place_label(name, CARD_PADDING, row_y, width, FORM_ROW)
+    return name
+
+
+def settings_card(parent: NSView, title: str, rows: int, *, top: float | None = None) -> NSView:
+    """표준 입력 카드의 바탕, 제목과 행 구분선을 배치한다."""
+    height = card_height(rows)
+    # 동적으로 쌓는 페이지는 전체 높이가 정해진 뒤 카드 위치만 옮긴다.
+    bottom = top - height if top is not None else 0.0
+    view = NSView.alloc().initWithFrame_(frame(CARD_PADDING, bottom, CARD_WIDTH, height))
+    parent.addSubview_(view)
+    card(view, 0, 0, CARD_WIDTH, height)
+    form_dividers(view, height, rows)
+    card_title(view, title, height)
+    return view
+
+
+def form_control_y(row_y: float, control_height: float) -> float:
+    """입력 줄 안에서 높이 control_height인 컨트롤을 세로 가운데에 놓는 y다."""
+    y = row_y + (FORM_ROW - control_height) / 2
+    # 테두리 버튼·선택 메뉴는 프레임 아래쪽에 그림자 여백이 있어 그대로 두면 입력칸보다 1pt 떠 보인다.
+    return y - 1 if control_height == BUTTON_HEIGHT else y
+
+
+def form_row_y(height: float, row: int) -> float:
+    """높이 height인 설정 카드에서 row번째 입력 줄의 아래쪽 y다."""
+    top = height - CARD_PADDING - CARD_TITLE - CARD_TITLE_GAP
+    return top - (row + 1) * FORM_ROW - row * FORM_ROW_GAP
+
+
+def glass_container(content: NSView, width: float, height: float) -> NSGlassEffectView:
+    """macOS 26 기본 유리 효과 안에 화면 전체를 배치한다."""
+    view = NSGlassEffectView.alloc().initWithFrame_(frame(0, 0, width, height))
+    view.setStyle_(NSGlassEffectViewStyleRegular)
+    corner_radius = 20.0
+    view.setCornerRadius_(corner_radius)
+    # 임의 형제 뷰가 아닌 정식 contentView를 써서 입력·글자 위의 효과 순서를 보장한다.
+    view.setContentView_(content)
+    # 유리 소재의 곡률과 실제 콘텐츠 클립을 맞춰 하단에 사각 배경이 남지 않게 한다.
+    for surface in (view, content):
+        surface.setWantsLayer_(True)
+        layer = surface.layer()
+        if layer is not None:
+            layer.setBackgroundColor_(None)
+            layer.setCornerRadius_(corner_radius)
+            layer.setMasksToBounds_(True)
+    return view
+
+
+def card_background(appearance: NSAppearance) -> NSColor:
+    """외관이 바뀔 때도 글자색에 맞는 카드 배경을 다시 결정한다."""
+    mode = appearance.bestMatchFromAppearancesWithNames_(
+        [NSAppearanceNameAqua, NSAppearanceNameDarkAqua]
+    )
+    # 카드가 유리 배경을 덮지 않고 비쳐 보이도록 옅게 칠한다. 어두운 모드는 살짝 더 어둡게,
+    # 밝은 모드는 살짝 더 밝게 얹어 유리 위에 한 겹 더 얹은 느낌을 낸다.
+    dark = mode == NSAppearanceNameDarkAqua
+    return NSColor.colorWithCalibratedWhite_alpha_(0.0 if dark else 1.0, 0.22 if dark else 0.45)
+
+
+def card(
+    parent: NSView,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    *,
+    canvas: bool = False,
+    input_area: bool = False,
+    glass: bool = False,
+) -> NSBox:
+    """시스템 글자색을 읽기 쉬운 반투명 카드와 얇은 경계로 구분한다."""
+    from AppKit import NSBoxCustom, NSNoBorder, NSNoTitle
+
+    view = NSBox.alloc().initWithFrame_(frame(x, y, width, height))
+    view.setBoxType_(NSBoxCustom)
+    view.setTitlePosition_(NSNoTitle)
+    view.setBorderType_(NSNoBorder)
+    # 시스템 설정처럼 불투명 화면의 카드는 테두리 없이 바탕색 차이로만 구분한다.
+    view.setBorderWidth_(0.7 if glass and not canvas else 0)
+    view.setCornerRadius_(0 if canvas else 14 if not input_area else 7)
+    color = (
+        NSColor.windowBackgroundColor()
+        if canvas
+        else NSColor.textBackgroundColor()
+        if input_area
+        else NSColor.controlBackgroundColor()
+    )
+    # 유리 창의 카드는 뒤가 비치게 옅게 칠하고, 불투명 창(설정·시트)의 카드는 시스템 설정처럼
+    # 글자색을 아주 옅게 깔아 배경보다 한 단계만 구분되게 한다.
+    view.setFillColor_(
+        color.colorWithAlphaComponent_(0)
+        if canvas
+        else NSColor.colorWithName_dynamicProvider_(None, card_background)
+        if glass
+        else NSColor.labelColor().colorWithAlphaComponent_(0.035)
+    )
+    view.setBorderColor_(
+        NSColor.labelColor().colorWithAlphaComponent_(0.12) if glass else NSColor.separatorColor()
+    )
+    parent.addSubview_(view)
+    return view

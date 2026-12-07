@@ -16,14 +16,15 @@ from src.domain.main_list import (
     MainListRules,
     operators_for,
 )
-from src.presentation.macos.components.form_controls import (
+from src.presentation.macos.design_system.cards import card
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.design_system.form_controls import (
     field,
     observed_field,
     popup,
     scroll,
     set_observed_choices,
 )
-from src.presentation.macos.components.native_views import button, card, label
 from src.presentation.macos.utils.layout import frame
 
 FIELD_NAMES = {

@@ -11,28 +11,28 @@ from AppKit import (
 )
 from Foundation import NSObject
 
-from src.presentation.macos.components.native_views import (
-    BUTTON_BEZEL_INSET,
-    CARD_GAP,
-    CARD_PADDING,
-    CARD_WIDTH,
-    FORM_CONTROL_X,
-    button,
+from src.presentation.macos.design_system.cards import (
     card_height,
     form_control_y,
     form_row_y,
     row_label,
     settings_card,
 )
+from src.presentation.macos.design_system.controls import button
+from src.presentation.macos.design_system.status_badge import StatusBadge
+from src.presentation.macos.design_system.tokens import (
+    BUTTON_BEZEL_INSET,
+    CARD_GAP,
+    CARD_PADDING,
+    CARD_WIDTH,
+    FIELD_HEIGHT,
+    FORM_CONTROL_X,
+    PAGE_TOP,
+)
 from src.presentation.macos.settings.notion_credentials_controller import (
     NotionCredentialsController,
 )
-from src.presentation.macos.settings.runtime_settings_form import (
-    ACCOUNT_HEIGHT,
-    FIELD_HEIGHT,
-    PAGE_TOP,
-)
-from src.presentation.macos.settings.settings_badge import SettingsBadge
+from src.presentation.macos.settings.runtime_settings_form import ACCOUNT_HEIGHT
 from src.presentation.macos.utils.layout import frame
 
 # 토큰 카드는 입력·상태 두 줄이며 계정 카드 바로 아래에 온다.
@@ -86,7 +86,7 @@ class NotionCredentialsView:
         # 둘째 줄: 상태 배지는 입력 시작선에, 저장된 토큰용 버튼은 오른쪽 끝에 둔다.
         row = form_row_y(height, 1)
         row_label(section, "상태", row)
-        self._badge = SettingsBadge(
+        self._badge = StatusBadge(
             section, FORM_CONTROL_X, form_control_y(row, 20), 120, align="left"
         )
         delete_x = CARD_WIDTH - CARD_PADDING - DELETE_WIDTH + BUTTON_BEZEL_INSET

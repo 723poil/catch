@@ -4,7 +4,15 @@ from AppKit import NSFont, NSTextField, NSView
 from Foundation import NSNotification, NSObject
 
 from src.application.notion_page_links import PageLinksError, page_url
-from src.presentation.macos.components.native_views import (
+from src.presentation.macos.design_system.cards import (
+    card,
+    card_height,
+    card_title,
+    form_dividers,
+    form_row_y,
+)
+from src.presentation.macos.design_system.controls import button
+from src.presentation.macos.design_system.tokens import (
     BUTTON_BEZEL_INSET,
     CARD_GAP,
     CARD_PADDING,
@@ -13,12 +21,6 @@ from src.presentation.macos.components.native_views import (
     FORM_CONTROL_X,
     FORM_LABEL_WIDTH,
     FORM_ROW,
-    button,
-    card,
-    card_height,
-    card_title,
-    form_dividers,
-    form_row_y,
 )
 from src.presentation.macos.settings.notion_credentials_view import TOKEN_HEIGHT, TOKEN_TOP
 from src.presentation.macos.settings.notion_page_links_controller import NotionPageLinksController

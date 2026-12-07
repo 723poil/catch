@@ -13,32 +13,31 @@ from Foundation import NSNotification, NSObject
 
 from src.application.credentials import CredentialError, validated_secret
 from src.application.slack_settings import validated_app_token
-from src.presentation.macos.components.native_views import (
+from src.presentation.macos.design_system.cards import (
+    card_height,
+    form_control_y,
+    form_row_y,
+    row_label,
+    settings_card,
+)
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.design_system.status_badge import StatusBadge
+from src.presentation.macos.design_system.tokens import (
     BUTTON_BEZEL_INSET,
+    BUTTON_HEIGHT,
     CARD_GAP,
     CARD_PADDING,
     CARD_TITLE,
     CARD_WIDTH,
+    FIELD_HEIGHT,
     FORM_CONTROL_X,
     FORM_ROW,
-    button,
-    card_height,
-    form_control_y,
-    form_row_y,
-    label,
-    row_label,
-    settings_card,
+    PAGE_TOP,
 )
 from src.presentation.macos.settings.registration_status import registration_status
-from src.presentation.macos.settings.settings_badge import SettingsBadge
 from src.presentation.macos.settings.slack_settings_controller import SlackSettingsController
 from src.presentation.macos.utils.layout import frame, place_label
 
-# 페이지 맨 위 카드와 스크롤 영역 위쪽 사이 여백이다.
-PAGE_TOP = 8.0
-# 시스템 입력칸과 테두리 버튼의 기본 높이다.
-FIELD_HEIGHT = 22.0
-BUTTON_HEIGHT = 26.0
 # 카드 제목 줄 오른쪽 상태 배지가 차지할 수 있는 최대 폭이다.
 BADGE_SLOT = 100.0
 # 저장·삭제 버튼 폭이다. 세 카드의 저장 버튼이 같은 세로선에 오도록 한 값으로 맞춘다.
@@ -198,13 +197,13 @@ class SlackSettingsView:
 
     def _card(
         self, document: NSView, top: float, title: str, rows: int
-    ) -> tuple[NSView, float, SettingsBadge]:
+    ) -> tuple[NSView, float, StatusBadge]:
         """위쪽 y가 top인 제목 카드와 제목 줄 오른쪽 상태 배지를 만든다."""
         height = card_height(rows)
         view = settings_card(document, title, rows, top=top)
         title_y = height - CARD_PADDING - CARD_TITLE
         # 배지는 제목 줄(높이 20) 오른쪽 끝에 붙고 글자 폭만큼만 차지한다.
-        badge = SettingsBadge(view, CARD_WIDTH - CARD_PADDING - BADGE_SLOT, title_y, BADGE_SLOT)
+        badge = StatusBadge(view, CARD_WIDTH - CARD_PADDING - BADGE_SLOT, title_y, BADGE_SLOT)
         return view, height, badge
 
     def _value(

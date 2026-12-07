@@ -9,27 +9,27 @@ from Foundation import NSObject
 from src.application.notion_people import NotionPeople
 from src.application.settings.runtime_settings import parse_runtime_settings
 from src.domain.runtime_settings import RuntimeSettings
-from src.presentation.macos.components.native_views import (
-    CARD_PADDING,
-    CARD_WIDTH,
-    FORM_CONTROL_X,
-    FORM_ROW,
+from src.presentation.macos.design_system.cards import (
     card_height,
     form_control_y,
     form_row_y,
-    label,
     row_label,
     settings_card,
+)
+from src.presentation.macos.design_system.controls import label
+from src.presentation.macos.design_system.tokens import (
+    CARD_PADDING,
+    CARD_WIDTH,
+    FIELD_HEIGHT,
+    FORM_CONTROL_X,
+    FORM_ROW,
+    PAGE_TOP,
 )
 from src.presentation.macos.settings.runtime_settings_controller import RuntimeSettingsController
 from src.presentation.macos.utils.layout import frame, place_label
 
-# 페이지 맨 위 카드와 스크롤 영역 위쪽 사이 여백이다.
-PAGE_TOP = 8.0
 # 계정 카드는 ID·목록 범위 두 줄이다.
 ACCOUNT_HEIGHT = card_height(1)
-# 기본 입력칸 높이와 사용자 선택 메뉴 폭이다.
-FIELD_HEIGHT = 22.0
 POLICY_WIDTH = 240.0
 
 

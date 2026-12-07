@@ -22,25 +22,31 @@ from Foundation import NSNotification, NSObject
 from src.application.ai_skills import SkillTarget, SkillVersions, UnversionedSkill
 from src.domain.mcp_access import McpAccessToken
 from src.domain.work_dates import SEOUL
-from src.presentation.macos.components.native_views import (
-    BUTTON_BEZEL_INSET,
-    CARD_GAP,
-    CARD_PADDING,
-    CARD_WIDTH,
-    FORM_CONTROL_X,
-    FORM_ROW,
-    button,
+from src.presentation.macos.design_system.cards import (
     card,
     card_height,
     card_title,
     form_control_y,
     form_dividers,
     form_row_y,
-    label,
     row_label,
 )
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.design_system.status_badge import StatusBadge
+from src.presentation.macos.design_system.tokens import (
+    BADGE_HEIGHT,
+    BUTTON_BEZEL_INSET,
+    CARD_GAP,
+    CARD_PADDING,
+    CARD_WIDTH,
+    FIELD_HEIGHT,
+    FORM_CONTROL_X,
+    FORM_ROW,
+    PAGE_TOP,
+    PAGE_WIDTH,
+    SWITCH_WIDTH,
+)
 from src.presentation.macos.settings.mcp_settings_controller import McpSettingsController
-from src.presentation.macos.settings.settings_badge import SettingsBadge
 from src.presentation.macos.utils.layout import frame, place_label
 
 PERIODS: tuple[tuple[str, int | None], ...] = (
@@ -55,14 +61,7 @@ SKILL_TARGETS: tuple[tuple[str, SkillTarget], ...] = (
     ("Claude Code", "claude"),
     ("둘 다", "both"),
 )
-# 페이지 문서 폭과 맨 위 카드 위 여백이다.
-PAGE_WIDTH = 584.0
-PAGE_TOP = 8.0
-# 컨트롤 높이: 입력칸·스위치 22, 팝업·테두리 버튼 26, 배지 20.
-FIELD_HEIGHT = 22.0
 POPUP_HEIGHT = 26.0
-BADGE_HEIGHT = 20.0
-SWITCH_WIDTH = 40.0
 POPUP_WIDTH = 140.0
 STATUS_WIDTH = 120.0
 # 오른쪽 끝 버튼 폭이다. 복사 버튼 문구는 제어기 안내(‘토큰 복사’를 누르세요)와 같아야 한다.
@@ -154,7 +153,7 @@ class McpSettingsActions(NSObject):
 class _TokenControls:
     """목록 구조가 그대로일 때 갱신할 배지와 폐기 버튼이다."""
 
-    badge: SettingsBadge
+    badge: StatusBadge
     revoke: NSButton
     status: str | None = None
 
@@ -186,7 +185,7 @@ class McpSettingsView:
         height = self._draw_card(self._server, "MCP 서버", 3)
         row = form_row_y(height, 0)
         row_label(self._server, "사용", row)
-        self._status = SettingsBadge(
+        self._status = StatusBadge(
             self._server,
             FORM_CONTROL_X,
             form_control_y(row, BADGE_HEIGHT),
@@ -477,7 +476,7 @@ class McpSettingsView:
             expiry.setToolTip_(
                 "만료: " + _date(item.expires_at) if item.expires_at is not None else "만료 없음"
             )
-            badge = SettingsBadge(
+            badge = StatusBadge(
                 self._tokens,
                 TOKEN_BADGE_X,
                 form_control_y(y, BADGE_HEIGHT),

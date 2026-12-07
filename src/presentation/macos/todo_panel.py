@@ -27,7 +27,14 @@ from Foundation import NSNotification, NSObject
 
 from src.application.todos import Todo, TodoList
 from src.presentation.macos.calendar.todo_calendar import TodoCalendar
-from src.presentation.macos.components.native_views import (
+from src.presentation.macos.design_system.controls import (
+    button,
+    icon_button,
+    label,
+    separator,
+    symbol,
+)
+from src.presentation.macos.design_system.tokens import (
     BUTTON_BEZEL_INSET,
     BUTTON_HEIGHT,
     CARD_PADDING,
@@ -35,11 +42,6 @@ from src.presentation.macos.components.native_views import (
     LIST_METADATA_SIZE,
     LIST_TITLE_SIZE,
     LIST_TITLE_X,
-    button,
-    icon_button,
-    label,
-    separator,
-    symbol,
 )
 from src.presentation.macos.utils.layout import frame
 

@@ -34,17 +34,15 @@ from src.application.settings.work_rules_settings import WorkRulesDocument
 from src.domain.preferences import (
     DEPARTURE_DISPLAYS,
 )
-from src.presentation.macos.components.native_views import (
-    CARD_PADDING,
-    FORM_CONTROL_X,
-    button,
+from src.presentation.macos.design_system.cards import (
     card_height,
     form_control_y,
     form_row_y,
-    label,
     row_label,
     settings_card,
 )
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.design_system.tokens import CARD_PADDING, FORM_CONTROL_X
 from src.presentation.macos.glass_panel import auxiliary_window
 from src.presentation.macos.settings.app_info_view import AppInfoView
 from src.presentation.macos.settings.data_backup_view import DataBackupView

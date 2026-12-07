@@ -40,8 +40,9 @@ from src.domain.category_configuration import (
 )
 from src.domain.display_columns import display_line
 from src.domain.source_display import SOURCE_COLORS, SourceCategory
-from src.presentation.macos.components.form_controls import field, popup, scroll, set_entries
-from src.presentation.macos.components.native_views import button, card, label
+from src.presentation.macos.design_system.cards import card
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.design_system.form_controls import field, popup, scroll, set_entries
 from src.presentation.macos.settings.alert_source_scope_editor import AlertSource
 from src.presentation.macos.settings.column_alert_editor import ColumnAlertEditor
 from src.presentation.macos.settings.column_setup_sheet import TYPE_LABELS

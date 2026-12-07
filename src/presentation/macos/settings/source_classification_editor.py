@@ -11,13 +11,13 @@ from src.application.settings.category_column_types import accepts_column_type
 from src.application.settings.source_settings import SourceColumn, SourceSettingsError
 from src.application.settings.source_settings_codec import parse_classification_rules
 from src.domain.models import ClassificationCondition, ClassificationRule
-from src.presentation.macos.components.form_controls import (
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.design_system.form_controls import (
     field,
     observed_field,
     popup,
     set_observed_choices,
 )
-from src.presentation.macos.components.native_views import button, label
 from src.presentation.macos.utils.layout import frame
 
 

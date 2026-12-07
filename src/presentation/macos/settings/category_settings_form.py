@@ -30,20 +30,21 @@ from src.application.settings.source_settings_codec import parse_source
 from src.domain.category_configuration import CategoryConfiguration
 from src.domain.event_classification import EVENT_CLASSIFICATION
 from src.domain.source_display import SourceCategory
-from src.presentation.macos.components.native_views import (
-    BUTTON_BEZEL_INSET,
-    CARD_PADDING,
-    CARD_TITLE,
-    CARD_WIDTH,
-    FORM_ROW,
-    button,
+from src.presentation.macos.design_system.cards import (
     card,
     card_height,
     form_control_y,
     form_dividers,
     form_row_y,
-    icon_button,
-    label,
+)
+from src.presentation.macos.design_system.controls import button, icon_button, label
+from src.presentation.macos.design_system.tokens import (
+    BUTTON_BEZEL_INSET,
+    CARD_PADDING,
+    CARD_TITLE,
+    CARD_WIDTH,
+    FORM_ROW,
+    PAGE_TOP,
 )
 from src.presentation.macos.settings.alert_source_scope_editor import AlertSource
 from src.presentation.macos.settings.category_configuration_sheet import CategoryConfigurationSheet
@@ -51,8 +52,6 @@ from src.presentation.macos.settings.preferences_controller import PreferencesCo
 from src.presentation.macos.settings.source_settings_form import SourceEditor
 from src.presentation.macos.utils.layout import frame, place_label
 
-# 페이지 맨 위 카드와 스크롤 영역 위쪽 사이 여백이다.
-PAGE_TOP = 8.0
 # 추가·삭제 아이콘 버튼은 근무 규칙의 휴게 줄과 같은 26pt 정사각형이다.
 ICON_SIZE = 26.0
 # 줄 오른쪽 조작과 연결 수 사이의 눈에 보이는 간격이다.

@@ -14,30 +14,29 @@ from AppKit import (
 from Foundation import NSObject
 
 from src.application.notifications import NotificationChannel
-from src.presentation.macos.components.native_views import (
+from src.presentation.macos.design_system.cards import (
+    card,
+    card_height,
+    form_control_y,
+    form_row_y,
+    row_label,
+    settings_card,
+)
+from src.presentation.macos.design_system.controls import icon_button, label
+from src.presentation.macos.design_system.tokens import (
     CARD_GAP,
     CARD_PADDING,
     CARD_WIDTH,
     FORM_CONTROL_X,
     FORM_ROW,
-    card,
-    card_height,
-    form_control_y,
-    form_row_y,
-    icon_button,
-    label,
-    row_label,
-    settings_card,
+    PAGE_TOP,
+    SWITCH_WIDTH,
 )
 from src.presentation.macos.utils.layout import frame, place_label
 
-# 페이지 맨 위 카드와 스크롤 영역 위쪽 사이 여백이다.
-PAGE_TOP = 8.0
 # 퇴근 알림으로 고를 수 있는 기본 시각(분 전)이다. 예전에 저장한 다른 값은 항목으로 덧붙인다.
 DEPARTURE_PRESETS = (0, 5, 10, 15, 30, 60)
 DEPARTURE_WIDTH = 160.0
-# 기본 스위치의 크기다.
-SWITCH_WIDTH = 40.0
 SWITCH_HEIGHT = 22.0
 
 

@@ -3,13 +3,9 @@
 from AppKit import NSView
 from Foundation import NSObject
 
-from src.presentation.macos.components.native_views import (
-    ENTRY_TITLE_X,
-    button,
-    card,
-    label,
-    symbol,
-)
+from src.presentation.macos.design_system.cards import card
+from src.presentation.macos.design_system.controls import button, label, symbol
+from src.presentation.macos.design_system.tokens import ENTRY_TITLE_X
 from src.presentation.macos.entry_list import EntryList
 from src.presentation.macos.utils.layout import frame, place_label
 

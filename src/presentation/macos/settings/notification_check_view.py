@@ -3,21 +3,20 @@
 from AppKit import NSView
 from Foundation import NSObject
 
-from src.presentation.macos.components.native_views import (
+from src.presentation.macos.design_system.cards import form_control_y
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.design_system.status_badge import StatusBadge
+from src.presentation.macos.design_system.tokens import (
     BUTTON_BEZEL_INSET,
     CARD_PADDING,
     CARD_WIDTH,
     FORM_CONTROL_X,
     FORM_LABEL_WIDTH,
     FORM_ROW,
-    button,
-    form_control_y,
-    label,
 )
 from src.presentation.macos.settings.notification_identity_controller import (
     NotificationIdentityController,
 )
-from src.presentation.macos.settings.settings_badge import SettingsBadge
 from src.presentation.macos.utils.layout import place_label
 
 TEST_BUTTON_WIDTH = 88.0
@@ -46,9 +45,7 @@ class NotificationCheckView:
         self._actions.owner = self
         caption = label(parent, "macOS 권한", 0, 0, FORM_LABEL_WIDTH - 8)
         place_label(caption, CARD_PADDING, y, FORM_LABEL_WIDTH - 8, FORM_ROW)
-        self._badge = SettingsBadge(
-            parent, FORM_CONTROL_X, form_control_y(y, 20), 120, align="left"
-        )
+        self._badge = StatusBadge(parent, FORM_CONTROL_X, form_control_y(y, 20), 120, align="left")
         self._test = button(
             parent,
             "알림 확인",

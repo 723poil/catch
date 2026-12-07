@@ -16,7 +16,7 @@ from src.presentation.macos.calendar.calendar_style import (
     item_time,
     kind_color,
 )
-from src.presentation.macos.components.native_views import button, label, symbol
+from src.presentation.macos.design_system.controls import button, label, symbol
 from src.presentation.macos.entry_list import status_badge
 from src.presentation.macos.utils.layout import frame
 

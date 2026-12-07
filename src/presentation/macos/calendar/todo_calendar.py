@@ -19,7 +19,7 @@ from AppKit import (
 from Foundation import NSObject
 
 from src.presentation.macos.calendar.calendar_style import box
-from src.presentation.macos.components.native_views import button, icon_button, label
+from src.presentation.macos.design_system.controls import button, icon_button, label
 from src.presentation.macos.utils.layout import frame
 
 

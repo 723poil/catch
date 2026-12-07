@@ -19,7 +19,7 @@ from AppKit import (
 )
 from Foundation import NSIndexSet, NSObject
 
-from src.presentation.macos.components.native_views import label, symbol
+from src.presentation.macos.design_system.controls import label, symbol
 from src.presentation.macos.utils.layout import frame
 
 

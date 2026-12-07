@@ -11,14 +11,15 @@ from AppKit import (
     NSView,
 )
 
-from src.presentation.macos.components.native_views import label
+from src.presentation.macos.design_system.controls import label
+from src.presentation.macos.design_system.tokens import BADGE_HEIGHT
 from src.presentation.macos.utils.layout import frame, place_label
 
 # 배지 글자 좌우 여백이다. 배지는 글자 폭에 맞춰 줄어든다.
 BADGE_PADDING = 8.0
 
 
-class SettingsBadge:
+class StatusBadge:
     """색상과 문구를 함께 표시하는 시스템 글꼴 배지다."""
 
     def __init__(
@@ -26,7 +27,7 @@ class SettingsBadge:
     ) -> None:
         """주어진 칸 안에서 글자 폭만큼만 차지하고 칸의 오른쪽(또는 왼쪽)에 붙는다."""
         self._x, self._y, self._width, self._align = x, y, width, align
-        self._box = NSBox.alloc().initWithFrame_(frame(x, y, width, 20))
+        self._box = NSBox.alloc().initWithFrame_(frame(x, y, width, BADGE_HEIGHT))
         self._box.setBoxType_(NSBoxCustom)
         self._box.setTitlePosition_(NSNoTitle)
         self._box.setBorderType_(NSNoBorder)
@@ -52,9 +53,9 @@ class SettingsBadge:
         # 칸 폭을 넘지 않는 선에서 글자 폭 + 좌우 여백만큼만 배지를 그린다.
         width = min(self._width, self._text.fittingSize()[0] + 2 * BADGE_PADDING) if text else 0
         x = self._x + self._width - width if self._align == "right" else self._x
-        self._box.setFrame_(frame(x, self._y, width, 20))
+        self._box.setFrame_(frame(x, self._y, width, BADGE_HEIGHT))
         self._box.setHidden_(not text)
-        place_label(self._text, x, self._y, width, 20)
+        place_label(self._text, x, self._y, width, BADGE_HEIGHT)
 
     def set_tooltip(self, value: str) -> None:
         """상태의 자세한 결과는 배지 위에서만 표시한다."""

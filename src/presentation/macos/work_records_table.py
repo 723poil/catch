@@ -22,8 +22,8 @@ from Foundation import NSIndexSet, NSObject
 from src.application.work_records import WorkRecordItem
 from src.application.workday import LEAVE_LABELS, extra_work_label
 from src.domain.daily_work import LeaveType
-from src.presentation.macos.components.native_views import label
-from src.presentation.macos.settings.settings_badge import SettingsBadge
+from src.presentation.macos.design_system.controls import label
+from src.presentation.macos.design_system.status_badge import StatusBadge
 from src.presentation.macos.utils.layout import frame, place_label
 
 WEEKDAYS = ("월", "화", "수", "목", "금", "토", "일")
@@ -99,14 +99,14 @@ class RecordsTableActions(NSObject):
             text = label(cell, value, 8, 0, text_width, size=12, secondary=item.departure is None)
             place_label(text, 8, 0, text_width, 40)
             cell.setTextField_(text)
-            badge = SettingsBadge(cell, width - 8 - badge_width, 10, badge_width)
+            badge = StatusBadge(cell, width - 8 - badge_width, 10, badge_width)
             badge.update(extra_work_label(item.day), "orange")
         elif (
             key == "leave"
             and item.revision
             and item.leave not in {LeaveType.NONE, LeaveType.UNSELECTED}
         ):
-            badge = SettingsBadge(cell, 6, 10, min(104, width - 12), align="left")
+            badge = StatusBadge(cell, 6, 10, min(104, width - 12), align="left")
             badge.update(LEAVE_LABELS[item.leave], "blue")
         else:
             value = self.owner.cell_text(item, key)

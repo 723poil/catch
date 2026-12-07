@@ -16,8 +16,9 @@ from src.domain.alerts.source_alerts import (
 from src.domain.category_configuration import CategoryColumn
 from src.domain.main_list import MainListRules
 from src.domain.source_scope import SourceScope
-from src.presentation.macos.components.form_controls import scroll
-from src.presentation.macos.components.native_views import button, card, label
+from src.presentation.macos.design_system.cards import card
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.design_system.form_controls import scroll
 from src.presentation.macos.settings.alert_rule_sheet import AlertRuleSheet
 from src.presentation.macos.settings.alert_source_scope_editor import AlertSource
 from src.presentation.macos.utils.layout import frame
