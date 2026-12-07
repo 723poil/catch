@@ -4,7 +4,6 @@ import time
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from functools import partial
-from typing import Literal
 
 from AppKit import (
     NSButton,
@@ -21,11 +20,16 @@ from src.application.notion_watch_desktop import InboxRow, PageRow, WatchClient
 from src.presentation.macos.design_system.cards import card
 from src.presentation.macos.design_system.controls import button, label, symbol
 from src.presentation.macos.design_system.tokens import CARD_PADDING, CARD_WIDTH
+from src.presentation.macos.settings.watch_list_query import (
+    CursorPath,
+    InboxPosition,
+    Rows,
+    Tab,
+    WatchListResult,
+    read_watch_list,
+)
 from src.presentation.macos.settings.watch_rows import draw_watch_rows
 from src.presentation.macos.utils.layout import frame
-
-type Tab = Literal["inbox", "pages"]
-type Rows = tuple[PageRow | InboxRow, ...]
 
 
 class WatchActions(NSObject):
@@ -134,13 +138,11 @@ class WatchSettingsView:
         if self.pages_empty_icon is not None:
             self.pages_empty_icon.setFrame_(frame(self.width / 2 - 20, self.height / 2, 40, 40))
             self.pages_empty_icon.setHidden_(True)
-        self.cursors: tuple[str | None, ...] = (None,)
-        self.requested_cursors: tuple[str | None, ...] = self.cursors
-        self.next_cursor: str | None = None
+        self._position = InboxPosition()
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="watch-ui")
         self._mutating = False
         self.interval_seconds: int | None = None
-        self.future: Future[tuple[Rows, str | None, int | None]] | None = None
+        self.future: Future[WatchListResult] | None = None
         self.tab: Tab = "inbox"
         self.loaded_tab: Tab = self.tab
         self.rows: Rows = ()
@@ -150,15 +152,14 @@ class WatchSettingsView:
     def show(self, tab: Tab = "inbox") -> None:
         """열린 창을 재사용하고 다른 목록의 행은 즉시 지운다."""
         if tab != self.tab:
-            self.cursors = (None,)
-            self.next_cursor = None
+            self._position = InboxPosition()
             self.rows = ()
             self.draw()
         self.tab = tab
         self.interval_seconds = None
         pages = tab == "pages"
-        self.older_button.setHidden_(pages or self.next_cursor is None)
-        self.newer_button.setHidden_(pages or len(self.cursors) == 1)
+        self.older_button.setHidden_(pages or self._position.next_cursor is None)
+        self.newer_button.setHidden_(pages or self._position.newer is None)
         self.connection.setHidden_(not pages)
         self.scroll.setFrame_(
             frame(
@@ -176,7 +177,9 @@ class WatchSettingsView:
     def footer_height(self) -> float:
         """이전 목록이나 오류 안내가 있을 때만 조작 영역의 높이를 확보한다."""
         error = self.future is None and self.rows and self.status.stringValue()
-        return 38.0 if self.next_cursor or len(self.cursors) > 1 or error else 4.0
+        return (
+            38.0 if self._position.next_cursor or self._position.newer is not None or error else 4.0
+        )
 
     def resize_panel(self, height: float) -> None:
         """알림 수에 맞춰 목록 높이를 바꾸고 위쪽 카드의 정렬을 유지한다."""
@@ -205,19 +208,25 @@ class WatchSettingsView:
 
     def older(self) -> None:
         """서버가 준 커서가 있을 때만 한 페이지 더 읽는다."""
-        if self.next_cursor is not None:
-            self.load(cursors=(*self.cursors, self.next_cursor))
+        path = self._position.older
+        if path is None:
+            return
+
+        self.load(cursors=path)
 
     def newer(self) -> None:
         """이전 조회의 기준만 보존하여 최근 방향으로 이동한다."""
-        if len(self.cursors) > 1:
-            self.load(cursors=self.cursors[:-1])
+        path = self._position.newer
+        if path is None:
+            return
+
+        self.load(cursors=path)
 
     def load(
         self,
         mutation: Callable[[], None] | None = None,
         *,
-        cursors: tuple[str | None, ...] | None = None,
+        cursors: CursorPath | None = None,
         background: bool = False,
     ) -> None:
         """쓰기와 그 뒤의 조회를 같은 작업자에서 순서대로 실행한다."""
@@ -225,19 +234,8 @@ class WatchSettingsView:
             return
         tab = self.loaded_tab = self.tab
 
-        self.requested_cursors = self.cursors if cursors is None else cursors
-        before = self.requested_cursors[-1]
-
-        def fetch() -> tuple[Rows, str | None, int | None]:
-            """변경 요청을 완료한 뒤 현재 목록을 다시 읽는다."""
-            if mutation:
-                mutation()
-            if tab == "pages":
-                return self.client.pages(), None, None
-            page = self.client.inbox(False, before)
-            return page.items, page.next_cursor, page.interval_seconds
-
-        self.future = self.executor.submit(fetch)
+        path = self._position.path if cursors is None else cursors
+        self.future = self.executor.submit(read_watch_list, self.client, tab, path, mutation)
         self._mutating = mutation is not None
         if not background:
             message = "저장 중…" if mutation else "불러오는 중…"
@@ -269,12 +267,12 @@ class WatchSettingsView:
             self.progress_label.setStringValue_("")
         previous = self.rows
         try:
-            rows, next_cursor, interval = self.future.result()
+            result = self.future.result()
             if self.loaded_tab == self.tab:
                 # 이동 실패 시 화면과 이동 이력을 함께 직전 성공 상태로 유지한다.
-                self.rows, self.next_cursor = rows, next_cursor
-                self.interval_seconds = interval
-                self.cursors = self.requested_cursors
+                self.rows = result.rows
+                self._position = result.position
+                self.interval_seconds = result.interval_seconds
             self.status.setStringValue_(
                 ""
                 if self.rows
@@ -293,10 +291,10 @@ class WatchSettingsView:
         self.input.setEnabled_(True)
         self.add_button.setEnabled_(True)
         self.reload_button.setEnabled_(True)
-        self.older_button.setEnabled_(self.next_cursor is not None)
-        self.newer_button.setEnabled_(len(self.cursors) > 1)
-        self.older_button.setHidden_(self.next_cursor is None)
-        self.newer_button.setHidden_(len(self.cursors) == 1)
+        self.older_button.setEnabled_(self._position.next_cursor is not None)
+        self.newer_button.setEnabled_(self._position.newer is not None)
+        self.older_button.setHidden_(self._position.next_cursor is None)
+        self.newer_button.setHidden_(self._position.newer is None)
         if not self.rows and self.status.stringValue() in {
             "알림이 없습니다.",
             "연결한 페이지가 없습니다.",

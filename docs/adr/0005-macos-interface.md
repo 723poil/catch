@@ -12,7 +12,7 @@
 
 설정 사이드바는 앱 정보로 시작한다. 알림 수신 옵션은 알림에서 변경하고, 노션 연결은 그 하위 항목으로 배치한다. 등록한 주소들은 하나의 목록으로 묶고 주소와 해제 버튼을 위 입력 행에 맞춘다.
 
-설정 카드의 제목, 입력 행 이름과 구분선은 `src/presentation/macos/design_system/cards.py`에서 관리한다. 간격과 크기는 같은 패키지의 `tokens.py`, 입력 컨트롤은 `form_controls.py`, 설정과 근무 기록이 함께 쓰는 상태 배지는 `status_badge.py`에 둔다. 화면별 문구, 데이터 매핑, 이벤트 처리는 화면이 담당한다. 알림함과 연결 목록의 행 측정 및 배치는 `src/presentation/macos/settings/watch_rows.py`가 맡고, 조회와 사용자 조작은 `watch_settings_view.py`에서 처리한다.
+설정 카드의 제목, 입력 행 이름과 구분선은 `src/presentation/macos/design_system/cards.py`에서 관리한다. 간격과 크기는 같은 패키지의 `tokens.py`, 입력 컨트롤은 `form_controls.py`, 설정과 근무 기록이 함께 쓰는 상태 배지는 `status_badge.py`에 둔다. 화면별 문구, 데이터 매핑, 이벤트 처리는 화면이 담당한다. 알림함과 연결 목록의 행 측정 및 배치는 `src/presentation/macos/settings/watch_rows.py`가 맡고, 페이지 이동과 변경 후 재조회는 `watch_list_query.py`가 처리한다. `watch_settings_view.py`는 현재 탭의 조회가 성공하면 행과 페이지 위치를 함께 갱신한다.
 
 메뉴바 패널의 컨트롤 생성과 배치는 `menu_panel_view.py`에서 담당한다. `menubar.py`는 타이머, 조회·저장, 창 전환과 종료를 조정한다. 이전 소스·카테고리 편집 화면과 소스별 이동 주소 편집 화면은 제거했다. 노션 연결에서 감시 페이지를 등록하고 해제한다.
 
