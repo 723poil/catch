@@ -4,7 +4,7 @@ import re
 from collections.abc import Mapping
 
 from src.application.errors import SnapshotError
-from src.application.runtime_settings import parse_runtime_settings
+from src.application.settings.runtime_settings import parse_runtime_settings
 from src.bootstrap.environment import ConfigError, database_path, optional, required
 from src.domain.runtime_settings import RuntimeSettings
 from src.infrastructure.sqlite.connection import Database

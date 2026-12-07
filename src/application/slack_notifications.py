@@ -6,7 +6,7 @@ from typing import Protocol
 from src.application.credentials import CredentialError, CredentialSecret, CredentialStore
 from src.application.errors import SnapshotError
 from src.application.notifications import DeliveryResult, NotificationJob
-from src.application.runtime_settings import RuntimeSettingsStore
+from src.application.settings.runtime_settings import RuntimeSettingsStore
 from src.application.slack_settings import SlackTestError
 
 

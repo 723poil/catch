@@ -16,4 +16,4 @@
 
 ## 결과와 검증
 
-macOS와 Slack DM을 함께 켤 수 있다. 봇은 `chat:write`가 필요하다. `src/application/slack_settings.py`, `slack_notifications.py`, `src/infrastructure/slack_messages.py`에서 구현한다. 가짜 Slack 응답으로 중복, 취소, 권한 오류, 응답 유실을 확인한다.
+macOS와 Slack DM을 함께 켤 수 있다. 봇은 `chat:write`가 필요하다. `src/application/slack_settings.py`, `slack_notifications.py`, `src/infrastructure/slack/slack_messages.py`에서 구현한다. 가짜 Slack 응답으로 중복, 취소, 권한 오류, 응답 유실을 확인한다.

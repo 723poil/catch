@@ -1,25 +1,17 @@
-"""실제 원천 어댑터와 임시 SQLite를 사용하는 목록 조회 자료다."""
+"""이전 목록 데이터를 담은 임시 SQLite와 MCP 통합 검사 자료다."""
 
 import json
-from copy import deepcopy
 from dataclasses import replace
-from datetime import UTC, datetime
 from pathlib import Path
 
-import httpx
-
-from src.application.work_settings import Settings
-from src.bootstrap.clock import now
+from src.application.settings.work_settings import Settings
 from src.domain.category_configuration import CategoryConfiguration
 from src.domain.display_columns import DisplayColumn
 from src.domain.main_list import ListFilter, MainListRules
 from src.domain.models import SourceMapping
 from src.domain.source_display import SourceCategory, SourceDisplay
-from src.infrastructure.notion.source import NotionSource
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.schema import migrate
-from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
-from tests.fixtures.notion import page, task_schema
 
 ADMIN = "fake-list-admin-" * 4
 RAW_TEXT = "원형  공백\n" + "가" * 300
@@ -61,54 +53,40 @@ def settings() -> Settings:
 
 
 async def prepare(path: Path) -> tuple[Database, Settings]:
-    """원천 응답은 가상화하고 수집·정규화·저장 구현은 그대로 실행한다."""
+    """이전 소스의 원문이 현재 API에서 노출되지 않는지 검사할 DB를 준비한다."""
     database = Database(str(path))
     await migrate(database)
     configured = settings()
 
-    async def respond(request: httpx.Request) -> httpx.Response:
-        """본인·타인·담당자 없는 세 행을 담당자 필터 없이 제공한다."""
-        assert request.url.host == "api.notion.com"
-        if request.method == "GET":
-            return httpx.Response(200, json=task_schema())
-        body: object = json.loads(request.content)
-        assert isinstance(body, dict) and "filter" not in body
-        pages = []
-        for index, people in enumerate(([{"id": "fixture-me"}], [{"id": "fixture-other"}], [])):
-            value = deepcopy(page())
-            value["id"] = f"item-{index}"
-            props = value["properties"]
-            assert isinstance(props, dict)
-            props["People"] = {"id": "p", "type": "people", "people": people}
-            props["Note"] = {
-                "id": "n",
-                "type": "rich_text",
-                "rich_text": [{"plain_text": RAW_TEXT}],
-            }
-            props["Number"] = {"id": "num", "type": "number", "number": 0}
-            props["Check"] = {"id": "chk", "type": "checkbox", "checkbox": False}
-            props["Tags"] = {
-                "id": "multi",
-                "type": "multi_select",
-                "multi_select": [{"name": "A"}, {"name": "B"}],
-            }
-            pages.append(value)
-        return httpx.Response(
-            200, json={"object": "list", "results": pages, "has_more": False, "next_cursor": None}
-        )
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-        source_reader = NotionSource("fake-source-token", client, interval=0, user_id="fixture-me")
-        store = SQLiteSnapshots(database)
-        for source in configured.sources:
-            observed = datetime.now(UTC).isoformat()
-            collected = await source_reader.collect(source, observed)
-            assert len(collected.items) == 3
-            run = await store.begin_run(source, observed)
-            await store.complete_run(
-                run, collected.items, now().isoformat(), status_options=collected.status_options
-            )
+    seed_snapshots(database, configured.sources)
     return database, configured
+
+
+def seed_snapshots(database: Database, sources: tuple[SourceMapping, ...]) -> None:
+    """이전 버전에서 보존해야 할 가상 원문을 기존 테이블에 채운다."""
+    # 구버전 스냅샷이 남은 DB를 만들어 현재 API와 백업에서의 보존 여부를 확인한다.
+    with database.transaction() as connection:
+        for source in sources:
+            connection.execute(
+                "INSERT INTO work_source_state(source_id,kind) VALUES(?,?)",
+                (source.source_id, source.kind),
+            )
+            run = connection.execute(
+                "INSERT INTO sync_runs(source_id,generation,mapping_hash,started_at,status) "
+                "VALUES(?,1,'legacy','2026-01-01','succeeded')",
+                (source.source_id,),
+            )
+            for index in range(3):
+                connection.execute(
+                    "INSERT INTO item_snapshots VALUES(?,?,?,'legacy','legacy',?,"
+                    "'2026-01-01','present')",
+                    (
+                        source.source_id,
+                        f"item-{index}",
+                        json.dumps({"title": RAW_TEXT}),
+                        run.lastrowid,
+                    ),
+                )
 
 
 async def business_state(database: Database) -> dict[str, list[dict[str, object]]]:

@@ -2,9 +2,9 @@
 
 from dataclasses import dataclass
 
-from src.domain.category_event_alerts import CategoryEventAlert
+from src.domain.alerts.category_event_alerts import CategoryEventAlert
+from src.domain.alerts.source_alerts import SourceAlertRule
 from src.domain.main_list import MainListRules
-from src.domain.source_alerts import SourceAlertRule
 
 CATEGORY_COLUMN_TYPES = ("text", "number", "date", "time", "boolean")
 

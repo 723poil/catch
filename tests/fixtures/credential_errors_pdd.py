@@ -14,16 +14,18 @@ import httpx
 from AppKit import NSApplication, NSApplicationActivationPolicyAccessory
 from Foundation import NSDate, NSRunLoop
 
-from src.infrastructure.notion_credentials_api import NotionCredentialsApi
-from src.infrastructure.preferences_api import PreferencesApi
-from src.infrastructure.runtime_settings_api import RuntimeSettingsApi
-from src.infrastructure.slack_settings_api import SlackSettingsApi
-from src.presentation.notion_credentials_controller import NotionCredentialsController
-from src.presentation.preferences_controller import PreferencesController
-from src.presentation.preferences_sidebar import SettingsPage
-from src.presentation.preferences_window import PreferencesWindow
-from src.presentation.runtime_settings_controller import RuntimeSettingsController
-from src.presentation.slack_settings_controller import SlackSettingsController
+from src.infrastructure.local_api_client.notion_credentials_api import NotionCredentialsApi
+from src.infrastructure.local_api_client.preferences_api import PreferencesApi
+from src.infrastructure.local_api_client.runtime_settings_api import RuntimeSettingsApi
+from src.infrastructure.local_api_client.slack_settings_api import SlackSettingsApi
+from src.presentation.macos.settings.notion_credentials_controller import (
+    NotionCredentialsController,
+)
+from src.presentation.macos.settings.preferences_controller import PreferencesController
+from src.presentation.macos.settings.preferences_sidebar import SettingsPage
+from src.presentation.macos.settings.preferences_window import PreferencesWindow
+from src.presentation.macos.settings.runtime_settings_controller import RuntimeSettingsController
+from src.presentation.macos.settings.slack_settings_controller import SlackSettingsController
 from tests.fixtures.credential_errors import credential_files, database_rows
 
 
@@ -77,7 +79,7 @@ def validate_ui(root: Path, address: str, admin: str) -> list[str]:
         slack_controller=slack,
     )
     # 로그인 서비스·기본 지원 폴더 없이 실제 제품 설정 창만 띄운다.
-    window._window.setTitle_("Maeng Mate · #49 isolated PDD")
+    window._window.setTitle_("Catch · #49 isolated PDD")
     window._window.orderFront_(None)
     results: list[str] = []
     try:
@@ -190,7 +192,7 @@ def validate_ui(root: Path, address: str, admin: str) -> list[str]:
 
 def main() -> None:
     """고유 임시 프로필·포트와 프로세스를 만들고 종료 후 비밀값을 제거한다."""
-    root = Path(tempfile.mkdtemp(prefix="maeng-mate-49-pdd-"))
+    root = Path(tempfile.mkdtemp(prefix="catch-49-pdd-"))
     admin = secrets.token_urlsafe(48)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))

@@ -57,6 +57,10 @@ class NotificationBranding(Protocol):
         """같은 앱 식별자를 유지하며 이름·아이콘을 반영한다."""
         ...
 
+    def permission_status(self) -> str:
+        """권한 요청 없이 현재 macOS 허용 상태를 조회한다."""
+        ...
+
     def test(self) -> str:
         """명시적 버튼 요청에서만 권한과 테스트 알림을 요청한다."""
         ...

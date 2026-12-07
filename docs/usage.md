@@ -5,11 +5,11 @@
 ## 실행
 
 ```sh
-uv run maeng-mate service start
-uv run maeng-mate service stop
+uv run catch service start
+uv run catch service stop
 ```
 
-단독 API는 `uv run maeng-mate api`로 실행한다. 개발용 API의 기본 포트는 43128, 배포용은 43127이다. API는 루프백에서 Bearer 인증을 요구한다.
+단독 API는 `uv run catch api`로 실행한다. 개발용 API의 기본 포트는 43128, 배포용은 43127이다. API는 루프백에서 Bearer 인증을 요구한다.
 
 ## 개인 할 일
 
@@ -50,8 +50,8 @@ uv run maeng-mate service stop
 DB를 준비한 뒤 등록한다.
 
 ```sh
-uv run maeng-mate service install
-uv run maeng-mate service status
+uv run catch service install
+uv run catch service status
 ```
 
 - `service start`: 로그인 자동 실행을 켜고 서비스 시작
@@ -71,7 +71,7 @@ uv run maeng-mate service status
 
 AI 앱에는 설정에 표시된 주소와 `Authorization: Bearer <발급 토큰>`을 등록한다. 토큰은 연결 상태와 오늘 근무 조회만 허용하며 앱 설정, 인증, 근무 수정에는 접근할 수 없다.
 
-기존 stdio 연결도 `maeng-mate mcp`로 사용할 수 있다. `MCP_ACCESS_TOKEN`에 발급 토큰을 주입하고 포트가 다르면 `LOCAL_API_PORT`를 지정한다. 기존 `LOCAL_API_TOKEN` 연결은 조회 전용 호환 토큰으로 유지한다. MCP 프로세스는 `.env`, 앱 관리 키, DB를 읽지 않는다.
+기존 stdio 연결도 `catch mcp`로 사용할 수 있다. `MCP_ACCESS_TOKEN`에 발급 토큰을 주입하고 포트가 다르면 `LOCAL_API_PORT`를 지정한다. 기존 `LOCAL_API_TOKEN` 연결은 조회 전용 호환 토큰으로 유지한다. MCP 프로세스는 `.env`, 앱 관리 키, DB를 읽지 않는다.
 
 `get_my_system_status`로 앱 연결 상태를 확인한다.
 

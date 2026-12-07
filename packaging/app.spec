@@ -23,16 +23,16 @@ a = Analysis(
 )
 # 버전 조회로 자동 수집된 메타데이터 중 설치 원본 경로·캐시 정보는 배포하지 않는다.
 a.datas = [item for item in a.datas
-           if not Path(item[0]).match('maeng_mate-*.dist-info/*') or Path(item[0]).name == 'METADATA']
+           if not Path(item[0]).match('catch-*.dist-info/*') or Path(item[0]).name == 'METADATA']
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='MaengMate', debug=False,
           bootloader_ignore_signals=False, strip=False, upx=False, console=False,
           argv_emulation=False, target_arch=None, codesign_identity=None)
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='MaengMate')
-app = BUNDLE(coll, name='Catch.app', icon=str(assets / 'MaengMate.icns'),
-    bundle_identifier=profile.identifier, version=os.environ['MAENG_MATE_BUILD_VERSION'],
+app = BUNDLE(coll, name='Catch.app', icon=str(assets / 'Catch.icns'),
+    bundle_identifier=profile.identifier, version=os.environ['CATCH_BUILD_VERSION'],
     info_plist={'CFBundleName': 'Catch', 'CFBundleDisplayName': 'Catch',
-                'CFBundleVersion': os.environ['MAENG_MATE_BUILD_VERSION'],
+                'CFBundleVersion': os.environ['CATCH_BUILD_VERSION'],
                 **({'SUPublicEDKey': os.environ['SPARKLE_PUBLIC_ED_KEY'],
                     'SUFeedURL': os.environ['SPARKLE_FEED_URL'],
                     'SUEnableAutomaticChecks': True, 'SUAllowsAutomaticUpdates': False,

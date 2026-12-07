@@ -3,9 +3,9 @@
 import sqlite3
 from dataclasses import dataclass
 
-from src.application.work_settings import Settings
-from src.domain.field_alerts import field_alert_scopes
-from src.domain.source_alerts import SourceAlertRule
+from src.application.settings.work_settings import Settings
+from src.domain.alerts.field_alerts import field_alert_scopes
+from src.domain.alerts.source_alerts import SourceAlertRule
 from src.domain.source_display import SOURCE_CHANNELS
 from src.domain.source_fingerprints import source_fingerprint
 from src.domain.work_dates import canonical_identity

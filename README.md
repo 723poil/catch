@@ -4,7 +4,7 @@
 
 Catch는 Mac 메뉴바에서 Notion의 내 멘션과 관련 페이지 변경을 확인하고 출퇴근을 기록하는 앱입니다. 알림을 누르면 Notion 원문으로 이동합니다.
 
-[공식 사이트](https://maeng-mate.lucidalpaca32.chatgpt.site) | [최신 버전 다운로드](https://github.com/723poil/maeng-mate/releases/latest) | [사용 가이드](docs/usage.md) | [릴리스 노트](https://github.com/723poil/maeng-mate/releases)
+[공식 사이트](https://maeng-mate.lucidalpaca32.chatgpt.site) | [최신 버전 다운로드](https://github.com/723poil/catch/releases/latest) | [사용 가이드](docs/usage.md) | [릴리스 노트](https://github.com/723poil/catch/releases)
 
 ## 주요 기능
 
@@ -17,13 +17,13 @@ Catch는 Mac 메뉴바에서 Notion의 내 멘션과 관련 페이지 변경을 
 
 **Apple Silicon Mac과 macOS 26 이상**이 필요합니다. 배포 앱에 Python과 의존성이 포함되어 있습니다.
 
-1. [최신 릴리스](https://github.com/723poil/maeng-mate/releases/latest)의 **Assets**에서 `.dmg` 파일을 내려받아 엽니다.
+1. [최신 릴리스](https://github.com/723poil/catch/releases/latest)의 **Assets**에서 `.dmg` 파일을 내려받아 엽니다.
 2. **Catch.app**을 **응용 프로그램(Applications)** 폴더로 옮긴 뒤 실행합니다. 이전 이름의 **Maeng Mate.app**이 있으면 지웁니다. 기록과 설정은 그대로 이어집니다.
 3. 메뉴바에서 Catch 아이콘을 누릅니다. 첫 실행 때 다음 로그인부터 자동으로 시작하도록 등록됩니다.
 
 현재 릴리스는 Apple 공증 전이라 처음 열 때 macOS가 차단할 수 있습니다. 이때는 **시스템 설정 → 개인정보 보호 및 보안**에서 **그래도 열기**를 누릅니다.
 
-새 버전은 메뉴바 앱이 하루 간격으로 확인하고, 변경 내용을 보여 준 뒤 지금 설치할지 묻습니다. **설정 → 앱 정보 → 업데이트 확인…**으로 바로 확인할 수도 있습니다. 이 버튼이 없는 이전 버전(맹메이트)은 앱을 종료하고 최신 DMG로 한 번 교체하세요. 기존 기록과 설정은 백업한 뒤 그대로 이어서 사용합니다.
+새 버전은 메뉴바 앱이 하루 간격으로 확인하고, 변경 내용을 보여 준 뒤 지금 설치할지 묻습니다. **설정 → 앱 정보 → 업데이트 확인…**으로 바로 확인할 수도 있습니다. 이 버튼이 없는 이전 버전은 앱을 종료하고 최신 DMG로 한 번 교체하세요. 기존 기록과 설정은 백업한 뒤 그대로 이어서 사용합니다.
 
 ## 처음 Notion 연결하기
 
@@ -38,21 +38,21 @@ Catch는 Mac 메뉴바에서 Notion의 내 멘션과 관련 페이지 변경을 
 Mac에서 다음 명령을 실행하세요. mise가 저장소에 고정된 Python 3.12와 uv를 설치합니다.
 
 ```sh
-git clone https://github.com/723poil/maeng-mate.git
-cd maeng-mate
+git clone https://github.com/723poil/catch.git
+cd catch
 mise trust
 mise install
 mise exec -- uv sync --locked --extra menubar
 mise run check
 ```
 
-개발용과 배포용 메뉴바를 같은 Mac에서 함께 실행할 수 있습니다. 개발용은 전용 DB와 키체인을 쓰므로 배포용의 기록과 연동에 영향을 주지 않습니다. 기존 설치와 호환되도록 저장소 이름, 명령 이름, 번들 식별자에는 `maeng-mate` 이름을 유지합니다.
+개발용과 배포용 메뉴바를 같은 Mac에서 함께 실행할 수 있습니다. 개발용은 전용 DB와 키체인을 쓰므로 배포용의 기록과 연동에 영향을 주지 않습니다. CLI 명령은 `catch`입니다. 기존 연결 설정의 `maeng-mate` 명령도 사용할 수 있습니다.
 
 | 작업 | 프로젝트 루트에서 실행할 명령 |
 | --- | --- |
-| 로컬 DB 준비 | `mise exec -- uv run maeng-mate migrate` |
-| 메뉴바 앱과 백그라운드 서비스 설치 또는 갱신 | `mise exec -- uv run maeng-mate service install` |
-| 서비스 상태 확인 | `mise exec -- uv run maeng-mate service status` |
+| 로컬 DB 준비 | `mise exec -- uv run catch migrate` |
+| 메뉴바 앱과 백그라운드 서비스 설치 또는 갱신 | `mise exec -- uv run catch service install` |
+| 서비스 상태 확인 | `mise exec -- uv run catch service status` |
 | 앱과 설치 파일 빌드 | `mise run package` |
 
 `mise run check`는 Ruff로 코드와 서식을 검사하고 mypy로 타입을 확인합니다. 패키지 빌드는 앱, DMG, SHA-256 파일을 `dist/`에 만듭니다. `CODESIGN_IDENTITY`에 Developer ID 인증서 이름을, `NOTARY_PROFILE`에 `notarytool` 자격 프로필 이름을 주면 서명과 Apple 공증까지 진행합니다.

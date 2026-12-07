@@ -17,8 +17,7 @@ from src.application.notion_watch import (
 )
 from src.infrastructure.notion.errors import SourceError
 from src.infrastructure.notion.read_api import NotionReadApi
-from src.infrastructure.notion.source import needs_property_fetch
-from src.infrastructure.notion.values import array, record, text
+from src.infrastructure.notion.values import array, needs_property_fetch, record, text
 
 
 def _segment(identifier: str) -> str:

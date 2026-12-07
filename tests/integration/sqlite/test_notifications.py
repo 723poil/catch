@@ -80,7 +80,7 @@ async def test_claim_is_unique_and_abandoned_delivery_becomes_unknown(db: Databa
 async def test_new_calendar_is_personal_and_initial_snapshot_is_only_baseline(db: Database) -> None:
     """최초·타인·취소·재등장은 제외하고 새 본인 일정만 한 번 예약한다."""
     from src.domain.models import CalendarEvent, Period, SourceMapping
-    from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
+    from tests.fixtures.legacy.snapshots import SQLiteSnapshots
 
     clock = Clock()
     observed = clock.now().isoformat()
@@ -158,7 +158,7 @@ async def test_calendar_cancelled_before_delivery_is_not_requested(db: Database)
     """새 일정이라도 이후 취소가 확인되면 대기 알림을 보내지 않는다."""
     from src.domain.models import CalendarEvent, Period, SourceMapping
     from src.infrastructure.sqlite.notifications import SQLiteNotifications
-    from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
+    from tests.fixtures.legacy.snapshots import SQLiteSnapshots
 
     enable_notifications(db, "calendar")
     clock = Clock()
@@ -219,7 +219,7 @@ async def test_calendar_point_in_past_is_not_a_new_upcoming_event(db: Database) 
     """종료 없는 시점 일정도 시작이 지나면 새 알림으로 만들지 않는다."""
     from src.domain.models import CalendarEvent, Period, SourceMapping
     from src.infrastructure.sqlite.notifications import SQLiteNotifications
-    from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
+    from tests.fixtures.legacy.snapshots import SQLiteSnapshots
 
     enable_notifications(db, "calendar")
     clock = Clock()
@@ -254,7 +254,7 @@ async def test_date_event_notification_expires_at_final_seoul_midnight(db: Datab
     from src.domain.models import CalendarEvent, Period, SourceMapping
     from src.domain.work_dates import SEOUL
     from src.infrastructure.sqlite.notifications import SQLiteNotifications
-    from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
+    from tests.fixtures.legacy.snapshots import SQLiteSnapshots
 
     enable_notifications(db, "calendar")
     clock = Clock(datetime(2026, 11, 16, 23, tzinfo=SEOUL).timestamp())
@@ -286,9 +286,9 @@ async def test_date_event_notification_expires_at_final_seoul_midnight(db: Datab
 
 async def test_field_alerts_keep_missing_baseline_and_retire_pending_jobs(db: Database) -> None:
     """일시 누락·규칙 해제·담당 해제에서 기준과 미전달 예약의 수명을 구분한다."""
+    from src.domain.alerts.source_alerts import SourceAlertRule, alert_value_key
     from src.domain.models import SourceMapping, Task
-    from src.domain.source_alerts import SourceAlertRule, alert_value_key
-    from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
+    from tests.fixtures.legacy.snapshots import SQLiteSnapshots
     from tests.fixtures.notion import OBSERVED, SOURCE
 
     rule = SourceAlertRule("fixture-rule", "상태 변경", "s", "status")
@@ -341,10 +341,10 @@ async def test_meeting_reschedule_invalidates_claim_and_respects_completed_deliv
     """정정된 회의는 이전 실행권을 막고 새 알림이 접수된 뒤에는 다시 예약하지 않는다."""
     from datetime import timedelta
 
-    from src.domain.meeting_reminders import TenMinuteMeetingReminderPolicy
     from src.domain.models import CalendarEvent, Period, SourceMapping
     from src.infrastructure.sqlite.notifications import SQLiteNotifications
-    from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
+    from tests.fixtures.legacy.reminder_policy import TenMinuteMeetingReminderPolicy
+    from tests.fixtures.legacy.snapshots import SQLiteSnapshots
 
     enable_notifications(db, "meeting")
     clock = Clock()
@@ -402,10 +402,10 @@ async def test_column_reminders_follow_source_dates_and_survive_restart(db: Data
     """날짜·시각 정정과 누락이 영속 예약 및 이미 받은 실행권에 반영된다."""
     from uuid import uuid4
 
-    from src.domain.source_alerts import AlertSchedule, SourceAlertRule
-    from src.infrastructure.notion.normalization import normalize_page
+    from src.domain.alerts.source_alerts import AlertSchedule, SourceAlertRule
     from src.infrastructure.sqlite.notifications import SQLiteNotifications
-    from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
+    from tests.fixtures.legacy.normalization import normalize_page
+    from tests.fixtures.legacy.snapshots import SQLiteSnapshots
     from tests.fixtures.notion import SOURCE, page
 
     rules = tuple(
@@ -504,16 +504,16 @@ async def test_migrated_rules_compare_existing_rows_with_the_first_new_snapshot(
     """기존 소스의 역할을 실제 칼럼에 연결하고 업데이트 전후의 변경만 한 번 발송한다."""
     from uuid import uuid4
 
-    from src.application.work_settings import category_documents, empty_work_settings
+    from src.application.settings.work_settings import category_documents, empty_work_settings
+    from src.bootstrap.composition.notification_wiring import build_notifications
     from src.bootstrap.environment import AppEnvironment
-    from src.bootstrap.notification_wiring import build_notifications
+    from src.domain.alerts.category_event_alerts import CategoryEventAlert
+    from src.domain.alerts.source_alerts import UNBOUND_COLUMN
     from src.domain.category_configuration import CategoryColumn, CategoryConfiguration
-    from src.domain.category_event_alerts import CategoryEventAlert
-    from src.domain.source_alerts import UNBOUND_COLUMN
     from src.domain.source_display import SourceCategory
-    from src.infrastructure.notion.normalization import normalize_page
-    from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
     from src.infrastructure.sqlite.work_settings import SQLiteWorkSettings
+    from tests.fixtures.legacy.normalization import normalize_page
+    from tests.fixtures.legacy.snapshots import SQLiteSnapshots
     from tests.fixtures.notion import page
 
     person = CategoryColumn(str(uuid4()), "검토자", "text")
@@ -638,11 +638,11 @@ async def test_reminder_scope_uses_period_presence(
     """필터 칼럼이 비었는지에 따라 실제 저장되는 사전 예약을 구분한다."""
     from uuid import uuid4
 
+    from src.domain.alerts.source_alerts import AlertSchedule, SourceAlertRule
     from src.domain.main_list import ListFilter, MainListRules
-    from src.domain.source_alerts import AlertSchedule, SourceAlertRule
     from src.domain.source_scope import SourceScope
-    from src.infrastructure.notion.normalization import normalize_page
-    from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
+    from tests.fixtures.legacy.normalization import normalize_page
+    from tests.fixtures.legacy.snapshots import SQLiteSnapshots
     from tests.fixtures.notion import OBSERVED, SOURCE, page
 
     # 예약 기준은 고정해 필터 칼럼이 빈 경우에도 반대 규칙의 예약을 확인한다.

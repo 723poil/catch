@@ -2,8 +2,8 @@
 
 import httpx
 
+from src.bootstrap.composition.wiring import build_api
 from src.bootstrap.environment import app_environment
-from src.bootstrap.wiring import build_api
 
 
 async def test_authentication_and_status() -> None:

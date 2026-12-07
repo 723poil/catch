@@ -1,0 +1,4 @@
+interface:
+  display_name: "Catch"
+  short_description: "오늘의 개인 근무 기록과 앱 연결 상태를 조회합니다"
+  default_prompt: "$catch로 오늘의 근무 기록과 예상 퇴근 시각을 확인해 줘."

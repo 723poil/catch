@@ -64,7 +64,7 @@ class UserSkillInstaller:
     def _path(self, root: str) -> Path:
         """설치 대상의 상위 경로가 실제 디렉터리인지 확인한다."""
         path = self._home
-        for part in (root, "skills", "maeng-mate"):
+        for part in (root, "skills", "catch"):
             path = path / part
             if path.is_symlink() or (path.exists() and not path.is_dir()):
                 raise SkillInstallError("path")

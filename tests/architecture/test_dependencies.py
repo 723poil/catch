@@ -9,6 +9,7 @@ def test_layer_dependencies_point_inward() -> None:
     root = Path(__file__).resolve().parents[2] / "src"
     assert root.is_dir(), "src 아래에 역할별 패키지가 필요합니다."
     allowed = {
+        "utils": {"utils"},
         "domain": {"domain"},
         "application": {"domain", "application"},
         # 알림 발신 앱과 설정 미리보기는 같은 아이콘 원본을 사용한다.
@@ -40,8 +41,8 @@ def test_layer_dependencies_point_inward() -> None:
                 for module in imports:
                     parts = module.split(".")
                     if parts[0] == "src":
-                        if len(parts) < 2 or parts[1] not in dependencies:
+                        if len(parts) < 2 or parts[1] not in dependencies | {"utils"}:
                             failures.append(f"{path.relative_to(root)} -> {module}")
-                    elif layer in {"domain", "application"} and parts[0] in external_io:
+                    elif layer in {"domain", "application", "utils"} and parts[0] in external_io:
                         failures.append(f"{path.relative_to(root)} -> {module}")
     assert failures == [], "금지된 의존: " + ", ".join(failures)

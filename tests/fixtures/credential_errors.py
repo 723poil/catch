@@ -12,14 +12,14 @@ from fastapi import FastAPI
 
 from src.application.credentials import CredentialError, CredentialRecord, CredentialSecret
 from src.application.notion_credentials import NotionCredentialsService
-from src.application.runtime_settings_service import RuntimeSettingsService
+from src.application.settings.runtime_settings_service import RuntimeSettingsService
 from src.application.slack_settings import SlackIdentity, SlackSettingsService, SlackTestError
 from src.domain.runtime_settings import RuntimeSettings
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.preferences import SQLitePreferences
 from src.infrastructure.sqlite.runtime_settings import SQLiteRuntimeSettings
 from src.infrastructure.sqlite.schema import migrate
-from src.presentation.http import create_app
+from src.presentation.http.server import create_app
 
 
 def database_rows(root: Path) -> tuple[str, ...]:

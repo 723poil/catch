@@ -1,0 +1,139 @@
+"""월별 출퇴근 목록과 오른쪽 수정·이력을 한 화면에 배치한다."""
+
+from datetime import date
+
+from AppKit import NSApplication, NSScreen, NSView
+from Foundation import NSObject
+
+from src.presentation.macos.design_system.cards import card, glass_container
+from src.presentation.macos.design_system.controls import button, label
+from src.presentation.macos.glass_panel import auxiliary_window
+from src.presentation.macos.utils.layout import frame
+from src.presentation.macos.work_record_correction_form import WorkRecordCorrectionForm
+from src.presentation.macos.work_record_history_view import WorkRecordHistoryView
+from src.presentation.macos.work_records_controller import WorkRecordsController
+from src.presentation.macos.work_records_month_header import WorkRecordsMonthHeader
+from src.presentation.macos.work_records_table import WorkRecordsTable
+
+
+class RecordsWindowActions(NSObject):
+    """창의 월 이동·입력·저장 동작을 명시적 콜백으로 분리한다."""
+
+    owner: "WorkRecordsWindow"
+
+    def previous_(self, sender: object) -> None:
+        """수정 중이 아닐 때 이전 달로 이동한다."""
+        self.owner.controller.shift_month(-1)
+        self.owner.render()
+
+    def next_(self, sender: object) -> None:
+        """현재 월보다 미래로 이동하지 않는다."""
+        self.owner.controller.shift_month(1)
+        self.owner.render()
+
+    def current_(self, sender: object) -> None:
+        """서버 기준 이번 달 목록을 다시 읽는다."""
+        self.owner.controller.load()
+        self.owner.render()
+
+    def reload_(self, sender: object) -> None:
+        """불명확한 저장 결과는 사용자가 다시 읽어 확인한다."""
+        self.owner.controller.reload()
+        self.owner.render()
+
+    def changed_(self, sender: object) -> None:
+        """시·분·휴가 선택은 자동 저장 없이 초안으로 남긴다."""
+        self.owner.changed()
+
+    def cancel_(self, sender: object) -> None:
+        """수정 초안을 취소하고 확정값으로 되돌린다."""
+        self.owner.controller.cancel()
+        self.owner.render()
+
+    def save_(self, sender: object) -> None:
+        """현재 선택 날짜의 실제 기록만 명시적으로 저장한다."""
+        self.owner.save()
+
+    def confirm_(self, sender: object) -> None:
+        """수정 입력과 섞지 않고 표시된 예정시간으로 퇴근을 확정한다."""
+        self.owner.controller.confirm()
+        self.owner.render()
+
+
+class WorkRecordsWindow:
+    """고정된 두 영역에서 날짜 선택과 실제 시간 정정을 함께 처리한다."""
+
+    def __init__(self, controller: WorkRecordsController) -> None:
+        """파일·DB 없이 조회·저장 제어기만 주입한다."""
+        self.controller = controller
+        self._actions = RecordsWindowActions.alloc().init()
+        self._actions.owner = self
+        screen = NSScreen.mainScreen()
+        height = min(660.0, max(600.0, screen.visibleFrame()[1][1] - 80)) if screen else 640.0
+        self._window = auxiliary_window("출퇴근 기록", 900, height)
+        content = NSView.alloc().initWithFrame_(frame(0, 0, 900, height))
+        self._window.setContentView_(glass_container(content, 900, height))
+        self._month_header = WorkRecordsMonthHeader(content, height, self._actions)
+        card(content, 16, 58, 500, height - 162, glass=True)
+        self._table = WorkRecordsTable(
+            content, frame(24, 66, 484, height - 180), self.select, controller.can_select_day
+        )
+        self._empty = label(content, "", 100, height / 2, 320, size=13, secondary=True)
+        card(content, 532, 58, 352, height - 162, glass=True)
+        self._form = WorkRecordCorrectionForm(content, height, self._actions)
+        self._history = WorkRecordHistoryView(content, height)
+        self._reload = button(content, "다시 불러오기", 24, 20, 112, self._actions, "reload:")
+        self._status = label(content, "", 148, 24, 532, size=12, secondary=True)
+        self.render()
+
+    def show(self) -> None:
+        """재열기에서 초안·선택을 보존하고 수정 중이 아닐 때 최신 기록을 읽는다."""
+        self.controller.refresh_displayed_month()
+        self.render()
+        NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+        self._window.makeKeyAndOrderFront_(None)
+
+    def is_visible(self) -> bool:
+        """숨은 기록 창의 주기적인 표시 갱신을 건너뛸 수 있게 한다."""
+        return self._window.isVisible()
+
+    def close(self) -> None:
+        """창을 숨기며 다시 열 때 선택과 미저장 내용을 보존한다."""
+        self._window.close()
+
+    def select(self, day: date) -> None:
+        """날짜 선택 즉시 진행 상태를 표시한다."""
+        self.controller.select(day)
+        self.render()
+
+    def changed(self) -> None:
+        """폼의 초안 상태를 반영하고 월 이동과 버튼을 함께 갱신한다."""
+        self.controller.edited(self._form.read_input())
+        self.render()
+
+    def save(self) -> None:
+        """선택 날짜의 정정 요청을 저장 제어기에 전달한다."""
+        self.controller.save_input(self._form.read_input())
+        self.render()
+
+    def render(self) -> None:
+        """확정 응답에서만 입력을 채우고 진행 중에는 위치를 유지한다."""
+        controller = self.controller
+        month = controller.month
+        self._month_header.render(controller)
+
+        self._table.update(
+            month.items if month else (),
+            controller.selected,
+            month.today if month else None,
+        )
+        empty_message = controller.empty_month_message
+        self._empty.setStringValue_(empty_message or "")
+        self._empty.setHidden_(empty_message is None)
+        self._form.render(controller)
+        self._reload.setEnabled_(controller.can_reload)
+        footer = controller.footer_message
+        self._status.setStringValue_(footer)
+        self._status.setToolTip_(footer or None)
+        detail = controller.detail
+        self._history.render(detail if detail and detail.item.day == controller.selected else None)

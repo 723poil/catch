@@ -10,7 +10,7 @@ from src.bootstrap.environment import ConfigError
 
 def main() -> None:
     """오류 원문 없이 종료하고 MCP stdout은 프로토콜 전용으로 유지한다."""
-    parser = argparse.ArgumentParser(prog="maeng-mate")
+    parser = argparse.ArgumentParser(prog="catch")
     parser.add_argument(
         "command",
         choices=[
@@ -31,12 +31,12 @@ def main() -> None:
         parser.error("이 명령은 하위 동작을 받지 않습니다.")
     try:
         if args.command == "restore":
-            from src.bootstrap.backup_restore import run_restore
+            from src.bootstrap.backup.backup_restore import run_restore
 
             run_restore(args.action)
             return
         if args.command in {"settings", "migrate", "api", "menubar", "run", "agent"}:
-            from src.bootstrap.backup_restore import guard_startup
+            from src.bootstrap.backup.backup_restore import guard_startup
 
             guard_startup(allow_trial=args.command in {"menubar", "run", "agent"})
         if args.command == "settings":
@@ -66,8 +66,8 @@ def main() -> None:
                 parser.error("agent에는 resident 또는 menubar가 필요합니다.")
             return
         if args.command == "mcp":
+            from src.bootstrap.composition.mcp_wiring import run_stdio_mcp
             from src.bootstrap.environment import mcp_environment
-            from src.bootstrap.mcp_wiring import run_stdio_mcp
 
             asyncio.run(run_stdio_mcp(mcp_environment(os.environ)))
         elif args.command == "menubar":
@@ -86,11 +86,11 @@ def main() -> None:
             import uvicorn
 
             from src.bootstrap.app_settings import application_environment
+            from src.bootstrap.composition.wiring import build_api
             from src.bootstrap.environment import app_environment, required
             from src.bootstrap.local_listener import local_listener
             from src.bootstrap.notion_credentials import load_notion_environment
             from src.bootstrap.runtime_settings import load_runtime_environment
-            from src.bootstrap.wiring import build_api
             from src.bootstrap.work_rules import build_work_rules
             from src.bootstrap.work_settings import load_work_settings
             from src.infrastructure.sqlite.connection import Database

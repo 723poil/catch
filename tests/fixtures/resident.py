@@ -65,7 +65,7 @@ def start() -> None:
             patch.object(instance, "state_directory", return_value=support / "run")
         )
         if sys.platform == "darwin":
-            from src.infrastructure.macos_keychain import MacKeychain
+            from src.infrastructure.macos.macos_keychain import MacKeychain
 
             isolated.enter_context(patch.object(MacKeychain, "read", return_value=None))
         # 수집기가 만드는 외부 연결만 가상화하고 MCP의 내부 루프백 연결은 그대로 둔다.
@@ -81,7 +81,7 @@ def start() -> None:
             isolated.enter_context(
                 patch.object(work_rules, "SQLiteDayStore", partial(SQLiteDayStore, now=lambda: now))
             )
-        isolated.enter_context(patch.object(sys, "argv", ["maeng-mate", command]))
+        isolated.enter_context(patch.object(sys, "argv", ["catch", command]))
         main()
 
 

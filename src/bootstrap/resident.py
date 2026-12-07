@@ -13,15 +13,15 @@ import uvicorn
 
 from src.application.errors import SnapshotError, SourceReadError
 from src.bootstrap.app_settings import application_environment
-from src.bootstrap.backup_restore import guard_startup
-from src.bootstrap.backup_transaction import pending_restore
+from src.bootstrap.backup.backup_restore import guard_startup
+from src.bootstrap.backup.backup_transaction import pending_restore
+from src.bootstrap.composition.wiring import build_api
 from src.bootstrap.environment import app_environment, required
 from src.bootstrap.instance import application_directory
 from src.bootstrap.local_listener import local_listener
 from src.bootstrap.notion_credentials import load_notion_environment
 from src.bootstrap.runtime_settings import load_runtime_environment
 from src.bootstrap.storage import require_migrated_database
-from src.bootstrap.wiring import build_api
 from src.bootstrap.work_rules import build_work_rules
 from src.bootstrap.work_settings import load_work_settings
 from src.infrastructure.notion.watch import WatchReadApi, observe

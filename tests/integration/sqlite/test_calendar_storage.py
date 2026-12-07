@@ -2,19 +2,17 @@
 
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import datetime
 
 import pytest
 
 from src.application.errors import QueryReadError
-from src.application.today_models import TodayContext
-from src.application.use_cases.get_my_today import get_my_today
 from src.domain.models import CalendarEvent, Period, SourceMapping
-from src.domain.policies import ParticipationPolicy
-from src.domain.source_fingerprints import fingerprint, source_fingerprint
+from src.domain.source_fingerprints import source_fingerprint
 from src.infrastructure.sqlite.connection import Database
-from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
-from src.infrastructure.sqlite.work_reader import SQLiteWorkReader
+from src.utils.fingerprints import fingerprint
+from tests.fixtures.legacy.snapshots import SQLiteSnapshots
+from tests.fixtures.legacy.work_reader import SQLiteWorkReader
 
 STAMP = "2026-11-16T00:00:00Z"
 
@@ -57,8 +55,8 @@ def test_legacy_source_hash_is_unchanged() -> None:
     assert source_fingerprint(source()) != source_fingerprint(mapping)
 
 
-async def test_cancel_and_restore_are_persisted_but_filtered(db: Database) -> None:
-    """취소 근거는 남기고 현재 조회는 제외하며 취소 해제도 반영한다."""
+async def test_cancel_and_restore_are_persisted(db: Database) -> None:
+    """취소와 취소 해제가 기존 일정 저장값에 반영되는지 확인한다."""
     mapping = source()
     store = SQLiteSnapshots(db)
     reader = SQLiteWorkReader(db)
@@ -67,14 +65,6 @@ async def test_cancel_and_restore_are_persisted_but_filtered(db: Database) -> No
         await store.complete_run(run, [replace(event(), cancelled=cancelled)], STAMP)
         snapshots = await reader.read_sources((mapping,))
         assert snapshots[0].items[0].cancelled is cancelled
-        result = await get_my_today(
-            "2026-11-16",
-            reader,
-            TodayContext("me", (mapping,)),
-            ParticipationPolicy(),
-            lambda: datetime(2026, 11, 16, tzinfo=UTC),
-        )
-        assert len(result["meetings"]) == (0 if cancelled else 1)
 
 
 @pytest.mark.parametrize(
@@ -117,9 +107,9 @@ async def test_calendar_navigation_reads_saved_attendance_only(db: Database) -> 
 
     from src.application.calendar import CalendarService
     from src.domain.daily_work import DayRecord
-    from src.infrastructure.calendar_api import parse_calendar
+    from src.infrastructure.local_api_client.calendar_api import parse_calendar
     from src.infrastructure.sqlite.day_records import SQLiteDayStore
-    from src.presentation.http import create_app
+    from src.presentation.http.server import create_app
 
     now = datetime.fromisoformat(STAMP)
     days = SQLiteDayStore(db, now=lambda: now)

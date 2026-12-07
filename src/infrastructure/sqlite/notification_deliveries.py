@@ -6,8 +6,8 @@ from collections.abc import Callable, Mapping
 from uuid import uuid4
 
 from src.application.notifications import NotificationJob
+from src.domain.alerts.source_alerts import is_source_alert_kind
 from src.domain.preferences import Preferences
-from src.domain.source_alerts import is_source_alert_kind
 from src.infrastructure.sqlite.notification_keys import departure_key, notification_key
 from src.infrastructure.sqlite.rule_delivery import DeliveryRules, channel_kinds
 

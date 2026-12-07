@@ -5,8 +5,8 @@ from pathlib import Path
 import httpx
 
 from src.application.notion_watch import WatchEvent
+from src.bootstrap.composition.wiring import build_api
 from src.bootstrap.environment import AppEnvironment
-from src.bootstrap.wiring import build_api
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.notion_watch import SQLiteWatchStore
 from src.infrastructure.sqlite.schema import migrate
@@ -35,7 +35,7 @@ async def test_watch_inbox_survives_page_removal(tmp_path: Path) -> None:
 
         # 첫 관측과 후속 회차를 같은 DB에 적용해 실제 조회 응답을 확인한다.
         store.record(page, store.checkpoint(page, "user"), {}, "user")
-        assert (await client.get(prefix + "/inbox")).json() == {"items": []}
+        assert (await client.get(prefix + "/inbox")).json() == {"items": [], "intervalSeconds": 900}
         event = WatchEvent("2", "가상 변경", "가상 본문", url, "2026-12-01T02:00:00Z")
         store.record(page, store.checkpoint(page, "user"), {"mention": event}, "user")
         assert (await client.delete(prefix + "/pages/" + page)).is_success
@@ -47,7 +47,8 @@ async def test_watch_inbox_survives_page_removal(tmp_path: Path) -> None:
         assert (await client.patch(path, json={"read": "true"})).status_code == 422
         assert (await client.patch(path, json={"archived": True})).is_success
         assert (await client.get(prefix + "/inbox", params={"archived": False})).json() == {
-            "items": []
+            "items": [],
+            "intervalSeconds": None,
         }
         assert (await client.get(prefix + "/inbox")).json()["items"][0]["read"] is False
         assert (await client.post(prefix + "/inbox/mark-all-read")).is_success

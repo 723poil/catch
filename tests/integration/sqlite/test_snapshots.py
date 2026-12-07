@@ -3,20 +3,19 @@
 import asyncio
 import json
 from dataclasses import asdict, replace
-from datetime import UTC, datetime
+from datetime import datetime
 from uuid import uuid4
 
 import pytest
 
 from src.application.errors import SnapshotError
-from src.application.use_cases.synchronize import synchronize
 from src.domain.models import CalendarEvent, Leave, Period, SourceMapping, Task, WorkItem
-from src.domain.source_fingerprints import fingerprint
 from src.domain.task_changes import AssignedTaskChangePolicy
-from src.infrastructure.notion.normalization import normalize_page
 from src.infrastructure.sqlite.connection import Database
-from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
-from tests.fixtures.notion import OBSERVED, SOURCE, page, task_schema
+from src.utils.fingerprints import fingerprint
+from tests.fixtures.legacy.normalization import normalize_page
+from tests.fixtures.legacy.snapshots import SQLiteSnapshots
+from tests.fixtures.notion import OBSERVED, SOURCE, page
 
 
 def source() -> SourceMapping:
@@ -105,29 +104,6 @@ async def test_generation_and_parallel_sessions(db: Database) -> None:
     await store.complete_run(second, [], OBSERVED)
 
 
-async def test_failure_preserves_snapshot(db: Database) -> None:
-    """수집 실패를 빈 정상 결과로 확정하지 않는다."""
-    mapping = source()
-    store = SQLiteSnapshots(db)
-    item = normalize_page(page(), mapping, OBSERVED)
-    run = await store.begin_run(mapping, OBSERVED)
-    await store.complete_run(run, [item], OBSERVED)
-
-    class FailedSource:
-        """원문 오류를 업무 결과에 노출하지 않는 외부 경계다."""
-
-        async def collect(self, source: SourceMapping, observed_at: str) -> list[WorkItem]:
-            """항상 원천 실패를 반환한다."""
-            raise ValueError("private-original-error")
-
-    result = await synchronize(mapping, FailedSource(), store, lambda: datetime.now(UTC))
-    assert result == {"status": "failed", "code": "source_failed"}
-    rows = await db.fetch(
-        "SELECT availability FROM item_snapshots WHERE source_id=?", (mapping.source_id,)
-    )
-    assert rows == [{"availability": "present"}]
-
-
 async def test_stored_json_and_hash_remain_compatible(db: Database) -> None:
     """세 항목 유형의 기본값과 선택 칼럼이 이전 저장 바이트와 해시를 유지한다."""
     period = Period("date", "2026-11-19", None)
@@ -175,75 +151,3 @@ async def test_stored_json_and_hash_remain_compatible(db: Database) -> None:
                     "semantic_hash": fingerprint(facts),
                 }
             ]
-
-
-async def test_encoded_alias_reuses_complete_property_and_preserves_snapshot(db: Database) -> None:
-    """같은 담당자 칼럼은 끝까지 한 번 읽고 재수집 중 상세 조회가 실패하면 이전 값을 보존한다."""
-    import httpx
-
-    from src.domain.display_columns import DisplayColumn
-    from src.infrastructure.notion.source import NotionSource
-    from src.infrastructure.sqlite.work_reader import SQLiteWorkReader
-
-    mapping = replace(
-        source(),
-        properties={**SOURCE.properties, "assignees": "p%3F"},
-        stored_columns=(DisplayColumn("p?", "담당자", "people"),),
-    )
-    store = SQLiteSnapshots(db)
-    cursors: list[str | None] = []
-    fail_last_page = False
-
-    def respond(request: httpx.Request) -> httpx.Response:
-        """목록 한 페이지와 두 페이지로 나뉜 가상 사람 속성을 반환한다."""
-        if request.method == "GET" and request.url.path.endswith(
-            f"/data_sources/{mapping.source_id}"
-        ):
-            return httpx.Response(200, json=task_schema())
-        if request.method == "POST":
-            raw = page()
-            props = raw["properties"]
-            assert isinstance(props, dict)
-            props["People"] = {"id": "p%3F", "type": "people", "people": [], "has_more": True}
-            return httpx.Response(200, json={"object": "list", "results": [raw], "has_more": False})
-        assert request.url.path.endswith("/properties/p?")
-        cursor = request.url.params.get("start_cursor")
-        cursors.append(cursor)
-        if fail_last_page and cursor is not None:
-            return httpx.Response(503)
-        name = "B" if cursor else "A"
-        return httpx.Response(
-            200,
-            json={
-                "object": "list",
-                "results": [
-                    {"type": "people", "people": {"id": person, "name": person}}
-                    for person in (name + "2", name + "1")
-                ],
-                "has_more": cursor is None,
-                "next_cursor": "next" if cursor is None else None,
-            },
-        )
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-        adapter = NotionSource("fixture", client, interval=0)
-        result = await synchronize(mapping, adapter, store, lambda: datetime.now(UTC))
-        assert result == {"status": "succeeded", "count": 1} and cursors == [None, "next"]
-        reader = SQLiteWorkReader(db)
-        assert (await reader.read_sources((mapping,)))[0].status_options == ("진행 중", "미사용")
-        query = (
-            "SELECT payload,semantic_hash,last_seen_run_id FROM item_snapshots WHERE source_id=?"
-        )
-        previous = await db.fetch(query, (mapping.source_id,))
-        payload = previous[0]["payload"]
-        assert isinstance(payload, str)
-        stored = json.loads(payload)
-        # 페이지 내부 순서와 페이지 간 순서 모두 저장된 표시값에 반영된다.
-        assert stored["display_values"] == {"p?": "A2, A1, B2, B1"}
-        assert stored["assignee_ids"] == ["A1", "A2", "B1", "B2"]
-
-        fail_last_page = True
-        result = await synchronize(mapping, adapter, store, lambda: datetime.now(UTC))
-        assert result["status"] == "failed" and cursors == [None, "next", None, "next"]
-        assert await db.fetch(query, (mapping.source_id,)) == previous
-        assert (await reader.read_sources((mapping,)))[0].status_options == ("진행 중", "미사용")

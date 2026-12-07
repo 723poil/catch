@@ -4,7 +4,7 @@ import json
 import sqlite3
 from dataclasses import replace
 
-from src.application.runtime_settings import (
+from src.application.settings.runtime_settings import (
     RuntimeSettingsConflictError,
     parse_runtime_settings,
     runtime_settings_payload,

@@ -48,7 +48,7 @@ def test_identify_real_python_process(
     source.mkdir()
     (source / "__init__.py").touch()
     (source / "__main__.py").write_bytes(fixture.read_bytes())
-    script = binary / "maeng-mate"
+    script = binary / "catch"
     script.write_bytes(fixture.read_bytes())
     foreign = tmp_path / "foreign"
     foreign.mkdir()

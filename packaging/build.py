@@ -115,14 +115,14 @@ def build_icon(assets: Path) -> Path:
     bitmap = NSBitmapImageRep.imageRepWithData_(image.TIFFRepresentation())
     master = assets / "app-icon.png"
     master.write_bytes(bytes(bitmap.representationUsingType_properties_(NSPNGFileType, {})))
-    iconset = assets / "MaengMate.iconset"
+    iconset = assets / "Catch.iconset"
     iconset.mkdir(exist_ok=True)
     for points in (16, 32, 128, 256, 512):
         for scale, suffix in ((1, ""), (2, "@2x")):
             pixels = str(points * scale)
             target = iconset / f"icon_{points}x{points}{suffix}.png"
             run(["/usr/bin/sips", "-z", pixels, pixels, str(master), "--out", str(target)])
-    icon = assets / "MaengMate.icns"
+    icon = assets / "Catch.icns"
     run(["/usr/bin/iconutil", "-c", "icns", str(iconset), "-o", str(icon)])
     return icon
 
@@ -215,7 +215,7 @@ def main() -> None:
         key: os.environ[key] for key in ("PATH", "HOME", "LANG", "TMPDIR") if key in os.environ
     }
     environment["PYINSTALLER_CONFIG_DIR"] = str(ROOT / ".cache/pyinstaller")
-    environment["MAENG_MATE_BUILD_VERSION"] = version
+    environment["CATCH_BUILD_VERSION"] = version
     if public_key:
         environment["SPARKLE_PUBLIC_ED_KEY"] = public_key
         environment["SPARKLE_FEED_URL"] = RELEASES + "/latest/download/appcast.xml"

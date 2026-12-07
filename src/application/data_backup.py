@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from src.application.runtime_settings_service import RestartOperation
+from src.application.settings.runtime_settings_service import RestartOperation
 
 
 class DataBackupError(Exception):

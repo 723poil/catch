@@ -8,13 +8,13 @@ from importlib.resources import files
 from src.application.ai_skills import SkillInstallError, version_numbers
 
 SKILL_FILES = ("SKILL.md", "agents/openai.yaml")
-SKILL_VERSION = "2.0.0"
-MARKER = ".maeng-mate-install.json"
+SKILL_VERSION = "3.0.0"
+MARKER = ".catch-install.json"
 
 
 def bundled_files() -> dict[str, bytes]:
     """설치에 필요한 파일을 모두 읽고 비어 있는 리소스는 거부한다."""
-    root = files("src.infrastructure").joinpath("skill_resources", "maeng-mate")
+    root = files("src.infrastructure").joinpath("skill_resources", "catch")
     content = {name: root.joinpath(name).read_bytes() for name in SKILL_FILES}
     if not all(content.values()):
         raise SkillInstallError("storage")

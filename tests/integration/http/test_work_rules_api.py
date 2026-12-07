@@ -6,14 +6,14 @@ from pathlib import Path
 
 import httpx
 
-from src.application.work_rules_settings import (
+from src.application.settings.work_rules_settings import (
     WorkRulesDocument,
     WorkRulesService,
     document_payload,
 )
 from src.domain.daily_work import DEFAULT_WORK_RULES, WorkRules
 from src.infrastructure.work_rules_file import WorkRulesFile
-from src.presentation.http import create_app
+from src.presentation.http.server import create_app
 from tests.fixtures.preferences import enable_notifications
 
 

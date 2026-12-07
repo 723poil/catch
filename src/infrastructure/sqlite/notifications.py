@@ -8,9 +8,9 @@ from datetime import UTC, date, datetime, timedelta
 
 from src.application.notifications import DeliveryResult, NotificationJob, parse_delivery_result
 from src.application.notion_links import notion_link
+from src.domain.alerts.notification_timing import calendar_alert_expiry
 from src.domain.daily_work import DayRecord, DeparturePolicy, departure_on_record_day
 from src.domain.models import CalendarEvent, WorkItem
-from src.domain.notification_timing import calendar_alert_expiry
 from src.domain.source_display import SOURCE_CHANNELS
 from src.domain.work_dates import SEOUL, canonical_identity
 from src.infrastructure.sqlite.connection import Database

@@ -4,7 +4,7 @@ import re
 
 import httpx
 
-REPOSITORY = "723poil/maeng-mate"
+REPOSITORY = "723poil/catch"
 LATEST_RELEASE = f"https://github.com/{REPOSITORY}/releases/latest"
 
 

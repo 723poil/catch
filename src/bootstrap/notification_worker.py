@@ -3,7 +3,7 @@
 import threading
 
 from src.application.notifications import NotificationRunner
-from src.bootstrap.backup_transaction import pending_restore
+from src.bootstrap.backup.backup_transaction import pending_restore
 from src.bootstrap.instance import application_directory
 
 

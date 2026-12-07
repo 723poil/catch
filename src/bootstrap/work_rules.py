@@ -1,7 +1,7 @@
 """근무 설정 파일을 관리자 API와 근무 계산에 조립한다."""
 
-from src.application.work_rules_settings import WorkRulesService
-from src.application.work_settings import Settings
+from src.application.settings.work_rules_settings import WorkRulesService
+from src.application.settings.work_settings import Settings
 from src.bootstrap.environment import ConfigError
 from src.bootstrap.instance import application_directory
 from src.domain.daily_work import FlexibleDeparturePolicy

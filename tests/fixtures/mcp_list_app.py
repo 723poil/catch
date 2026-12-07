@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 import uvicorn
 
+from src.bootstrap.composition.wiring import build_api
 from src.bootstrap.environment import AppEnvironment
-from src.bootstrap.wiring import build_api
 from tests.fixtures.mcp_lists import ADMIN, prepare
 
 
@@ -17,7 +17,7 @@ async def run() -> None:
     database, settings = await prepare(Path(os.environ["FIXTURE_DATABASE"]))
     port = int(os.environ["FIXTURE_PORT"])
     with patch(
-        "src.infrastructure.macos_keychain.MacKeychain.read",
+        "src.infrastructure.macos.macos_keychain.MacKeychain.read",
         side_effect=AssertionError("fixture forbids Keychain"),
     ):
         app = build_api(AppEnvironment(ADMIN, database=str(database.path), port=port), settings)

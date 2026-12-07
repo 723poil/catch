@@ -13,7 +13,7 @@ async def test_notification_claim_authorize_ack_are_authenticated(tmp_path: Path
     from src.infrastructure.sqlite.connection import Database
     from src.infrastructure.sqlite.notifications import SQLiteNotifications
     from src.infrastructure.sqlite.schema import migrate
-    from src.presentation.http import create_app
+    from src.presentation.http.server import create_app
 
     def now() -> datetime:
         """테스트 시점을 고정한다."""

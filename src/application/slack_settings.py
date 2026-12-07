@@ -11,7 +11,7 @@ from src.application.credentials import (
     CredentialStore,
     validated_secret,
 )
-from src.application.runtime_settings import (
+from src.application.settings.runtime_settings import (
     RuntimeSettingsConflictError,
     RuntimeSettingsStore,
     parse_slack_user,

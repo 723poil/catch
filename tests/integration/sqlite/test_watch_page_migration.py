@@ -6,7 +6,7 @@ from uuid import UUID
 
 import pytest
 
-from src.application.work_settings import empty_work_settings
+from src.application.settings.work_settings import empty_work_settings
 from src.infrastructure.sqlite.connection import Database
 from src.infrastructure.sqlite.notion_watch import SQLiteWatchStore
 from src.infrastructure.sqlite.portable_backup import (
@@ -15,20 +15,7 @@ from src.infrastructure.sqlite.portable_backup import (
     validate_portable_database,
 )
 from src.infrastructure.sqlite.schema import SCHEMA_VERSION, migrate
-from src.infrastructure.sqlite.schema_versions import PORTABLE_SCHEMAS
-
-
-def prior_database(path: Path, version: int) -> Database:
-    """출시한 기준 DDL과 이력으로 해당 버전을 직접 만든다."""
-    database = Database(str(path))
-    database.prepare()
-    with database.transaction() as connection:
-        for statement in PORTABLE_SCHEMAS[version]:
-            connection.execute(statement)
-        connection.executemany(
-            "INSERT INTO schema_versions VALUES(?)", ((i,) for i in range(1, version + 1))
-        )
-    return database
+from tests.fixtures.legacy.database import prior_database
 
 
 @pytest.mark.parametrize("portable", [False, True])

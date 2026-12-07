@@ -15,7 +15,7 @@ async def test_day_api_authenticated_edit_conflict_and_validation(tmp_path: Path
     from src.infrastructure.sqlite.connection import Database
     from src.infrastructure.sqlite.day_records import SQLiteDayStore
     from src.infrastructure.sqlite.schema import migrate
-    from src.presentation.http import create_app
+    from src.presentation.http.server import create_app
 
     def now() -> datetime:
         """날짜 전환 없이 API 입력 검증 시각을 고정한다."""
@@ -78,7 +78,7 @@ async def test_day_write_missing_schema_is_storage_error(tmp_path: Path) -> None
     from src.domain.daily_work import FlexibleDeparturePolicy
     from src.infrastructure.sqlite.connection import Database
     from src.infrastructure.sqlite.day_records import SQLiteDayStore
-    from src.presentation.http import create_app
+    from src.presentation.http.server import create_app
 
     def now() -> datetime:
         """인증된 입력 날짜만 고정한다."""

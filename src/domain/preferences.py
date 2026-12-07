@@ -4,10 +4,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
+from src.domain.alerts.notification_timing import departure_minutes
+from src.domain.alerts.source_alerts import is_source_alert_kind
 from src.domain.calendar import CalendarPreferences
 from src.domain.notification_identity import NotificationIdentity
-from src.domain.notification_timing import departure_minutes
-from src.domain.source_alerts import is_source_alert_kind
 
 SECTIONS = ("work", "calendar")
 INBOX_FIELDS = ("title", "body", "time")

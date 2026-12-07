@@ -29,11 +29,15 @@ def reschedule_today_departure(connection: sqlite3.Connection, policy: Departure
     row = connection.execute(
         "SELECT payload,revision FROM day_records WHERE day=?", (day.isoformat(),)
     ).fetchone()
-    if row is not None:
-        record = decode_record(json.loads(row["payload"]))
-        if record.day != day or record.revision != row["revision"]:
-            raise SnapshotError("invalid_snapshot")
-        enqueue_departure(connection, record, policy, now)
+
+    if row is None:
+        return
+
+    record = decode_record(json.loads(row["payload"]))
+    if record.day != day or record.revision != row["revision"]:
+        raise SnapshotError("invalid_snapshot")
+
+    enqueue_departure(connection, record, policy, now)
 
 
 class SQLiteDayStore:

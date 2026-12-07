@@ -24,3 +24,19 @@ def text(value: object) -> str:
     if not isinstance(value, str):
         raise SourceError("mapping_invalid")
     return value
+
+
+def needs_property_fetch(prop: dict[str, object], kind: str) -> bool:
+    """완전한 내장 값은 재사용하고 25명 경계·참조 제목은 전체 속성을 읽는다."""
+    if "has_more" in prop and type(prop["has_more"]) is not bool:
+        raise SourceError("invalid_response")
+    if prop.get("has_more") is True:
+        return True
+    values = array(prop.get(kind))
+    if kind == "people":
+        return len(values) >= 25
+    # 제목의 제한은 글자 수가 아니라 참조 개수다. 참조가 하나라도 있으면 보수적으로 재조회한다.
+    return any(
+        record(part).get("type") not in (None, "text") or "mention" in record(part)
+        for part in values
+    )

@@ -9,10 +9,10 @@ import pytest
 from src.application.errors import QueryReadError
 from src.domain.display_columns import DisplayColumn
 from src.domain.models import SourceMapping
-from src.infrastructure.notion.normalization import normalize_page
 from src.infrastructure.sqlite.connection import Database
-from src.infrastructure.sqlite.snapshots import SQLiteSnapshots
-from src.infrastructure.sqlite.work_reader import SQLiteWorkReader
+from tests.fixtures.legacy.normalization import normalize_page
+from tests.fixtures.legacy.snapshots import SQLiteSnapshots
+from tests.fixtures.legacy.work_reader import SQLiteWorkReader
 from tests.fixtures.notion import OBSERVED, SOURCE, page
 
 
@@ -150,94 +150,3 @@ async def test_shares_only_current_sources_across_search_scopes(db: Database) ->
     refreshed, retained = await reader.read_sources((one, two))
     assert not refreshed.items and first.items
     assert retained is second
-
-
-async def test_search_pages_keep_global_order_and_count_without_completion_settings(
-    db: Database,
-) -> None:
-    """앞·뒤·빈 페이지 모두 원본 행을 집계하고 완료 설정에 의존하지 않는다."""
-    from datetime import datetime
-
-    from src.application.task_search import TaskSearch
-    from src.application.today_models import TodayContext
-    from src.application.use_cases.search_my_tasks import search_my_tasks
-    from src.domain.models import Task
-    from src.domain.policies import AssignmentPolicy
-
-    tasks, qa = source(), replace(source(), section="qa")
-    store = SQLiteSnapshots(db)
-    for mapping in (tasks, qa):
-        original = normalize_page(page(), mapping, OBSERVED)
-        assert isinstance(original, Task)
-        items = [
-            replace(original, id=f"item-{index}", status="진행 중" if mapping == tasks else "보류")
-            for index in range(4)
-        ]
-        await store.complete_run(await store.begin_run(mapping, OBSERVED), items, OBSERVED)
-
-    context = TodayContext("me", (tasks, qa), {tasks.source_id: ("완료",)})
-    reader = SQLiteWorkReader(db, active_sources=context.sources)
-    # 마감이 같으면 소스와 항목의 키를 사용해 페이지가 겹치지 않게 한다.
-    expected = sorted((mapping.source_id, f"item-{i}") for mapping in (tasks, qa) for i in range(4))
-    for offset in (0, 2, 4, 6, 8, 100000, 100001):
-        result = await search_my_tasks(
-            TaskSearch.parse({"limit": 2, "offset": offset}),
-            reader,
-            context,
-            AssignmentPolicy(),
-            lambda: datetime.fromisoformat(OBSERVED),
-        )
-        rows = result["tasks"]
-        assert isinstance(rows, list)
-        assert [(row["sourceId"], row["id"]) for row in rows] == expected[offset : offset + 2]
-        assert result["totalCount"] == 8
-        assert result["nextOffset"] == (offset + 2 if offset < 6 else None)
-        assert result["warnings"] == []
-        assert all("completionState" not in row for row in rows)
-
-
-async def test_sorted_card_preview_uses_display_columns_from_each_source(db: Database) -> None:
-    """두 소스에 같은 항목 ID가 있어도 정렬 뒤 각 소스의 칼럼과 표시 길이를 적용한다."""
-    from datetime import datetime
-
-    from src.application.today_models import MainListCard, TodayContext
-    from src.application.use_cases.get_my_today import get_my_today
-    from src.domain.main_list import ListSort, MainListRules
-    from src.domain.models import Task
-    from src.domain.policies import AssignmentPolicy
-
-    first, second = source(), source()
-    layouts = {
-        first.source_id: (DisplayColumn("t", "첫 표", "title"),),
-        second.source_id: (DisplayColumn("t", "둘째 표", "title"),),
-    }
-    sources = tuple(replace(s, display_columns=layouts[s.source_id]) for s in (first, second))
-    card = MainListCard("combined", MainListRules(sorts=(ListSort("title"),)), {"title": "text"})
-    store = SQLiteSnapshots(db)
-    for mapping, title in zip(sources, ("B", "A"), strict=True):
-        original = normalize_page(page(), mapping, OBSERVED)
-        assert isinstance(original, Task)
-        item = replace(original, title=title, display_values={"t": title * 300})
-        await store.complete_run(await store.begin_run(mapping, OBSERVED), [item], OBSERVED)
-    context = TodayContext(
-        "me",
-        sources,
-        desktop_areas={s.source_id: "default" for s in sources},
-        main_cards={s.source_id: card for s in sources},
-        display_columns=layouts,
-    )
-    result = await get_my_today(
-        None,
-        SQLiteWorkReader(db),
-        context,
-        AssignmentPolicy(),
-        lambda: datetime.fromisoformat(OBSERVED),
-    )
-    areas = result["categoryAreas"]
-    assert isinstance(areas, dict)
-    combined = areas["combined"]
-    assert combined["count"] == 2
-    assert [row["displayFields"] for row in combined["items"]] == [
-        [{"label": "둘째 표", "value": "A" * 240}],
-        [{"label": "첫 표", "value": "B" * 240}],
-    ]

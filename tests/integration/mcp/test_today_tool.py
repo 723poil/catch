@@ -4,7 +4,7 @@ import pytest
 from mcp.server.fastmcp.exceptions import ToolError
 
 from src.application.errors import StatusReadError
-from src.presentation.mcp import create_server
+from src.presentation.mcp.server import create_server
 
 
 class Reader:
