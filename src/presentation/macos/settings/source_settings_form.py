@@ -72,6 +72,7 @@ from src.presentation.macos.settings.connected_sources_view import (
     ConnectedSourcesView,
     source_menu_name,
 )
+from src.presentation.macos.settings.parent_sort_options import ParentOrder, parent_sort_options
 from src.presentation.macos.settings.settings_editor import SourceEditor
 from src.presentation.macos.settings.source_lookup import SourceLookup
 from src.presentation.macos.utils.layout import frame, place_label
@@ -292,7 +293,7 @@ class SourceSettingsForm:
             CARD_WIDTH - FORM_CONTROL_X - CARD_PADDING,
             secondary=True,
         )
-        self._parent_orders: list[tuple[str, str | None]] = []
+        self._parent_orders: list[ParentOrder] = []
         self._remove = button(self._advanced, "연결 해제", 0, 0, 100, self._actions, "remove:")
         self._detail_dividers: list[NSBox] = []
         self._round_title: NSPopUpButton | None = None
@@ -830,40 +831,23 @@ class SourceSettingsForm:
         self._parent_hint.setHidden_(not nested)
         if not nested:
             return
-        saved = self._original if self._uses_saved_layout() else {}
-        number = saved.get("parentNumberProperty")
-        legacy = "roundTitleProperty" in saved
-        order = saved.get("parentOrder", "legacy" if legacy else "none")
-        selected = (str(order), number if isinstance(number, str) else None)
+
+        current = None
         if preserve and self._parent_orders:
-            selected = self._parent_orders[self.parent_sort.indexOfSelectedItem()]
-        else:
-            self.parent_display.setState_(int(saved.get("parentLabel", legacy) is True))
-        numbers = (
-            self._schema.parent_numbers
-            if self._schema
-            else ((number,) if isinstance(number, str) else ())
+            current = self._parent_orders[self.parent_sort.indexOfSelectedItem()]
+
+        options = parent_sort_options(
+            self._original if self._uses_saved_layout() else {},
+            self._schema.parent_numbers if self._schema is not None else None,
+            current,
         )
-        titles = ["부모 정렬 없음", "제목에서 ‘차’ 앞 숫자 읽기"]
-        self._parent_orders = [("none", None), ("suffix", None)]
-        if order == "legacy":
-            titles.append("제목의 첫 숫자 (기존 설정)")
-            self._parent_orders.append(("legacy", None))
-        for name in numbers:
-            titles.append(f"숫자 칼럼 · {name}")
-            self._parent_orders.append(("column", name))
-        # 숫자 칼럼이 개명되거나 타입이 바뀌어도 다른 설정을 저장할 때 연결을 잃지 않는다.
-        if (
-            selected[0] == "column"
-            and selected[1] is not None
-            and selected not in self._parent_orders
-        ):
-            titles.append(f"누락된 숫자 칼럼 · {selected[1]}")
-            self._parent_orders.append(selected)
-        set_entries(self.parent_sort, titles)
-        self.parent_sort.selectItemAtIndex_(
-            self._parent_orders.index(selected) if selected in self._parent_orders else 0
-        )
+
+        if current is None:
+            self.parent_display.setState_(int(options.show_parent_label))
+
+        self._parent_orders = [value for _, value in options.entries]
+        set_entries(self.parent_sort, [title for title, _ in options.entries])
+        self.parent_sort.selectItemAtIndex_(options.selected_index)
 
     def _draw(
         self,
